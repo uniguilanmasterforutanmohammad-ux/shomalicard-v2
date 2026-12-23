@@ -1,5 +1,48 @@
 export type BusinessStatus = "PENDING" | "ACTIVE" | "REJECTED" | "SUSPENDED";
 
+export type BusinessAdminPermission =
+  | "BUSINESS_EDIT"
+  | "POSTS_MANAGE"
+  | "POSTS_MODERATE"
+  | "BOOSTS_MANAGE"
+  | "BANNER_ADS_MANAGE"
+  | "SUBSCRIPTION_MANAGE"
+  | "TUITION_MANAGE"
+  | "ADMINS_MANAGE";
+
+export type BusinessAdminStatus = "PENDING" | "ACTIVE" | "REVOKED";
+
+export interface BusinessAccess {
+  isOwner: boolean;
+  permissions: BusinessAdminPermission[];
+}
+
+export interface BusinessAdminData {
+  id: string;
+  phone: string;
+  nationalId: string;
+  permissions: BusinessAdminPermission[];
+  status: BusinessAdminStatus;
+  verifiedAt?: string | null;
+  lastAccessAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    fullName: string;
+    phone?: string | null;
+    nationalId?: string | null;
+    identityVerifiedAt?: string | null;
+    avatarUrl?: string | null;
+  } | null;
+}
+
+export interface BusinessAdminsResponse {
+  business: { id: string; name: string; slug: string };
+  isOwner: boolean;
+  items: BusinessAdminData[];
+}
+
 export interface SocialLinks {
   instagram?: string;
   telegram?: string;
@@ -35,6 +78,7 @@ export interface BusinessCardData {
   adPlacement?: "top" | "in-list" | "house" | "banner" | null;
   houseAd?: HouseAdData | null;
   bannerAd?: PublicBannerAdData | null;
+  access?: BusinessAccess;
   createdAt?: string;
   category?: { id: string; name: string; slug: string; icon?: string | null } | null;
   city?: { id: string; name: string; slug: string } | null;

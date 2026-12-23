@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { apiRequest, type BusinessCardData } from "@/lib/api";
+import { hasBusinessAccess } from "@/lib/business-permissions";
 import { useCurrentUser } from "@/lib/use-session";
 
 const statusMap: Record<
@@ -132,6 +133,8 @@ export default function MyBusinessesPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {businesses.map((business) => {
             const status = statusMap[business.status];
+            const isDelegated = business.access && !business.access.isOwner;
+            const canEdit = hasBusinessAccess(business.access, "BUSINESS_EDIT");
             return (
               <Card key={business.id} className="overflow-hidden">
                 <div className="relative h-28 bg-muted">
@@ -149,6 +152,11 @@ export default function MyBusinessesPage() {
                   >
                     {status.label}
                   </Badge>
+                  {isDelegated ? (
+                    <Badge variant="brand" className="absolute top-2 left-2">
+                      دسترسی ادمین
+                    </Badge>
+                  ) : null}
                 </div>
                 <div className="p-4">
                   <div className="flex items-start gap-3">
@@ -180,12 +188,14 @@ export default function MyBusinessesPage() {
                         ورود به پنل
                       </Button>
                     </Link>
-                    <Link href={`/business/${business.id}/edit`}>
-                      <Button size="sm" variant="secondary">
-                        <Pencil className="size-4" />
-                        ویرایش
-                      </Button>
-                    </Link>
+                    {canEdit ? (
+                      <Link href={`/business/${business.id}/edit`}>
+                        <Button size="sm" variant="secondary">
+                          <Pencil className="size-4" />
+                          ویرایش
+                        </Button>
+                      </Link>
+                    ) : null}
                     {business.status === "ACTIVE" ? (
                       <>
                         <Link
@@ -217,19 +227,21 @@ export default function MyBusinessesPage() {
                         </Link>
                       </>
                     ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={deleting === business.id}
-                      onClick={() => setDeleteTarget(business)}
-                    >
-                      {deleting === business.id ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="size-4 text-destructive" />
-                      )}
-                      حذف
-                    </Button>
+                    {!isDelegated ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={deleting === business.id}
+                        onClick={() => setDeleteTarget(business)}
+                      >
+                        {deleting === business.id ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-4 text-destructive" />
+                        )}
+                        حذف
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </Card>

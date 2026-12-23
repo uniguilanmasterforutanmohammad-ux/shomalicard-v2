@@ -285,6 +285,12 @@ function businessGroups(businessId: string): NavGroup[] {
           icon: Building2,
           matchPrefix: true,
         },
+        {
+          href: `/business/${businessId}/admins`,
+          label: "ادمین‌ها و دسترسی‌ها",
+          icon: ShieldCheck,
+          matchPrefix: true,
+        },
       ],
     },
     {

@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/page-loader";
 import { StatCard } from "@/components/ui/stat-card";
 import { apiRequest, type BusinessDashboardData } from "@/lib/api";
+import { hasBusinessAccess } from "@/lib/business-permissions";
 import { useCurrentUser } from "@/lib/use-session";
 import { fa } from "@/lib/utils";
 
@@ -102,6 +103,13 @@ export default function BusinessPanelPage({
   const StatusIcon = status.icon;
   const subscription = business.subscription;
   const hasBoost = business.activeBoosts.length > 0;
+  const canEdit = hasBusinessAccess(business.access, "BUSINESS_EDIT");
+  const canManageBoosts = hasBusinessAccess(business.access, "BOOSTS_MANAGE");
+  const canManageSubscription = hasBusinessAccess(
+    business.access,
+    "SUBSCRIPTION_MANAGE",
+  );
+  const isDelegated = business.access && !business.access.isOwner;
 
   return (
     <PanelLayout
@@ -113,17 +121,26 @@ export default function BusinessPanelPage({
       roleLabel="کسب‌وکار"
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Badge variant={status.variant} className="gap-1.5 px-3 py-1">
-          <StatusIcon className="size-3.5" />
-          {status.label}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={status.variant} className="gap-1.5 px-3 py-1">
+            <StatusIcon className="size-3.5" />
+            {status.label}
+          </Badge>
+          {isDelegated ? (
+            <Badge variant="brand" className="px-3 py-1">
+              دسترسی ادمین
+            </Badge>
+          ) : null}
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/business/${business.id}/edit`}>
-            <Button variant="secondary" size="sm">
-              <Pencil className="size-4" />
-              ویرایش اطلاعات
-            </Button>
-          </Link>
+          {canEdit ? (
+            <Link href={`/business/${business.id}/edit`}>
+              <Button variant="secondary" size="sm">
+                <Pencil className="size-4" />
+                ویرایش اطلاعات
+              </Button>
+            </Link>
+          ) : null}
           {business.status === "ACTIVE" ? (
             <Link
               href={`/businesses/${business.publicCode ?? business.slug}`}
@@ -186,12 +203,14 @@ export default function BusinessPanelPage({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>جایگاه نمایش در لیست</CardTitle>
-            <Link
-              href={`/business/${business.id}/boosts`}
-              className="text-xs font-medium text-brand hover:underline"
-            >
-              افزایش بازدید
-            </Link>
+            {canManageBoosts ? (
+              <Link
+                href={`/business/${business.id}/boosts`}
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                افزایش بازدید
+              </Link>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
@@ -243,12 +262,14 @@ export default function BusinessPanelPage({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>اشتراک کسب‌وکار</CardTitle>
-            <Link
-              href={`/business/${business.id}/subscription`}
-              className="text-xs font-medium text-brand hover:underline"
-            >
-              مدیریت اشتراک
-            </Link>
+            {canManageSubscription ? (
+              <Link
+                href={`/business/${business.id}/subscription`}
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                مدیریت اشتراک
+              </Link>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {!subscription ? (
@@ -281,11 +302,13 @@ export default function BusinessPanelPage({
                     امکانات نمایشی شما محدود به نسخه رایگان است.
                   </p>
                 )}
-                <Link href={`/business/${business.id}/subscription`}>
-                  <Button size="sm" className="w-full sm:w-auto">
-                    ارتقا به اشتراک حرفه‌ای
-                  </Button>
-                </Link>
+                {canManageSubscription ? (
+                  <Link href={`/business/${business.id}/subscription`}>
+                    <Button size="sm" className="w-full sm:w-auto">
+                      ارتقا به اشتراک حرفه‌ای
+                    </Button>
+                  </Link>
+                ) : null}
               </>
             ) : (
               <>
@@ -317,12 +340,14 @@ export default function BusinessPanelPage({
                     <p className="font-medium">
                       کمتر از ۵ روز تا پایان اشتراک باقی مانده است.
                     </p>
-                    <Link
-                      href={`/business/${business.id}/subscription`}
-                      className="mt-1 inline-block font-semibold underline"
-                    >
-                      همین حالا تمدید کنید
-                    </Link>
+                    {canManageSubscription ? (
+                      <Link
+                        href={`/business/${business.id}/subscription`}
+                        className="mt-1 inline-block font-semibold underline"
+                      >
+                        همین حالا تمدید کنید
+                      </Link>
+                    ) : null}
                   </div>
                 ) : null}
               </>
@@ -335,12 +360,14 @@ export default function BusinessPanelPage({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>افزایش بازدید</CardTitle>
-            <Link
-              href={`/business/${business.id}/boosts`}
-              className="text-xs font-medium text-brand hover:underline"
-            >
-              مدیریت افزایش بازدید
-            </Link>
+            {canManageBoosts ? (
+              <Link
+                href={`/business/${business.id}/boosts`}
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                مدیریت افزایش بازدید
+              </Link>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {hasBoost ? (
@@ -375,12 +402,14 @@ export default function BusinessPanelPage({
                 صدر لیست‌ها قرار می‌گیرد.
               </p>
             )}
-            <Link href={`/business/${business.id}/boosts`}>
-              <Button variant="outline" size="sm">
-                <TrendingUp className="size-4" />
-                مشاهده بسته‌های افزایش بازدید
-              </Button>
-            </Link>
+            {canManageBoosts ? (
+              <Link href={`/business/${business.id}/boosts`}>
+                <Button variant="outline" size="sm">
+                  <TrendingUp className="size-4" />
+                  مشاهده بسته‌های افزایش بازدید
+                </Button>
+              </Link>
+            ) : null}
           </CardContent>
         </Card>
 
