@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_BUSINESS_REJECTION,
+  DEFAULT_POST_REJECTION,
   mergeApprovalItems,
   normalizeApprovalType,
   normalizeRejectionReason,
@@ -11,6 +12,7 @@ describe("normalizeApprovalType", () => {
   it("accepts known approval types and ignores anything else", () => {
     expect(normalizeApprovalType("business")).toBe("business");
     expect(normalizeApprovalType("review")).toBe("review");
+    expect(normalizeApprovalType("post")).toBe("post");
     expect(normalizeApprovalType("")).toBeUndefined();
     expect(normalizeApprovalType("unknown")).toBeUndefined();
   });
@@ -43,5 +45,8 @@ describe("normalizeRejectionReason", () => {
       DEFAULT_BUSINESS_REJECTION,
     );
     expect(normalizeRejectionReason(undefined, "پیش‌فرض")).toBe("پیش‌فرض");
+    expect(normalizeRejectionReason(undefined, DEFAULT_POST_REJECTION)).toBe(
+      DEFAULT_POST_REJECTION,
+    );
   });
 });

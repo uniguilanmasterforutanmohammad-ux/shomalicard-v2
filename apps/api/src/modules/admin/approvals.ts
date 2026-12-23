@@ -3,6 +3,7 @@ export const APPROVAL_TYPES = [
   "report",
   "banner",
   "review",
+  "post",
 ] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
@@ -12,6 +13,7 @@ export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
 export const DEFAULT_BUSINESS_REJECTION = "اطلاعات نیاز به اصلاح دارد";
 export const DEFAULT_BANNER_REJECTION = "محتوای بنر مورد تأیید نیست";
 export const DEFAULT_REVIEW_REJECTION = "نظر مورد تأیید نیست";
+export const DEFAULT_POST_REJECTION = "محتوای پست مورد تأیید نیست";
 
 export function normalizeApprovalType(
   value?: string,

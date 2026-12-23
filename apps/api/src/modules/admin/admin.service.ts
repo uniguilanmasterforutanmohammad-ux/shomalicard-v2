@@ -22,6 +22,8 @@ import { CategoriesService } from "../categories/categories.service";
 import { CitiesService } from "../cities/cities.service";
 import { CreateCategoryDto, UpdateCategoryDto } from "../categories/dto/category.dto";
 import { CreateCityDto, UpdateCityDto } from "../cities/dto/city.dto";
+import { parsePostImages } from "../posts/posts.helpers";
+import { PostsService } from "../posts/posts.service";
 import { ReviewsService } from "../reviews/reviews.service";
 import {
   DEFAULT_BANNER_REJECTION,
@@ -49,10 +51,11 @@ export class AdminService {
     private readonly cities: CitiesService,
     private readonly banners: BannerAdsService,
     private readonly reviews: ReviewsService,
+    private readonly posts: PostsService,
   ) {}
 
   async getStats() {
-    const [users, businesses, pendingBusinesses, openReports] =
+    const [users, businesses, pendingBusinesses, pendingPosts, openReports] =
       await this.prisma.$transaction([
         this.prisma.user.count({ where: { deletedAt: null } }),
         this.prisma.business.count({
@@ -61,12 +64,15 @@ export class AdminService {
         this.prisma.business.count({
           where: { deletedAt: null, status: BusinessStatus.PENDING },
         }),
+        this.prisma.businessPost.count({
+          where: { deletedAt: null, status: "PENDING" },
+        }),
         this.prisma.businessReport.count({
           where: { status: BusinessReportStatus.OPEN },
         }),
       ]);
 
-    return { users, businesses, pendingBusinesses, openReports };
+    return { users, businesses, pendingBusinesses, pendingPosts, openReports };
   }
 
   async listApprovals(query: {
@@ -83,16 +89,19 @@ export class AdminService {
     const wantReport = !type || type === "report";
     const wantBanner = !type || type === "banner";
     const wantReview = !type || type === "review";
+    const wantPost = !type || type === "post";
 
     const [
       businesses,
       reports,
       banners,
       reviews,
+      posts,
       businessCount,
       reportCount,
       bannerCount,
       reviewCount,
+      postCount,
     ] = await Promise.all([
       wantBusiness
         ? this.prisma.business.findMany({
@@ -230,6 +239,37 @@ export class AdminService {
             },
           })
         : Promise.resolve([]),
+      wantPost
+        ? this.prisma.businessPost.findMany({
+            where: { status: "PENDING", deletedAt: null },
+            orderBy: { createdAt: "desc" },
+            take,
+            select: {
+              id: true,
+              content: true,
+              images: true,
+              status: true,
+              createdAt: true,
+              business: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  publicCode: true,
+                  logoUrl: true,
+                },
+              },
+              createdBy: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phone: true,
+                  avatarUrl: true,
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
       this.prisma.business.count({
         where: { deletedAt: null, status: BusinessStatus.PENDING },
       }),
@@ -238,27 +278,40 @@ export class AdminService {
       }),
       this.prisma.bannerAd.count({ where: { status: "PENDING_REVIEW" } }),
       this.prisma.review.count({ where: { status: "PENDING" } }),
+      this.prisma.businessPost.count({
+        where: { status: "PENDING", deletedAt: null },
+      }),
     ]);
 
     type ApprovalItem =
       | ((typeof businesses)[number] & { type: "business" })
       | ((typeof reports)[number] & { type: "report" })
       | ((typeof banners)[number] & { type: "banner" })
-      | ((typeof reviews)[number] & { type: "review" });
+      | ((typeof reviews)[number] & { type: "review" })
+      | (Omit<(typeof posts)[number], "images"> & {
+          images: string[];
+          type: "post";
+        });
 
     const items = mergeApprovalItems<ApprovalItem>([
       businesses.map((item) => ({ ...item, type: "business" as const })),
       reports.map((item) => ({ ...item, type: "report" as const })),
       banners.map((item) => ({ ...item, type: "banner" as const })),
       reviews.map((item) => ({ ...item, type: "review" as const })),
+      posts.map((item) => ({
+        ...item,
+        images: parsePostImages(item.images),
+        type: "post" as const,
+      })),
     ]);
 
     const counts = {
-      all: businessCount + reportCount + bannerCount + reviewCount,
+      all: businessCount + reportCount + bannerCount + reviewCount + postCount,
       business: businessCount,
       report: reportCount,
       banner: bannerCount,
       review: reviewCount,
+      post: postCount,
     };
     return {
       items: items.slice((page - 1) * pageSize, page * pageSize),
@@ -269,7 +322,12 @@ export class AdminService {
     };
   }
 
-  async updateApproval(type: string, id: string, dto: UpdateApprovalDto) {
+  async updateApproval(
+    type: string,
+    id: string,
+    adminId: string,
+    dto: UpdateApprovalDto,
+  ) {
     const approvalType = normalizeApprovalType(type);
     if (!approvalType) {
       throw new BadRequestException("نوع مورد نامعتبر است");
@@ -308,6 +366,11 @@ export class AdminService {
           dto.action === "approve" ? "APPROVED" : "REJECTED",
           reason,
         );
+      case "post":
+        return this.posts.adminReview(id, adminId, {
+          action: dto.action,
+          reason: dto.reason,
+        });
     }
   }
 

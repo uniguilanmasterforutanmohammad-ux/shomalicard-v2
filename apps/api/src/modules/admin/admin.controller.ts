@@ -9,6 +9,10 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import {
+  CurrentUser,
+  type AuthUser,
+} from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
@@ -51,11 +55,12 @@ export class AdminController {
 
   @Patch("approvals/:type/:id")
   updateApproval(
+    @CurrentUser() user: AuthUser,
     @Param("type") type: string,
     @Param("id") id: string,
     @Body() dto: UpdateApprovalDto,
   ) {
-    return this.admin.updateApproval(type, id, dto);
+    return this.admin.updateApproval(type, id, user.sub, dto);
   }
 
   @Get("users")
