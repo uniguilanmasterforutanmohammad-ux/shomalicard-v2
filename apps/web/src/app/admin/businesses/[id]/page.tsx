@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowRight,
   Check,
   ExternalLink,
   Loader2,
   Save,
+  Trash2,
   X,
 } from "lucide-react";
 import { AdminGate } from "@/components/admin/admin-gate";
@@ -16,6 +17,7 @@ import { PanelLayout } from "@/components/layout/panel-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { SocialIcon } from "@/components/ui/social-icon";
@@ -77,6 +79,7 @@ const EMPTY: FormState = {
 };
 
 function AdminBusinessDetail({ id }: { id: string }) {
+  const router = useRouter();
   const [business, setBusiness] = useState<BusinessDetailData | null>(null);
   const [cities, setCities] = useState<CityData[]>([]);
   const [categories, setCategories] = useState<CategoryData[]>([]);
@@ -84,6 +87,8 @@ function AdminBusinessDetail({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
@@ -203,6 +208,23 @@ function AdminBusinessDetail({ id }: { id: string }) {
     }
   }
 
+  async function removeBusiness() {
+    if (deleting) {
+      return;
+    }
+    setDeleting(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/admin/businesses/${id}`, { method: "DELETE" });
+      router.push("/admin/businesses");
+    } catch (caught) {
+      setError((caught as Error).message);
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex justify-center py-16 text-muted-foreground">
@@ -283,6 +305,16 @@ function AdminBusinessDetail({ id }: { id: string }) {
                 تعلیق
               </Button>
             ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive"
+              loading={deleting}
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="size-4" />
+              حذف کسب‌وکار
+            </Button>
           </div>
         </div>
       </Card>
@@ -498,6 +530,14 @@ function AdminBusinessDetail({ id }: { id: string }) {
           </Card>
         </div>
       </div>
+      <ConfirmDeleteDialog
+        open={deleteOpen}
+        busy={deleting}
+        title="حذف کسب‌وکار"
+        description="با حذف این کسب‌وکار، تمامی اطلاعات مرتبط با آن (پست‌ها، ادمین‌ها، پرداخت‌ها و...) برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست."
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void removeBusiness()}
+      />
     </div>
   );
 }

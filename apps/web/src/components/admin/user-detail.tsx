@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BadgeCheck,
@@ -11,12 +12,14 @@ import {
   Loader2,
   Phone,
   ShieldCheck,
+  Trash2,
   Wallet as WalletIcon,
 } from "lucide-react";
 import { NotificationCard } from "@/components/notifications/notification-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { WalletTransactionsTable } from "@/components/wallet/wallet-transactions-table";
 import {
@@ -384,11 +387,14 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 export function UserDetail({ userId }: { userId: string }) {
+  const router = useRouter();
   const [detail, setDetail] = useState<UserDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [walletTxPage, setWalletTxPage] = useState(1);
 
   const load = useCallback(() => {
@@ -424,6 +430,22 @@ export function UserDetail({ userId }: { userId: string }) {
       setActionError((caught as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function removeUser() {
+    if (deleting) {
+      return;
+    }
+    setDeleting(true);
+    setActionError("");
+    try {
+      await apiRequest(`/admin/users/${userId}`, { method: "DELETE" });
+      router.push("/admin/users");
+    } catch (caught) {
+      setActionError((caught as Error).message);
+      setDeleting(false);
+      setDeleteOpen(false);
     }
   }
 
@@ -525,21 +547,33 @@ export function UserDetail({ userId }: { userId: string }) {
                 حساب ادمین قابل مسدودسازی نیست.
               </span>
             ) : (
-              <Button
-                type="button"
-                variant={isSuspended ? "primary" : "danger"}
-                onClick={() =>
-                  changeStatus(isSuspended ? "ACTIVE" : "SUSPENDED")
-                }
-                loading={busy}
-              >
-                {isSuspended ? (
-                  <CheckCircle2 className="size-4" strokeWidth={1.75} />
-                ) : (
-                  <Ban className="size-4" strokeWidth={1.75} />
-                )}
-                {isSuspended ? "فعال‌سازی حساب" : "غیرفعال / بلاک کردن"}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant={isSuspended ? "primary" : "danger"}
+                  onClick={() =>
+                    changeStatus(isSuspended ? "ACTIVE" : "SUSPENDED")
+                  }
+                  loading={busy}
+                >
+                  {isSuspended ? (
+                    <CheckCircle2 className="size-4" strokeWidth={1.75} />
+                  ) : (
+                    <Ban className="size-4" strokeWidth={1.75} />
+                  )}
+                  {isSuspended ? "فعال‌سازی حساب" : "غیرفعال / بلاک کردن"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => setDeleteOpen(true)}
+                  loading={deleting}
+                >
+                  <Trash2 className="size-4" strokeWidth={1.75} />
+                  حذف کاربر
+                </Button>
+              </>
             )}
             {actionError ? (
               <p className="text-xs text-destructive">{actionError}</p>
@@ -1079,6 +1113,14 @@ export function UserDetail({ userId }: { userId: string }) {
             </div>
           </li>
         )}
+      />
+      <ConfirmDeleteDialog
+        open={deleteOpen}
+        busy={deleting}
+        title="حذف کاربر"
+        description="با حذف این کاربر، تمامی اطلاعات مرتبط با او (کسب‌وکارها، آگهی‌ها، استعلام‌ها، پیام‌ها و...) برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست."
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void removeUser()}
       />
     </div>
   );

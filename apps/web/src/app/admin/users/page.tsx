@@ -2,12 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Loader2, Search } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Input } from "@/components/ui/input";
 import { apiRequest, type Paginated } from "@/lib/api";
 import { fa } from "@/lib/utils";
@@ -51,6 +58,8 @@ function AdminUsers() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,6 +96,30 @@ function AdminUsers() {
 
   function openUser(id: string) {
     router.push(`/admin/users/${id}`);
+  }
+
+  async function removeUser() {
+    if (!deleteTarget || deleting) {
+      return;
+    }
+    setDeleting(true);
+    setError("");
+    try {
+      await apiRequest(`/admin/users/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      setDeleteTarget(null);
+      if (users.length === 1 && page > 1) {
+        setPage((current) => current - 1);
+      } else {
+        await load();
+      }
+    } catch (caught) {
+      setError((caught as Error).message);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -182,7 +215,23 @@ function AdminUsers() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      <ChevronLeft className="size-4" />
+                      <div className="flex items-center justify-end gap-1">
+                        {user.role !== "ADMIN" ? (
+                          <button
+                            type="button"
+                            aria-label={`حذف ${user.fullName}`}
+                            title="حذف کاربر"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDeleteTarget(user);
+                            }}
+                            className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        ) : null}
+                        <ChevronLeft className="size-4" />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -219,6 +268,18 @@ function AdminUsers() {
           </Button>
         </div>
       </div>
+      <ConfirmDeleteDialog
+        open={deleteTarget !== null}
+        busy={deleting}
+        title="حذف کاربر"
+        description={
+          deleteTarget
+            ? `با حذف «${deleteTarget.fullName}»، تمامی اطلاعات مرتبط با این کاربر (کسب‌وکارها، آگهی‌ها، استعلام‌ها، پیام‌ها و...) برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست.`
+            : undefined
+        }
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void removeUser()}
+      />
     </PanelLayout>
   );
 }

@@ -822,6 +822,40 @@ export class AdminService {
     return updated;
   }
 
+  async deleteUser(id: string, actorId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, role: true },
+    });
+    if (!user) {
+      throw new NotFoundException("کاربر یافت نشد");
+    }
+    if (user.role === "ADMIN" || user.id === actorId) {
+      throw new ForbiddenException("امکان حذف حساب ادمین وجود ندارد");
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.businessAdmin.deleteMany({
+        where: { OR: [{ userId: id }, { invitedById: id }] },
+      }),
+      this.prisma.businessPost.deleteMany({ where: { createdById: id } }),
+      this.prisma.businessPostShare.deleteMany({ where: { userId: id } }),
+      this.prisma.inquiryRequest.deleteMany({ where: { userId: id } }),
+      this.prisma.inquiryOrder.deleteMany({ where: { userId: id } }),
+      this.prisma.verifiedContact.deleteMany({ where: { userId: id } }),
+      this.prisma.verifiedBankAccount.deleteMany({ where: { userId: id } }),
+      this.prisma.supportTicket.deleteMany({ where: { userId: id } }),
+      this.prisma.chatConversation.deleteMany({ where: { userId: id } }),
+      this.prisma.outboundMessage.deleteMany({ where: { userId: id } }),
+      this.prisma.user.delete({ where: { id } }),
+    ]);
+
+    await this.sessions.revokeAll(id);
+    await this.sessions.markBlocked(id);
+
+    return { id };
+  }
+
   listBusinesses(query: {
     status?: BusinessStatusInput;
     search?: string;
@@ -841,6 +875,21 @@ export class AdminService {
 
   updateBusinessStatus(id: string, dto: UpdateBusinessStatusDto) {
     return this.businesses.adminSetStatus(id, dto);
+  }
+
+  async deleteBusiness(id: string) {
+    const business = await this.prisma.business.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true },
+    });
+    if (!business) {
+      throw new NotFoundException("کسب‌وکار یافت نشد");
+    }
+    await this.prisma.$transaction([
+      this.prisma.payment.deleteMany({ where: { businessId: id } }),
+      this.prisma.business.delete({ where: { id } }),
+    ]);
+    return { id };
   }
 
   async listReports(query: {

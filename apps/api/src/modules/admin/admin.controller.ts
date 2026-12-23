@@ -78,6 +78,11 @@ export class AdminController {
     return this.admin.updateUserStatus(id, dto);
   }
 
+  @Delete("users/:id")
+  deleteUser(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.admin.deleteUser(id, user.sub);
+  }
+
   @Get("businesses")
   businesses(
     @Query("status") status?: BusinessStatusInput,
@@ -109,6 +114,11 @@ export class AdminController {
     @Body() dto: UpdateBusinessStatusDto,
   ) {
     return this.admin.updateBusinessStatus(id, dto);
+  }
+
+  @Delete("businesses/:id")
+  deleteBusiness(@Param("id") id: string) {
+    return this.admin.deleteBusiness(id);
   }
 
   @Get("reports")
