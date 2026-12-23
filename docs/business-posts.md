@@ -78,6 +78,8 @@ owner always has all permissions). Admins can enable the module for any package
 - `GET /admin/post-comments` — comment moderation list.
 - `PATCH /admin/post-comments/:id` — `{ status: "VISIBLE" | "HIDDEN" }`.
 - `GET|PATCH /admin/post-settings` — global module settings.
+- `GET /admin/users/:id` — includes counts for authored/reviewed posts,
+  comments, likes, shares, bookmarks, follows and delegated-admin invites.
 
 ## UI
 

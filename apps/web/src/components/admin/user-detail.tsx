@@ -67,6 +67,15 @@ export interface UserDetailData {
     notifications: number;
     outboundMessages: number;
     reports: number;
+    posts: number;
+    reviewedPosts: number;
+    postComments: number;
+    postLikes: number;
+    postShares: number;
+    postBookmarks: number;
+    follows: number;
+    delegatedAdmins: number;
+    invitedBusinessAdmins: number;
   };
   businesses: Array<{
     id: string;
@@ -645,6 +654,15 @@ export function UserDetail({ userId }: { userId: string }) {
           <Stat label="اعلان" value={detail.counts.notifications} />
           <Stat label="پیامک/ایمیل" value={detail.counts.outboundMessages} />
           <Stat label="گزارش" value={detail.counts.reports} />
+          <Stat label="پست نوشته‌شده" value={detail.counts.posts} />
+          <Stat label="پست بازبینی‌شده" value={detail.counts.reviewedPosts} />
+          <Stat label="نظر پست" value={detail.counts.postComments} />
+          <Stat label="لایک پست" value={detail.counts.postLikes} />
+          <Stat label="اشتراک پست" value={detail.counts.postShares} />
+          <Stat label="ذخیره پست" value={detail.counts.postBookmarks} />
+          <Stat label="دنبال‌کردن کسب‌وکار" value={detail.counts.follows} />
+          <Stat label="ادمین کسب‌وکار" value={detail.counts.delegatedAdmins} />
+          <Stat label="دعوت ادمین" value={detail.counts.invitedBusinessAdmins} />
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
