@@ -85,6 +85,24 @@ const DEFAULT_EVENTS = [
     category: "BUSINESS",
   },
   {
+    key: "business.admin.invited",
+    title: "دعوت به مدیریت کسب‌وکار",
+    description: "زمانی که مالک کسب‌وکار شما را به‌عنوان ادمین دعوت می‌کند.",
+    category: "BUSINESS",
+  },
+  {
+    key: "business.admin.activated",
+    title: "فعال‌شدن دسترسی ادمین کسب‌وکار",
+    description: "زمانی که دسترسی ادمین واگذارشدهٔ کسب‌وکار فعال می‌شود.",
+    category: "BUSINESS",
+  },
+  {
+    key: "business.admin.revoked",
+    title: "لغو دسترسی ادمین کسب‌وکار",
+    description: "زمانی که دسترسی ادمین واگذارشدهٔ کسب‌وکار لغو می‌شود.",
+    category: "BUSINESS",
+  },
+  {
     key: "user.registered",
     title: "ثبت‌نام کاربر",
     description: "پس از ایجاد حساب کاربری جدید.",

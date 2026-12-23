@@ -136,6 +136,9 @@ model NotificationSetting { // id = "default"
 | `business.rejected` | رد کسب‌وکار | `adminSetStatus(REJECTED)` |
 | `post.approved` | تأیید پست کسب‌وکار | `PostsService.adminReview(approve)` |
 | `post.rejected` | رد پست کسب‌وکار | `PostsService.adminReview(reject)` |
+| `business.admin.invited` | دعوت به مدیریت کسب‌وکار | `BusinessAdminsService.invite` |
+| `business.admin.activated` | فعال‌شدن دسترسی ادمین کسب‌وکار | `BusinessAdminsService.update` و `BusinessAccessService.activatePendingForUser` |
+| `business.admin.revoked` | لغو دسترسی ادمین کسب‌وکار | `BusinessAdminsService.revoke` |
 | `ticket.replied` | پاسخ جدید پشتیبانی | پاسخ ادمین به تیکت |
 | `chat.message` | پیام جدید پشتیبانی آنلاین | پاسخ ادمین در چت |
 | `user.registered` | ثبت‌نام کاربر | رزرو برای ثبت‌نام |

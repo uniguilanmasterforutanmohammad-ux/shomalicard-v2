@@ -468,9 +468,21 @@ export class MyInquiriesService {
       });
     }
 
-    await this.businessAccess
+    const activation = await this.businessAccess
       .activatePendingForUser(effectiveUserId)
-      .catch(() => undefined);
+      .catch(() => null);
+    for (const item of activation?.activated ?? []) {
+      await this.notifications.emit(
+        "business.admin.activated",
+        effectiveUserId,
+        {
+          message: `دسترسی ادمین شما برای کسب‌وکار «${item.businessName}» فعال شد.`,
+          link: "/business",
+          businessId: item.businessId,
+          businessName: item.businessName,
+        },
+      );
+    }
 
     const overview = await this.getOverview(effectiveUserId);
     return { order, results, overview, mergedUserId };

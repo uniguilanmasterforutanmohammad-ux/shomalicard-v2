@@ -69,3 +69,29 @@
 می‌شود؛ فیلترهای قدیمی `ownerId`/`userId` در این سرویس‌ها حذف شده‌اند تا
 ادمین واگذارشده بتواند بنرها و پرداخت‌های کسب‌وکار را مدیریت کند. عملیات
 حذف کسب‌وکار فقط برای مالک مجاز است.
+
+## رابط کاربری پنل کسب‌وکار
+
+- `GET /businesses/mine/:id/access` فقط `{ isOwner, permissions }` را برمی‌گرداند
+  و `PanelLayout`/`PanelNav` با هوک `useBusinessAccess` آیتم‌های منو را بر اساس
+  مجوزهای ادمین واگذارشده فیلتر می‌کنند:
+  - «ویرایش اطلاعات» → `BUSINESS_EDIT`
+  - «ادمین‌ها و دسترسی‌ها» → `ADMINS_MANAGE`
+  - «پست‌ها» → `POSTS_MANAGE` یا `POSTS_MODERATE`
+  - «افزایش بازدید» → `BOOSTS_MANAGE`
+  - «بنر تبلیغاتی» → `BANNER_ADS_MANAGE`
+  - «اشتراک کسب‌وکار» → `SUBSCRIPTION_MANAGE`
+- صفحهٔ مستقل `/business/[id]/banner-ads` برای ادمین‌هایی که فقط
+  `BANNER_ADS_MANAGE` دارند اضافه شده است؛ تب «بنر تبلیغاتی» در صفحهٔ
+  افزایش بازدید نیز فقط با همین مجوز نمایش داده می‌شود.
+- فهرست بسته‌های مدیریت (`GET /businesses/mine/:id/packages`) با
+  `BusinessAccessService.resolveAny` برای `SUBSCRIPTION_MANAGE` یا
+  `TUITION_MANAGE` باز است و در رابط کاربری فقط بسته‌های مجاز نمایش داده
+  می‌شوند.
+
+## اعلان‌ها
+
+رویدادهای `business.admin.invited`، `business.admin.activated` و
+`business.admin.revoked` در `docs/notification-system.md` ثبت شده‌اند و در
+دعوت، فعال‌سازی (دستی یا پس از تکمیل استعلام هویتی) و لغو دسترسی ارسال
+می‌شوند.

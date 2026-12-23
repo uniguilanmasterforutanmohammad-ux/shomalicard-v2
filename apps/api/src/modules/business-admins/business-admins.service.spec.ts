@@ -21,6 +21,10 @@ jest.mock("../business-access/business-access.service", () => ({
   BusinessAccessService: class BusinessAccessService {},
 }));
 
+jest.mock("../notifications/notifications.service", () => ({
+  NotificationsService: class NotificationsService {},
+}));
+
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { BusinessAccessService } from "../business-access/business-access.service";
 import { BusinessAdminsService } from "./business-admins.service";
@@ -50,10 +54,16 @@ describe("BusinessAdminsService.update", () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
     };
-    const access = { resolve: jest.fn().mockResolvedValue({}) };
+    const access = {
+      resolve: jest.fn().mockResolvedValue({
+        business: { name: "مطب نمونه" },
+      }),
+    };
+    const notifications = { emit: jest.fn().mockResolvedValue(undefined) };
     const service = new BusinessAdminsService(
       prisma as unknown as PrismaService,
       access as unknown as BusinessAccessService,
+      notifications as never,
     );
 
     await service.update("owner-1", "business-1", "admin-1", {
@@ -78,6 +88,11 @@ describe("BusinessAdminsService.update", () => {
           verifiedAt: expect.any(Date),
         }),
       }),
+    );
+    expect(notifications.emit).toHaveBeenCalledWith(
+      "business.admin.activated",
+      "user-1",
+      expect.objectContaining({ businessId: "business-1" }),
     );
   });
 });
