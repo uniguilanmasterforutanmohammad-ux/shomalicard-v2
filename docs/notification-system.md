@@ -134,6 +134,8 @@ model NotificationSetting { // id = "default"
 | `inquiry.license.success` | استعلام مجوز شغلی موفق | پایان استعلام مجوز |
 | `business.approved` | تأیید کسب‌وکار | `adminSetStatus(ACTIVE)` |
 | `business.rejected` | رد کسب‌وکار | `adminSetStatus(REJECTED)` |
+| `post.approved` | تأیید پست کسب‌وکار | `PostsService.adminReview(approve)` |
+| `post.rejected` | رد پست کسب‌وکار | `PostsService.adminReview(reject)` |
 | `ticket.replied` | پاسخ جدید پشتیبانی | پاسخ ادمین به تیکت |
 | `chat.message` | پیام جدید پشتیبانی آنلاین | پاسخ ادمین در چت |
 | `user.registered` | ثبت‌نام کاربر | رزرو برای ثبت‌نام |

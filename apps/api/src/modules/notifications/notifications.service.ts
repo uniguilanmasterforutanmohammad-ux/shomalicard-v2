@@ -73,6 +73,18 @@ const DEFAULT_EVENTS = [
     category: "BUSINESS",
   },
   {
+    key: "post.approved",
+    title: "تأیید پست کسب‌وکار",
+    description: "زمانی که ادمین پست کسب‌وکار را تأیید و منتشر می‌کند.",
+    category: "BUSINESS",
+  },
+  {
+    key: "post.rejected",
+    title: "رد پست کسب‌وکار",
+    description: "زمانی که ادمین پست کسب‌وکار را رد می‌کند.",
+    category: "BUSINESS",
+  },
+  {
     key: "user.registered",
     title: "ثبت‌نام کاربر",
     description: "پس از ایجاد حساب کاربری جدید.",

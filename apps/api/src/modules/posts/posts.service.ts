@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { Prisma, type BusinessPostStatus } from "../../generated/prisma/client";
 import { BusinessAccessService } from "../business-access/business-access.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import {
   parsePostImages,
   resolvePostStatus,
@@ -100,6 +101,7 @@ export class PostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: BusinessAccessService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -733,7 +735,13 @@ export class PostsService {
   async adminReview(postId: string, adminId: string, dto: ReviewPostDto) {
     const post = await this.prisma.businessPost.findFirst({
       where: { id: postId, deletedAt: null },
-      select: { id: true, publishedAt: true },
+      select: {
+        id: true,
+        publishedAt: true,
+        createdById: true,
+        businessId: true,
+        business: { select: { name: true } },
+      },
     });
     if (!post) {
       throw new NotFoundException("پست یافت نشد");
@@ -750,6 +758,13 @@ export class PostsService {
         },
         select: postSelect,
       });
+      await this.notifications.emit("post.approved", post.createdById, {
+        message: `پست «${post.business.name}» تأیید و منتشر شد.`,
+        link: `/posts/${postId}`,
+        postId,
+        businessId: post.businessId,
+        businessName: post.business.name,
+      });
       return this.serializePost(row);
     }
     const reason = dto.reason?.trim() || "محتوای پست مورد تأیید نیست";
@@ -762,6 +777,14 @@ export class PostsService {
         rejectionReason: reason,
       },
       select: postSelect,
+    });
+    await this.notifications.emit("post.rejected", post.createdById, {
+      message: `پست «${post.business.name}» رد شد. دلیل: ${reason}`,
+      link: `/posts/${postId}`,
+      postId,
+      businessId: post.businessId,
+      businessName: post.business.name,
+      reason,
     });
     return this.serializePost(row);
   }

@@ -40,8 +40,10 @@ owner always has all permissions). Admins can enable the module for any package
   become `APPROVED` immediately and receive `publishedAt`.
 - Editing a post re-submits it for review (`PENDING`) unless `autoApprove` is
   on; the rejection reason is cleared.
-- Admins approve or reject posts from `/admin/posts`. Rejection stores a
-  `rejectionReason` visible to the business.
+- Admins approve or reject posts from `/admin/posts` or the central
+  `/admin/approvals?type=post` queue. Rejection stores a `rejectionReason`
+  visible to the business. The post author receives the `post.approved` or
+  `post.rejected` notification with a link to the post.
 - Only `APPROVED`, non-deleted posts of `ACTIVE`, non-deleted businesses are
   publicly visible.
 
