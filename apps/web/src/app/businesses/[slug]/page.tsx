@@ -71,7 +71,7 @@ export default async function BusinessDetailPage({
   const code = business.publicCode ?? slug;
   const siteUrl = getSiteUrl();
   const posts = await serverGet<FeedPostsResponse>(
-    `/businesses/${encodeURIComponent(code)}/posts?page=1&pageSize=10`,
+    `/businesses/${encodeURIComponent(code)}/posts?page=1&pageSize=6`,
   );
   const businessJsonLd = buildBusinessJsonLd(business, siteUrl);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(
@@ -111,6 +111,7 @@ export default async function BusinessDetailPage({
           <BusinessPostsSection
             businessCode={code}
             initialPosts={posts?.items ?? []}
+            initialTotal={posts?.total ?? 0}
           />
           <BusinessReviews businessCode={code} />
         </Container>

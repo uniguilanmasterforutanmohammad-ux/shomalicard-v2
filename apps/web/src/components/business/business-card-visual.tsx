@@ -1,5 +1,5 @@
 import { MapPin, Phone, Store } from "lucide-react";
-import { BoostIcon } from "./boost-icon";
+import { BoostBadge } from "./boost-badge";
 import { StarRating } from "@/components/ui/star-rating";
 import { SocialIcon } from "@/components/ui/social-icon";
 import { socialLinkList } from "@/lib/social";
@@ -50,13 +50,10 @@ export function BusinessCardVisual({
         <div className="mt-3 flex items-center justify-center gap-1.5">
           <Title className="text-lg font-bold">{business.name}</Title>
           {business.boost ? (
-            <span
-              title={business.boost.label}
-              aria-label={business.boost.label}
-              className="inline-flex shrink-0 items-center text-success"
-            >
-              <BoostIcon slug={business.boost.slug} className="size-4" />
-            </span>
+            <BoostBadge
+              slug={business.boost.slug}
+              label={business.boost.label}
+            />
           ) : null}
         </div>
         {business.managerName ? (

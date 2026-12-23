@@ -1,59 +1,75 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Loader2, Rss } from "lucide-react";
-import { PostCard } from "@/components/posts/post-card";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Loader2,
+  MessageCircle,
+  Rss,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   apiRequest,
   type BusinessPostData,
   type FeedPostsResponse,
 } from "@/lib/api";
-import { useSession } from "@/lib/use-session";
+import { postPath } from "@/lib/seo";
+import { fa } from "@/lib/utils";
+
+const PAGE_SIZE = 6;
 
 export function BusinessPostsSection({
   businessCode,
   initialPosts,
+  initialTotal,
 }: {
   businessCode: string;
   initialPosts?: BusinessPostData[];
+  initialTotal?: number;
 }) {
-  const { user } = useSession();
   const [posts, setPosts] = useState<BusinessPostData[]>(initialPosts ?? []);
+  const [total, setTotal] = useState(
+    initialTotal ?? initialPosts?.length ?? 0,
+  );
+  const [page, setPage] = useState(1);
   const [fetching, setFetching] = useState(initialPosts === undefined);
   const [error, setError] = useState("");
+
+  const load = useCallback(
+    async (targetPage: number) => {
+      setFetching(true);
+      setError("");
+      try {
+        const data = await apiRequest<FeedPostsResponse>(
+          `/businesses/${encodeURIComponent(businessCode)}/posts?page=${targetPage}&pageSize=${PAGE_SIZE}`,
+        );
+        setPosts(data.items);
+        setTotal(data.total);
+        setPage(data.page);
+      } catch (caught) {
+        setError((caught as Error).message);
+      } finally {
+        setFetching(false);
+      }
+    },
+    [businessCode],
+  );
 
   useEffect(() => {
     if (initialPosts !== undefined) {
       return;
     }
-    let cancelled = false;
-    setFetching(true);
-    apiRequest<FeedPostsResponse>(
-      `/businesses/${encodeURIComponent(businessCode)}/posts?page=1&pageSize=10`,
-    )
-      .then((data) => {
-        if (!cancelled) {
-          setPosts(data.items);
-        }
-      })
-      .catch((caught: unknown) => {
-        if (!cancelled) {
-          setError((caught as Error).message);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setFetching(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [businessCode, user?.id, initialPosts]);
+    void load(1);
+  }, [load, initialPosts]);
 
   if (!fetching && !error && posts.length === 0) {
     return null;
   }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <section className="mt-8">
@@ -70,22 +86,72 @@ export function BusinessPostsSection({
           {error}
         </p>
       ) : (
-        <div className="space-y-4">
-          {posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              currentUserId={user?.id ?? null}
-              onUpdate={(patch) =>
-                setPosts((current) =>
-                  current.map((item) =>
-                    item.id === post.id ? { ...item, ...patch } : item,
-                  ),
-                )
-              }
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            {posts.map((post) => (
+              <Link
+                key={post.id}
+                href={postPath(post.id)}
+                className="group relative block aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+              >
+                {post.images.length > 0 ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={post.images[0]}
+                    alt="تصویر پست"
+                    className="size-full object-cover transition-transform group-hover:scale-105"
+                  />
+                ) : (
+                  <span className="flex size-full items-center justify-center bg-accent/40 p-2 text-center text-[10px] leading-4 text-muted-foreground">
+                    <span className="line-clamp-4">{post.content}</span>
+                  </span>
+                )}
+                {post.images.length > 1 ? (
+                  <span className="absolute start-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    {fa(post.images.length)}
+                  </span>
+                ) : null}
+                <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-[10px] font-semibold text-white">
+                  <span className="inline-flex items-center gap-1">
+                    <Heart className="size-3" />
+                    {fa(post.likeCount)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <MessageCircle className="size-3" />
+                    {fa(post.commentCount)}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+          {totalPages > 1 ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                صفحه {fa(page)} از {fa(totalPages)}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1 || fetching}
+                  onClick={() => void load(Math.max(1, page - 1))}
+                >
+                  <ChevronRight className="size-4" />
+                  قبلی
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= totalPages || fetching}
+                  onClick={() => void load(Math.min(totalPages, page + 1))}
+                >
+                  بعدی
+                  <ChevronLeft className="size-4" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );

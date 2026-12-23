@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { BoostIcon } from "./boost-icon";
+import { BoostBadge } from "./boost-badge";
 import { BannerAdCard } from "./banner-ad-card";
 import { BusinessCardVisual } from "./business-card-visual";
 import { BusinessProfileCard } from "./business-profile-card";
@@ -240,17 +241,11 @@ function DirectoryListItem({
                 strokeWidth={1.75}
               />
             ) : null}
-            {business.boost ? (
-              <span
-                title={business.boost.label}
-                aria-label={business.boost.label}
-                className="inline-flex shrink-0 items-center text-success"
-              >
-                <BoostIcon
-                  slug={business.boost.slug}
-                  className="size-4"
-                />
-              </span>
+            {business.boost && !isAd ? (
+              <BoostBadge
+                slug={business.boost.slug}
+                label={business.boost.label}
+              />
             ) : null}
           </span>
           <span className="block truncate text-xs text-muted-foreground">

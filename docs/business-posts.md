@@ -99,6 +99,10 @@ owner always has all permissions). Admins can enable the module for any package
   restore them.
 - `/admin/posts` — admin tabs: pending/all posts, comments moderation and
   settings.
+- Business profile (`/businesses/[slug]`) — approved posts render as a
+  three-column Instagram-style square grid (6 latest posts per page) with
+  like/comment overlays and previous/next pagination; each tile links to
+  `/posts/[id]`.
 
 ## SEO & AI
 

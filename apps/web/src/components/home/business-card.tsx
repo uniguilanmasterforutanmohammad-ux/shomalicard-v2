@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck, MapPin, Store } from "lucide-react";
+import { BoostBadge } from "@/components/business/boost-badge";
 import { BoostIcon } from "@/components/business/boost-icon";
 import type { BusinessCardData } from "@/lib/api";
 
@@ -55,24 +56,10 @@ export function BusinessCard({ business }: { business: BusinessCardData }) {
               <BadgeCheck className="size-4 shrink-0 text-brand" strokeWidth={1.75} />
             ) : null}
             {business.boost && !business.adPlacement ? (
-              business.boost.slug === "featured" ? (
-                <span
-                  title={business.boost.label}
-                  aria-label={business.boost.label}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand"
-                >
-                  <BoostIcon slug={business.boost.slug} className="size-3" />
-                  ویژه
-                </span>
-              ) : (
-                <span
-                  title={business.boost.label}
-                  aria-label={business.boost.label}
-                  className="inline-flex shrink-0 items-center text-success"
-                >
-                  <BoostIcon slug={business.boost.slug} className="size-4" />
-                </span>
-              )
+              <BoostBadge
+                slug={business.boost.slug}
+                label={business.boost.label}
+              />
             ) : null}
           </div>
           <p className="truncate text-xs text-muted-foreground">
