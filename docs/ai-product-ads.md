@@ -45,7 +45,7 @@
 
 ```json
 {
-  "url": "https://.../ai-ads/<userId>/<uuid>.png",
+  "url": "https://.../ai-ads/<userId>/<uuid>.webp",
   "prompt": "...",
   "style": "luxury-studio",
   "model": "gpt-image-1"
@@ -75,7 +75,8 @@
 | `OPENAI_IMAGE_SIZE` | `1024x1024` | ابعاد خروجی |
 | `OPENAI_TIMEOUT_MS` | `120000` | مهلت درخواست (تولید تصویر کند است) |
 
-تصویر خروجی در MinIO با پیشوند `ai-ads/<userId>/` ذخیره می‌شود
+تصویر خروجی پیش از ذخیره با `sharp` به WebP تبدیل و فشرده می‌شود و در MinIO با
+پیشوند `ai-ads/<userId>/` و پسوند `.webp` ذخیره می‌شود
 (`StorageService`).
 
 ## ۶) نکات پیاده‌سازی و محدودیت‌ها

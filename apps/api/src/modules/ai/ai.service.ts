@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
+import { convertToWebp } from "../../common/images/image-processing";
 import { StorageService } from "../../common/storage/storage.service";
 import type { AiConfig } from "../../config/configuration";
 
@@ -98,8 +99,9 @@ export class AiService {
       .join(" ");
 
     const image = await this.requestImage(file, prompt);
-    const objectName = `ai-ads/${userId}/${randomUUID()}.png`;
-    const url = await this.storage.upload(objectName, image, "image/png");
+    const webp = await convertToWebp(image);
+    const objectName = `ai-ads/${userId}/${randomUUID()}.webp`;
+    const url = await this.storage.upload(objectName, webp, "image/webp");
     return { url, prompt, style, model: this.config.imageModel };
   }
 

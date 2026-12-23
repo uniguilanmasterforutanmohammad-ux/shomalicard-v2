@@ -62,6 +62,12 @@ export class FeedController {
     return this.posts.getPost(id, user?.sub ?? null);
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
+  @Post("posts/:id/view")
+  view(@Param("id") id: string) {
+    return this.posts.recordView(id);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post("posts/:id/like")
   like(@CurrentUser() user: AuthUser, @Param("id") id: string) {

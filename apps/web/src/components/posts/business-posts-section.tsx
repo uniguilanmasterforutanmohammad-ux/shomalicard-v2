@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   Heart,
   Loader2,
   MessageCircle,
@@ -119,6 +120,10 @@ export function BusinessPostsSection({
                   <span className="inline-flex items-center gap-1">
                     <MessageCircle className="size-3" />
                     {fa(post.commentCount)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="size-3" />
+                    {fa(post.viewCount ?? 0)}
                   </span>
                 </span>
               </Link>

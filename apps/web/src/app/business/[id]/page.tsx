@@ -9,6 +9,7 @@ import {
   Eye,
   Heart,
   MessageSquare,
+  MousePointerClick,
   Pencil,
   Star,
   Target,
@@ -167,7 +168,7 @@ export default function BusinessPanelPage({
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           label="لایک‌ها"
           value={fa(business.stats.likes)}
@@ -196,6 +197,13 @@ export default function BusinessPanelPage({
           hint={`بازدید ۳۰ روز اخیر: ${fa(business.stats.viewsLast30Days)}`}
           icon={Eye}
           tone="success"
+        />
+        <StatCard
+          label="کلیک‌ها"
+          value={fa(business.stats.clicks)}
+          hint={`کلیک ۳۰ روز اخیر: ${fa(business.stats.clicksLast30Days)}`}
+          icon={MousePointerClick}
+          tone="brand"
         />
       </div>
 

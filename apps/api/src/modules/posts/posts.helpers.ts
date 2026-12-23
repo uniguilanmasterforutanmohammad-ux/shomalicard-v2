@@ -5,6 +5,7 @@ export const DEFAULT_POST_SETTINGS = {
   autoApprove: false,
   allowImages: true,
   maxImages: 4,
+  maxImageSizeKb: 2048,
   maxContentLength: 2000,
   allowComments: true,
   allowShares: true,

@@ -8,8 +8,8 @@ liking, commenting, sharing and bookmarking.
 
 - `BusinessPost` — content, optional `images` (JSON array of URLs), `status`
   (`DRAFT | PENDING | APPROVED | REJECTED | ARCHIVED`), `publishedAt`,
-  review metadata and denormalized `likeCount`, `commentCount`, `shareCount`.
-  Soft-deleted via `deletedAt`.
+  review metadata and denormalized `likeCount`, `commentCount`, `shareCount`,
+  `viewCount`. Soft-deleted via `deletedAt`.
 - `BusinessPostLike` — unique `[postId, userId]`.
 - `BusinessPostComment` — `body`, moderation `status` (`VISIBLE | HIDDEN`),
   soft-deleted via `deletedAt`.
@@ -18,8 +18,8 @@ liking, commenting, sharing and bookmarking.
 - `BusinessPostBookmark` — unique `[postId, userId]`.
 - `BusinessFollow` — unique `[businessId, userId]`.
 - `BusinessPostSetting` — single row (`id = "global"`) with module toggles:
-  `isEnabled`, `autoApprove`, `allowImages`, `maxImages`, `maxContentLength`,
-  `allowComments`, `allowShares`.
+  `isEnabled`, `autoApprove`, `allowImages`, `maxImages`, `maxImageSizeKb`,
+  `maxContentLength`, `allowComments`, `allowShares`.
 - `StorePackage.postingEnabled` — per-subscription flag that grants access to
   the posts module.
 
@@ -70,6 +70,11 @@ owner always has all permissions). Admins can enable the module for any package
   — public feed; `following` requires authentication.
 - `GET /businesses/:identifier/posts` — approved posts of one business.
 - `GET /posts/:id` — post detail with visible comments.
+- `POST /posts/:id/view` — increments `viewCount` (called once when the post
+  detail page opens) and returns the new count.
+- `GET /me/posts/liked|saved|following` — the signed-in user's liked/saved
+  posts and posts from followed businesses (paginated), used by the dashboard
+  «فعالیت‌های من» tabs.
 - `POST|DELETE /posts/:id/like` — like/unlike.
 - `POST|DELETE /posts/:id/bookmark` — bookmark/unbookmark.
 - `GET|POST /posts/:id/comments` — list/create comments; `DELETE
@@ -98,11 +103,24 @@ owner always has all permissions). Admins can enable the module for any package
   `POSTS_MODERATE`, a «نظرات» tab lists comments and lets the business hide or
   restore them.
 - `/admin/posts` — admin tabs: pending/all posts, comments moderation and
-  settings.
+  settings (including `maxImageSizeKb`, the per-image size limit for posts).
 - Business profile (`/businesses/[slug]`) — approved posts render as a
   three-column Instagram-style square grid (6 latest posts per page) with
-  like/comment overlays and previous/next pagination; each tile links to
-  `/posts/[id]`.
+  like/comment/view overlays and previous/next pagination; each tile links to
+  `/posts/[id]`. Post cards in the feed also show the view count.
+
+## Image processing
+
+- All user uploads go through `POST /uploads` (`uploads.controller.ts`), which
+  converts every image (JPG/PNG/WEBP/GIF) to **WebP** and downscales it to a
+  maximum width of 1600px without upscaling, using `sharp` in
+  `common/images/image-processing.ts`. This runs server-side without any user
+  action; the stored object name ends in `.webp` and is served as `image/webp`.
+- Post image uploads pass `?context=post`; the controller then enforces the
+  global `BusinessPostSetting.maxImageSizeKb` (default 2048 KB) and rejects
+  larger files with a clear message. Other uploads keep the global 5 MB cap.
+- AI-generated ad images (`ai.service.ts`) are also converted to WebP before
+  being stored.
 
 ## SEO & AI
 

@@ -80,6 +80,7 @@ export interface BusinessPostData {
   likeCount: number;
   commentCount: number;
   shareCount: number;
+  viewCount: number;
   createdAt: string;
   updatedAt: string;
   business: BusinessPostBusinessSummary;
@@ -140,6 +141,7 @@ export interface BusinessPostSettings {
   autoApprove: boolean;
   allowImages: boolean;
   maxImages: number;
+  maxImageSizeKb: number;
   maxContentLength: number;
   allowComments: boolean;
   allowShares: boolean;
@@ -496,6 +498,8 @@ export interface BusinessDashboardData extends BusinessDetailData {
     ratingAverage: number;
     views: number;
     viewsLast30Days: number;
+    clicks: number;
+    clicksLast30Days: number;
   };
   rank: {
     businesses: number;

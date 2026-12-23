@@ -957,9 +957,20 @@ export class BusinessesService implements OnModuleInit {
 
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const [likes, viewsLast30Days, subscription, boosts] = await Promise.all([
+    const [
+      likes,
+      viewsLast30Days,
+      clicks,
+      clicksLast30Days,
+      subscription,
+      boosts,
+    ] = await Promise.all([
       this.prisma.businessLike.count({ where: { businessId: id } }),
       this.prisma.businessView.count({
+        where: { businessId: id, createdAt: { gte: thirtyDaysAgo } },
+      }),
+      this.prisma.businessClick.count({ where: { businessId: id } }),
+      this.prisma.businessClick.count({
         where: { businessId: id, createdAt: { gte: thirtyDaysAgo } },
       }),
       this.store.getBusinessSubscriptionSummary(id),
@@ -1001,6 +1012,8 @@ export class BusinessesService implements OnModuleInit {
         ratingAverage: business.ratingAverage,
         views: business.viewCount,
         viewsLast30Days,
+        clicks,
+        clicksLast30Days,
       },
       rank,
       subscription,

@@ -193,6 +193,7 @@ function AdminPosts() {
             autoApprove: settings.autoApprove,
             allowImages: settings.allowImages,
             maxImages: settings.maxImages,
+            maxImageSizeKb: settings.maxImageSizeKb,
             maxContentLength: settings.maxContentLength,
             allowComments: settings.allowComments,
             allowShares: settings.allowShares,
@@ -372,6 +373,28 @@ function AdminPosts() {
                       })
                     }
                   />
+                </div>
+                <div>
+                  <Label htmlFor="post-max-image-size">
+                    حداکثر حجم هر تصویر (کیلوبایت)
+                  </Label>
+                  <Input
+                    id="post-max-image-size"
+                    type="number"
+                    min={100}
+                    max={10240}
+                    value={settings.maxImageSizeKb}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        maxImageSizeKb: Number(event.target.value),
+                      })
+                    }
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    تصاویر پیش از ذخیره به‌صورت خودکار به WebP تبدیل و فشرده
+                    می‌شوند.
+                  </p>
                 </div>
               </div>
               <Button type="submit" loading={busy === "settings"}>

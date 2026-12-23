@@ -64,6 +64,7 @@ const postSelect = {
   likeCount: true,
   commentCount: true,
   shareCount: true,
+  viewCount: true,
   createdAt: true,
   updatedAt: true,
   business: { select: businessSummarySelect },
@@ -175,6 +176,7 @@ export class PostsService {
       likeCount: row.likeCount,
       commentCount: row.commentCount,
       shareCount: row.shareCount,
+      viewCount: row.viewCount,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       business: { ...business, followerCount: _count.followers },
@@ -553,6 +555,16 @@ export class PostsService {
       select: commentSelect,
     });
     return { ...enriched, comments };
+  }
+
+  async recordView(postId: string) {
+    await this.assertApprovedPost(postId);
+    const post = await this.prisma.businessPost.update({
+      where: { id: postId },
+      data: { viewCount: { increment: 1 } },
+      select: { viewCount: true },
+    });
+    return { viewCount: post.viewCount };
   }
 
   async listUserPosts(

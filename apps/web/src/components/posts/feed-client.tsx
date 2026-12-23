@@ -12,7 +12,6 @@ import {
 import { Container } from "@/components/layout/container";
 import { PostCard } from "@/components/posts/post-card";
 import { PostComposer } from "@/components/posts/post-composer";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   apiRequest,
@@ -332,7 +331,6 @@ export function FeedClient({
                 href="/business"
                 className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
               >
-                <Badge variant="brand">پنل کسب‌وکار</Badge>
                 مدیریت پست‌ها
               </Link>
             ) : (

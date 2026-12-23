@@ -22,6 +22,12 @@ export class UpdatePostSettingsDto {
   @IsOptional()
   @IsInt()
   @Min(100)
+  @Max(10240)
+  maxImageSizeKb?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(100)
   @Max(10000)
   maxContentLength?: number;
 

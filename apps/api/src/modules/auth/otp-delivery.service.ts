@@ -78,8 +78,12 @@ export class OtpDeliveryService {
           payload && typeof payload === "object"
             ? String((payload as Record<string, unknown>).status ?? "").trim()
             : "";
+        const creditHint =
+          status.includes("ارسال نشده")
+            ? " (possible cause: insufficient MeliPayamak credit or disabled OTP service)"
+            : "";
         this.logger.error(
-          `MeliPayamak OTP failed: status=${status || "-"} body=${body}`,
+          `MeliPayamak OTP failed: status=${status || "-"} body=${body}${creditHint}`,
         );
         throw new ServiceUnavailableException(
           status

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PostCard } from "@/components/posts/post-card";
-import type { BusinessPostData } from "@/lib/api";
+import { apiRequest, type BusinessPostData } from "@/lib/api";
 import { useSession } from "@/lib/use-session";
 
 export function PostDetailClient({
@@ -12,6 +12,26 @@ export function PostDetailClient({
 }) {
   const { user } = useSession();
   const [post, setPost] = useState(initialPost);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<{ viewCount: number }>(
+      `/posts/${encodeURIComponent(initialPost.id)}/view`,
+      { method: "POST" },
+    )
+      .then((result) => {
+        if (!cancelled) {
+          setPost((current) => ({
+            ...current,
+            viewCount: result.viewCount,
+          }));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPost.id]);
 
   return (
     <PostCard

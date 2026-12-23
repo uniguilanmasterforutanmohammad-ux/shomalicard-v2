@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   BadgeCheck,
   Bookmark,
+  Eye,
   Heart,
   Loader2,
   MessageCircle,
@@ -315,6 +316,10 @@ export function PostCard({
 
       <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1.5 text-xs text-muted-foreground">
         <div className="flex items-center gap-2 px-2">
+          <span className="inline-flex items-center gap-1">
+            <Eye className="size-3.5" />
+            {fa(post.viewCount ?? 0)} بازدید
+          </span>
           {post.likeCount > 0 ? (
             <span>{fa(post.likeCount)} پسند</span>
           ) : null}

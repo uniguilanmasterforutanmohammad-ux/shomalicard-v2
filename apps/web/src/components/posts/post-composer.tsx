@@ -48,7 +48,7 @@ export function PostComposer({
       for (const file of selected) {
         const body = new FormData();
         body.append("file", file);
-        const result = await apiRequest<{ url: string }>("/uploads", {
+        const result = await apiRequest<{ url: string }>("/uploads?context=post", {
           method: "POST",
           body,
         });
