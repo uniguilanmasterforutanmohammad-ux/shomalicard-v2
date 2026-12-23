@@ -22,6 +22,17 @@ export function panelPathForRole(role?: string | null): string {
   }
 }
 
+export function displayNameForUser(user: AuthUser): string {
+  if (user.identityVerifiedAt) {
+    const fullName = [user.firstName, user.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    return fullName || user.fullName;
+  }
+  return user.phone || user.fullName;
+}
+
 export function useSession() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);

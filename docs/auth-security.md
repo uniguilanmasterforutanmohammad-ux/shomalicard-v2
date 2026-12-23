@@ -316,6 +316,17 @@ CORS (`main.ts`): `origin = auth.appOrigins`، `credentials: true`.
 - `apps/web/src/lib/{api.ts,use-session.ts,phone.ts}`
 - `apps/web/src/components/layout/site-header.tsx`، `apps/web/src/components/ui/avatar.tsx`
 
+**قواعد UI احراز هویت**
+- صفحهٔ `/login` هیچ لینک/میان‌بر مستقیمی به پنل ادمین (`/admin`) نمایش
+  نمی‌دهد؛ ادمین از همان فرم ورود عادی با نقش `ADMIN` وارد می‌شود و
+  `panelPathForRole` او را به `/admin` می‌برد.
+- نام نمایشی هدر سایت پیش از تکمیل احراز هویت فقط شمارهٔ موبایل و پس از
+  استعلام هویتی (`identityVerifiedAt`) نام و نام خانوادگی است
+  (`displayNameForUser` در `apps/web/src/lib/use-session.ts`).
+- پروفایل `/users/me` فیلدهای `identityVerifiedAt` و خلاصهٔ کیف پول
+  (`wallet.balance`/`wallet.isActive`) را برمی‌گرداند تا هدر بدون درخواست
+  اضافه، نام مناسب و آیکون کیف پول را نشان دهد.
+
 ---
 
 ## ۱۲) اتصال رهیاب (سکرت‌های رمزنگاری‌شده + وبهوک)

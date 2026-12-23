@@ -9,10 +9,12 @@ import {
   LogOut,
   Menu,
   Store,
+  Wallet,
   X,
 } from "lucide-react";
 import { logout } from "@/lib/api";
-import { useSession } from "@/lib/use-session";
+import { displayNameForUser, useSession } from "@/lib/use-session";
+import { formatToman } from "@/lib/utils";
 import { NotificationBell } from "../notifications/notification-bell";
 import { Avatar } from "../ui/avatar";
 import { Button } from "../ui/button";
@@ -26,6 +28,7 @@ export function SiteHeader() {
   const { user, loading } = useSession();
   const isAdmin = user?.role === "ADMIN";
   const avatarHref = isAdmin ? "/admin" : "/dashboard";
+  const displayName = user ? displayNameForUser(user) : "";
 
   const links = [
     { href: "/", label: "صفحه اصلی" },
@@ -71,6 +74,16 @@ export function SiteHeader() {
           <ThemeToggle />
           {user ? (
             <>
+              {!isAdmin ? (
+                <Link
+                  href="/dashboard/wallet"
+                  aria-label="کیف پول"
+                  title="کیف پول"
+                  className="hidden size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+                >
+                  <Wallet className="size-4" strokeWidth={1.75} />
+                </Link>
+              ) : null}
               {isAdmin ? (
                 <Link href="/admin" className="hidden sm:block">
                   <Button size="sm" variant="outline">
@@ -103,7 +116,7 @@ export function SiteHeader() {
                   className="size-9"
                 />
                 <span className="hidden text-xs leading-tight lg:block">
-                  <span className="block font-medium">{user.fullName}</span>
+                  <span className="block font-medium">{displayName}</span>
                   <span className="block text-muted-foreground">
                     {isAdmin ? "ادمین" : "حساب کاربری"}
                   </span>
@@ -180,6 +193,21 @@ export function SiteHeader() {
                       <Store className="size-4" strokeWidth={1.75} />
                       ورود به پنل کسب‌وکار
                     </Link>
+                    <Link
+                      href="/dashboard/wallet"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Wallet className="size-4" strokeWidth={1.75} />
+                        کیف پول
+                      </span>
+                      {user.wallet ? (
+                        <span className="text-xs text-muted-foreground">
+                          {formatToman(user.wallet.balance)}
+                        </span>
+                      ) : null}
+                    </Link>
                   </>
                 )}
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
@@ -192,7 +220,7 @@ export function SiteHeader() {
                       name={user.fullName || user.phone || "کاربر"}
                       className="size-8"
                     />
-                    {user.fullName}
+                    {displayName}
                   </Link>
                   <button
                     type="button"
