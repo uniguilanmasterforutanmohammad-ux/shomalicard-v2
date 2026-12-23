@@ -1,0 +1,702 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  Check,
+  Loader2,
+  Plus,
+  X,
+} from "lucide-react";
+import {
+  apiRequest,
+  type BusinessCardData,
+  type BusinessDetailData,
+  type CategoryData,
+  type CityData,
+  type MyInquiriesOverview,
+  type PayInquiriesResponse,
+  type SocialLinks,
+} from "@/lib/api";
+import { Button } from "../ui/button";
+import { ImageUpload } from "../ui/image-upload";
+import { Input, Label, Select, Textarea } from "../ui/input";
+import { SocialIcon } from "../ui/social-icon";
+import { cn, fa } from "@/lib/utils";
+
+const STEPS = ["کسب‌وکار", "کارت ویزیت", "بیولینک"] as const;
+
+const SOCIAL_FIELDS: Array<{ key: keyof SocialLinks; label: string; placeholder: string }> = [
+  { key: "instagram", label: "اینستاگرام", placeholder: "https://instagram.com/..." },
+  { key: "telegram", label: "تلگرام", placeholder: "https://t.me/..." },
+  { key: "whatsapp", label: "واتس‌اپ", placeholder: "https://wa.me/98912..." },
+  { key: "linkedin", label: "لینکدین", placeholder: "https://linkedin.com/..." },
+  { key: "youtube", label: "یوتیوب", placeholder: "https://youtube.com/@..." },
+  { key: "aparat", label: "آپارات", placeholder: "https://aparat.com/..." },
+  { key: "eitaa", label: "ایتا", placeholder: "https://eitaa.com/..." },
+  { key: "bale", label: "بله", placeholder: "https://ble.ir/..." },
+  { key: "website", label: "وب‌سایت", placeholder: "https://example.com" },
+];
+
+interface FormState {
+  name: string;
+  managerName: string;
+  cityId: string;
+  categoryId: string;
+  phone: string;
+  description: string;
+  coverUrl: string;
+  logoUrl: string;
+  address: string;
+  socialLinks: Record<string, string>;
+}
+
+const EMPTY: FormState = {
+  name: "",
+  managerName: "",
+  cityId: "",
+  categoryId: "",
+  phone: "",
+  description: "",
+  coverUrl: "",
+  logoUrl: "",
+  address: "",
+  socialLinks: {},
+};
+
+export function BusinessWizard({ businessId }: { businessId?: string }) {
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [cities, setCities] = useState<CityData[]>([]);
+  const [categories, setCategories] = useState<CategoryData[]>([]);
+  const [loading, setLoading] = useState(Boolean(businessId));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [overview, setOverview] = useState<MyInquiriesOverview | null>(null);
+  const [selectedPhones, setSelectedPhones] = useState<string[]>([]);
+  const [attachLicense, setAttachLicense] = useState(false);
+  const [phoneModal, setPhoneModal] = useState(false);
+  const [newPhone, setNewPhone] = useState("");
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneNotice, setPhoneNotice] = useState("");
+  const pollRef = useRef<number | null>(null);
+
+  const editing = Boolean(businessId);
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current !== null) {
+        window.clearInterval(pollRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<MyInquiriesOverview>("/me/inquiries")
+      .then((data) => {
+        if (!cancelled) setOverview(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (editing || !overview) {
+      return;
+    }
+    const name = [overview.user.firstName, overview.user.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    if (!name) {
+      return;
+    }
+    setForm((current) =>
+      current.managerName.trim() ? current : { ...current, managerName: name },
+    );
+  }, [overview, editing]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      apiRequest<CityData[]>("/cities"),
+      apiRequest<CategoryData[]>("/categories"),
+    ])
+      .then(([cityList, categoryList]) => {
+        if (!cancelled) {
+          setCities(cityList);
+          setCategories(categoryList);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setError((caught as Error).message);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!businessId) {
+      return;
+    }
+    let cancelled = false;
+    apiRequest<BusinessDetailData>(`/businesses/mine/${businessId}`)
+      .then((business) => {
+        if (cancelled) {
+          return;
+        }
+        const links = (business.socialLinks ?? {}) as Record<string, string>;
+        setForm({
+          name: business.name,
+          managerName: business.managerName ?? "",
+          cityId: business.city?.id ?? "",
+          categoryId: business.category?.id ?? "",
+          phone: business.phone ?? "",
+          description: business.description ?? "",
+          coverUrl: business.coverUrl ?? "",
+          logoUrl: business.logoUrl ?? "",
+          address: business.address ?? "",
+          socialLinks: links,
+        });
+        const phones = Array.isArray(business.phones)
+          ? business.phones.filter((phone): phone is string => Boolean(phone))
+          : [];
+        setSelectedPhones(
+          phones.length > 0 ? phones : business.phone ? [business.phone] : [],
+        );
+        setAttachLicense(Boolean(business.licenseVerifiedAt));
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setError((caught as Error).message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId]);
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function setSocial(key: string, value: string) {
+    setForm((current) => ({
+      ...current,
+      socialLinks: { ...current.socialLinks, [key]: value },
+    }));
+  }
+
+  function togglePhone(phone: string) {
+    setSelectedPhones((current) =>
+      current.includes(phone)
+        ? current.filter((item) => item !== phone)
+        : [...current, phone],
+    );
+  }
+
+  function stopPolling() {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }
+
+  function startPhonePolling(target: string) {
+    stopPolling();
+    const startedAt = Date.now();
+    pollRef.current = window.setInterval(async () => {
+      if (Date.now() - startedAt > 5 * 60 * 1000) {
+        stopPolling();
+        setPhoneBusy(false);
+        setPhoneNotice("زمان انتظار پرداخت به پایان رسید؛ در صورت پرداخت، صفحه را تازه کنید.");
+        return;
+      }
+      try {
+        const data = await apiRequest<MyInquiriesOverview>("/me/inquiries");
+        setOverview(data);
+        if (data.contacts.some((contact) => contact.phone === target)) {
+          stopPolling();
+          setSelectedPhones((current) =>
+            current.includes(target) ? current : [...current, target],
+          );
+          setPhoneBusy(false);
+          setPhoneModal(false);
+          setNewPhone("");
+          setPhoneNotice("");
+        }
+      } catch {
+        // keep polling; transient network errors are ignored
+      }
+    }, 3000);
+  }
+
+  async function addPhoneAndPay() {
+    const phone = newPhone.trim();
+    if (!/^09\d{9}$/.test(phone)) {
+      setPhoneNotice("شماره موبایل معتبر وارد کنید (مثال: 09123456789)");
+      return;
+    }
+    const tab = window.open("about:blank", "_blank");
+    setPhoneBusy(true);
+    setPhoneNotice("");
+    try {
+      await apiRequest<MyInquiriesOverview>("/me/inquiries/phone", {
+        method: "POST",
+        body: JSON.stringify({ phone }),
+      });
+      const result = await apiRequest<PayInquiriesResponse>("/me/inquiries/pay", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (result.mode === "gateway") {
+        if (tab) {
+          tab.location.href = result.paymentUrl;
+        } else {
+          window.location.assign(result.paymentUrl);
+        }
+        setPhoneNotice(
+          "پرداخت را در تب جدید تکمیل کنید؛ پس از تایید، شماره به‌صورت خودکار اضافه می‌شود.",
+        );
+        startPhonePolling(phone);
+        return;
+      }
+      tab?.close();
+      setOverview(result.overview);
+      setSelectedPhones((current) =>
+        current.includes(phone) ? current : [...current, phone],
+      );
+      setPhoneBusy(false);
+      setPhoneModal(false);
+      setNewPhone("");
+    } catch (caught) {
+      tab?.close();
+      setPhoneNotice((caught as Error).message);
+      setPhoneBusy(false);
+    }
+  }
+
+  const stepError = useMemo(() => {
+    if (step === 0) {
+      if (form.name.trim().length < 2) return "نام کسب‌وکار الزامی است";
+      if (form.managerName.trim().length < 2) return "نام مدیر (به مدیریت) الزامی است";
+      if (!form.cityId) return "انتخاب شهر الزامی است";
+      if (!form.categoryId) return "انتخاب دسته‌بندی الزامی است";
+    }
+    return "";
+  }, [step, form]);
+
+  function next() {
+    if (stepError) {
+      setError(stepError);
+      return;
+    }
+    setError("");
+    setStep((value) => Math.min(value + 1, STEPS.length - 1));
+  }
+
+  async function submit() {
+    if (stepError) {
+      setError(stepError);
+      return;
+    }
+    setSaving(true);
+    setError("");
+
+    const socialLinks = Object.fromEntries(
+      Object.entries(form.socialLinks).filter(([, value]) => value.trim()),
+    );
+    const phones = selectedPhones.length
+      ? selectedPhones
+      : form.phone.trim()
+        ? [form.phone.trim()]
+        : [];
+    const payload = {
+      name: form.name.trim(),
+      managerName: form.managerName.trim(),
+      cityId: form.cityId,
+      categoryId: form.categoryId,
+      ...(phones.length ? { phone: phones[0], phones } : {}),
+      ...(attachLicense ? { attachLicense: true } : {}),
+      ...(form.description.trim() ? { description: form.description.trim() } : {}),
+      ...(form.coverUrl ? { coverUrl: form.coverUrl } : {}),
+      ...(form.logoUrl ? { logoUrl: form.logoUrl } : {}),
+      ...(form.address.trim() ? { address: form.address.trim() } : {}),
+      ...(Object.keys(socialLinks).length ? { socialLinks } : {}),
+    };
+
+    try {
+      if (editing) {
+        const updated = await apiRequest<BusinessCardData>(
+          `/businesses/mine/${businessId}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          },
+        );
+        router.push(`/business/${updated.id}`);
+      } else {
+        const created = await apiRequest<BusinessCardData>("/businesses", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        router.push(`/business/${created.id}`);
+      }
+      router.refresh();
+    } catch (caught) {
+      setError((caught as Error).message);
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <ol className="grid grid-cols-3 gap-2">
+        {STEPS.map((label, index) => (
+          <li
+            key={label}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-medium sm:text-sm",
+              index === step
+                ? "border-brand bg-accent text-accent-foreground"
+                : index < step
+                  ? "border-success/40 text-success"
+                  : "border-border text-muted-foreground",
+            )}
+          >
+            {index < step ? <Check className="size-4" /> : <span>{index + 1}</span>}
+            {label}
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="name">نام کسب‌وکار *</Label>
+            <Input
+              id="name"
+              value={form.name}
+              onChange={(event) => update("name", event.target.value)}
+              placeholder="مثال: دیجیتال شمالی"
+            />
+          </div>
+          <div>
+            <Label htmlFor="managerName">به مدیریت *</Label>
+            <Input
+              id="managerName"
+              value={form.managerName}
+              onChange={(event) => update("managerName", event.target.value)}
+              placeholder="نام مدیر کسب‌وکار"
+            />
+          </div>
+          <div>
+            <Label htmlFor="city">شهر *</Label>
+            <Select
+              id="city"
+              value={form.cityId}
+              onChange={(event) => update("cityId", event.target.value)}
+            >
+              <option value="">انتخاب شهر</option>
+              {cities.map((city) => (
+                <option key={city.id} value={city.id}>
+                  {city.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="category">دسته‌بندی *</Label>
+            <Select
+              id="category"
+              value={form.categoryId}
+              onChange={(event) => update("categoryId", event.target.value)}
+            >
+              <option value="">انتخاب دسته‌بندی</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="phone">شماره تماس</Label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPhoneNotice("");
+                  setPhoneModal(true);
+                }}
+              >
+                <Plus className="size-4" />
+                افزودن شماره
+              </Button>
+            </div>
+            {overview?.contacts.length ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {overview.contacts.map((contact) => {
+                  const selected = selectedPhones.includes(contact.phone);
+                  return (
+                    <button
+                      key={contact.id}
+                      type="button"
+                      onClick={() => togglePhone(contact.phone)}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs",
+                        selected
+                          ? "border-brand bg-accent text-accent-foreground"
+                          : "border-border text-muted-foreground hover:border-brand",
+                      )}
+                    >
+                      {selected ? <Check className="size-3.5" /> : null}
+                      <span dir="ltr">{contact.phone}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-muted-foreground">
+                هنوز شماره تاییدشده‌ای ندارید. با دکمهٔ «افزودن شماره» استعلام
+                شاهکار را انجام دهید.
+              </p>
+            )}
+            <Input
+              id="phone"
+              dir="ltr"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(event) => update("phone", event.target.value)}
+              placeholder="یا شماره دلخواه: 09123456789"
+              className="mt-2"
+            />
+            {selectedPhones.length ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {fa(selectedPhones.length)} شماره انتخاب شده است.
+              </p>
+            ) : null}
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="description">توضیحات</Label>
+            <Textarea
+              id="description"
+              value={form.description}
+              onChange={(event) => update("description", event.target.value)}
+              placeholder="کسب‌وکار شما چه کاری انجام می‌دهد؟"
+            />
+          </div>
+          <div className="sm:col-span-2 rounded-xl border border-border p-3">
+            {overview?.user.licenseVerifiedAt ? (
+              <label className="flex cursor-pointer items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 accent-[var(--brand)]"
+                  checked={attachLicense}
+                  onChange={(event) => setAttachLicense(event.target.checked)}
+                />
+                <span>
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <BadgeCheck className="size-4 text-brand" />
+                    افزودن گواهی شغلی تاییدشده به این کسب‌وکار
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    با فعال کردن این گزینه، تیک آبی اعتبار مجوز برای کسب‌وکار
+                    نمایش داده می‌شود.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                برای دریافت تیک آبی کسب‌وکار، ابتدا{" "}
+                <a
+                  href="/dashboard/inquiries"
+                  className="text-brand hover:underline"
+                >
+                  استعلام اعتبار مجوز شغلی
+                </a>{" "}
+                را با موفقیت انجام دهید.
+              </p>
+            )}
+          </div>
+          <ImageUpload
+            label="کاور کسب‌وکار"
+            value={form.coverUrl || null}
+            onChange={(url) => update("coverUrl", url ?? "")}
+            className="sm:col-span-2"
+          />
+        </div>
+      ) : null}
+
+      {step === 1 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ImageUpload
+            label="لوگوی کارت ویزیت"
+            value={form.logoUrl || null}
+            onChange={(url) => update("logoUrl", url ?? "")}
+          />
+          <div>
+            <Label htmlFor="address">آدرس</Label>
+            <Textarea
+              id="address"
+              value={form.address}
+              onChange={(event) => update("address", event.target.value)}
+              placeholder="آدرس کامل کسب‌وکار"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {step === 2 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {SOCIAL_FIELDS.map((field) => (
+            <div key={field.key}>
+              <Label
+                htmlFor={`social-${field.key}`}
+                className="flex items-center gap-2"
+              >
+                <SocialIcon
+                  name={field.key}
+                  className="size-5"
+                  iconClassName="size-3"
+                />
+                {field.label}
+              </Label>
+              <Input
+                id={`social-${field.key}`}
+                dir="ltr"
+                value={form.socialLinks[field.key] ?? ""}
+                onChange={(event) => setSocial(field.key, event.target.value)}
+                placeholder={field.placeholder}
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {error ? (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setStep((value) => Math.max(value - 1, 0))}
+          disabled={step === 0 || saving}
+        >
+          <ArrowRight className="size-4" />
+          مرحله قبل
+        </Button>
+        {step < STEPS.length - 1 ? (
+          <Button type="button" onClick={next}>
+            مرحله بعد
+            <ArrowLeft className="size-4" />
+          </Button>
+        ) : (
+          <Button type="button" onClick={() => void submit()} loading={saving}>
+            {editing
+              ? "ذخیره و بازگشت به پنل"
+              : "ساخت کسب‌وکار و ورود به پنل"}
+          </Button>
+        )}
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        پس از ثبت، کسب‌وکار برای بررسی ادمین ارسال می‌شود و تا زمان تأیید در
+        صفحه عمومی نمایش داده نمی‌شود. هر ویرایش بعدی هم نیازمند تأیید مجدد است.
+      </p>
+
+      {phoneModal ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="font-semibold">افزودن شماره تماس با شاهکار</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!phoneBusy) {
+                    setPhoneModal(false);
+                  }
+                }}
+                className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
+                aria-label="بستن"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              شماره جدید ابتدا با استعلام شاهکار تایید و سپس پرداخت می‌شود. پس
+              از تایید، شماره به لیست شماره‌های تاییدشده شما اضافه می‌شود.
+            </p>
+            <div className="mt-3">
+              <Label htmlFor="new-phone">شماره موبایل</Label>
+              <Input
+                id="new-phone"
+                dir="ltr"
+                inputMode="tel"
+                value={newPhone}
+                onChange={(event) => setNewPhone(event.target.value)}
+                placeholder="09123456789"
+              />
+            </div>
+            {phoneNotice ? (
+              <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                {phoneNotice}
+              </p>
+            ) : null}
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={phoneBusy}
+                onClick={() => setPhoneModal(false)}
+              >
+                انصراف
+              </Button>
+              <Button
+                type="button"
+                disabled={phoneBusy}
+                onClick={() => void addPhoneAndPay()}
+              >
+                {phoneBusy ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Plus className="size-4" />
+                )}
+                ثبت و پرداخت
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

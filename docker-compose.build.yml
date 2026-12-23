@@ -1,0 +1,10 @@
+services:
+  api:
+    build:
+      context: ./apps/api
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        API_URL: http://api:4000

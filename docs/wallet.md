@@ -1,0 +1,143 @@
+# کیف پول (Wallet) — طراحی، امنیت و راهنمای یکپارچه‌سازی
+
+این سند ساختار کیف پول شمالی‌کارت را برای استفاده در سایر برنامه‌ها و سرویس‌ها
+توصیف می‌کند. اصل حاکم بر طراحی: **موجودی هرگز مستقیم و بدون ثبت دفتر
+(ledger) تغییر نمی‌کند.**
+
+## مدل داده
+
+سه جدول اصلی:
+
+- `wallets` — یک ردیف به‌ازای هر کاربر (`userId` یکتا).
+  - `balance` موجودی کش‌شده به تومان (عدد صحیح).
+  - `currency` پیش‌فرض `IRT`.
+  - `isActive` فعال/غیرفعال بودن کیف پول همان کاربر.
+  - `version` شمارنده قفل خوش‌بینانه که با هر تغییر موجودی یک واحد زیاد می‌شود.
+- `wallet_transactions` — دفتر تغییرات فقط-افزودنی (append-only).
+  - `amount` علامت‌دار: مثبت = بستانکار، منفی = بدهکار (تومان).
+  - `balanceBefore` / `balanceAfter` مانده قبل و بعد از تراکنش.
+  - `reference` کلید یکتای idempotency (ارجاع درگاه، شناسه ادمین، کلید مصرف…).
+  - `type`: `TOPUP | ADMIN_CREDIT | ADMIN_DEBIT | USAGE_CHARGE | REFUND | ADJUSTMENT`.
+  - `status`: `PENDING | COMPLETED | FAILED | REVERSED`.
+  - `createdBy` شناسه ادمین در عملیات دستی، `metadata` برای داده اضافی.
+- `wallet_settings` — یک ردیف سراسری (`id = "default"`).
+  - `isEnabled` فعال/غیرفعال بودن کیف پول برای همه کاربران.
+  - `minTopup` / `maxTopup` حداقل و حداکثر مبلغ هر واریز.
+  - `maxBalance` سقف موجودی مجاز.
+
+## قواعد امنیتی (Best practices)
+
+1. **مبلغ فقط سمت سرور محاسبه می‌شود.** کلاینت صرفاً «مبلغ درخواستی واریز» را
+   می‌فرستد؛ هر مبلغ مصرف/کسر باید از منطق دامنه (قیمت اشتراک، نرخ ساعتی) بیاید.
+2. **تراکنش اتمیک + قفل ردیف.** هر تغییر موجودی داخل
+   `prisma.$transaction(..., { isolationLevel: Serializable })` انجام می‌شود و
+   ابتدا ردیف کیف پول با `SELECT ... FOR UPDATE` قفل می‌شود. بنابراین دو درخواست
+   هم‌زمان نمی‌توانند موجودی را دوبار خرج کنند.
+3. **Idempotency با `reference` یکتا.** تکرار callback درگاه یا retry شبکه باعث
+   واریز دوباره نمی‌شود؛ اگر `reference` موجود باشد همان تراکنش برگردانده می‌شود.
+4. **تایید سمت سرور درگاه.** مبلغ و وضعیت پرداخت از payload درگاه با مبلغ
+   تراکنش مقایسه و سپس با API درگاه verify می‌شود؛ به پارامترهای کلاینت اعتماد
+   نمی‌شود.
+5. **عدم امکان موجودی منفی (با یک استثنای کنترل‌شده).** قبل از کسر،
+   `balanceAfter >= 0` بررسی می‌شود، مگر در کسر خودکار مابه‌التفاوت هزینه واقعی
+   ساخت بنر تبلیغاتی که با `allowNegative: true` و مرجع یکتای
+   `BAN-EXTRA-{bannerAdId}` ثبت می‌شود تا کاربر بدهکار شود.
+6. **سقف‌ها.** `minTopup`، `maxTopup` و `maxBalance` هم در درخواست واریز و هم در
+   عملیات ادمین رعایت می‌شوند.
+7. **کنترل دسترسی.** مسیرهای کاربر با `JwtAuthGuard` و مسیرهای ادمین با
+   `JwtAuthGuard + RolesGuard(Role=ADMIN)` محافظت می‌شوند. CSRF به‌صورت سراسری
+   اعمال می‌شود.
+8. **دفتر حسابرسی.** هیچ ردیفی از `wallet_transactions` حذف یا ویرایش نمی‌شود؛
+   اصلاح با ثبت تراکنش `ADJUSTMENT` انجام می‌شود. `balanceBefore/After` امکان
+   بازسازی کامل دفتر را می‌دهد.
+9. **فعال/غیرفعال.** کیف پول سراسری (`settings.isEnabled`) و هر کاربر
+   (`wallets.isActive`) جدا کنترل می‌شوند؛ عملیات ادمین حتی روی کیف پول غیرفعال
+   ثبت می‌شود ولی واریز/مصرف کاربر مسدود است.
+
+## APIهای کاربر
+
+| متد | مسیر | توضیح |
+| --- | --- | --- |
+| GET | `/api/me/wallet` | موجودی، تنظیمات، وضعیت فعال و ۱۰ تراکنش آخر |
+| GET | `/api/me/wallet/transactions?page=&pageSize=&type=` | لیست صفحه‌بندی‌شده تراکنش‌ها |
+| POST | `/api/me/wallet/topup` | بدنه `{ "amount": 50000 }`؛ خروجی `{ paymentUrl }` |
+| GET/POST | `/api/payments/payping/wallet` | callback درگاه (عمومی، بر اساس reference) |
+
+## APIهای ادمین
+
+| متد | مسیر | توضیح |
+| --- | --- | --- |
+| GET | `/api/admin/wallet/settings` | خواندن تنظیمات سراسری |
+| PATCH | `/api/admin/wallet/settings` | `{ isEnabled, minTopup, maxTopup, maxBalance }` |
+| GET | `/api/admin/wallet/wallets?search=&page=&pageSize=` | لیست کیف پول‌ها |
+| GET | `/api/admin/wallet/wallets/:userId` | جزئیات کیف پول و ۵۰ تراکنش آخر |
+| POST | `/api/admin/wallet/wallets/:userId/credit` | `{ amount, description? }` |
+| POST | `/api/admin/wallet/wallets/:userId/debit` | `{ amount, description? }` |
+| PATCH | `/api/admin/wallet/wallets/:userId/status` | `{ isActive }` |
+| GET | `/api/admin/wallet/transactions?type=&page=&pageSize=` | همه تراکنش‌ها |
+
+## رابط کاربری
+
+- جدول تراکنش‌ها در همه‌جا از کامپوننت مشترک
+  `apps/web/src/components/wallet/wallet-transactions-table.tsx` استفاده می‌کند
+  (ستون‌های نوع، مبلغ، مانده و تاریخ؛ در پنل ادمین ستون کاربر هم اضافه می‌شود).
+- صفحه‌بندی مشترک در `apps/web/src/components/ui/pagination.tsx` است و در
+  جدول‌های زیر استفاده می‌شود:
+  - `/admin/wallets` تب «تراکنش‌ها»: ۵ مورد در هر صفحه (صفحه‌بندی سمت سرور).
+  - `/dashboard/wallet` تب «تراکنش‌ها»: ۱۰ مورد در هر صفحه (صفحه‌بندی سمت سرور).
+  - `/dashboard/wallet` تب «کیف پول» بخش «آخرین تراکنش‌ها»: ۵ مورد آخر.
+  - `/admin/users/:id` بخش «تراکنش‌های کیف پول»: ۵ مورد در هر صفحه همراه با
+    نمایش موجودی کیف پول در کارت اطلاعات کاربر.
+- `GET /api/admin/users/:id` علاوه بر اطلاعات کاربر، فیلدهای `wallet` (موجودی و
+  وضعیت) و `walletTransactions` (تا ۱۰۰ تراکنش آخر) را برمی‌گرداند.
+
+## استفاده در سایر برنامه‌ها
+
+سرویس `WalletService` قابل تزریق است و دو متد کلیدی دارد:
+
+```ts
+// بستانکار/بدهکار کردن با کلید idempotency
+await wallet.applyEntry(userId, +amount, {
+  type: "ADMIN_CREDIT",
+  reference: "unique-key",
+  description: "…",
+});
+
+// کسر مصرف که در صورت موجودی ناکافی خطا نمی‌دهد (null برمی‌گرداند)
+const entry = await wallet.tryChargeUsage(
+  userId,
+  amount,
+  `usage-${resourceId}-${periodKey}`,
+  "مصرف سرویس",
+);
+```
+
+قواعد یکپارچه‌سازی برای برنامه‌های دیگر:
+
+- همیشه یک `reference` یکتا و قابل بازتولید برای هر عملیات بسازید
+  (مثلاً `invoiceId` یا `subscriptionId + timestamp`).
+- برای مصرف دوره‌ای، کلید را بر اساس «بازه» بسازید تا اجرای دوباره cron باعث
+  کسر تکراری نشود.
+- مبلغ را از منبع معتبر سمت سرور بگیرید، نه از ورودی کاربر.
+- برای گزارش‌گیری، از `wallet_transactions` استفاده کنید و `balance` را فقط
+  به‌عنوان مقدار کش‌شده در نظر بگیرید.
+
+## اتصال به اشتراک ساعتی (Pay-per-use)
+
+اشتراک ساعتی فروشگاه بر پایه همین کیف پول کار می‌کند:
+
+- نرخ ساعتی = `قیمت ماهانه / (۳۰×۲۴) × (۱ + درصد گران‌تر/۱۰۰)`.
+- هنگام شروع، یک ساعت از کیف پول کسر می‌شود.
+- در هر بازدید عمومی از کسب‌وکار، سرویس `chargeHourlyUsageIfDue` ساعت‌های
+  سپری‌شده را یک‌بار (با قفل روی `lastChargedAt`) از کیف پول کسر می‌کند.
+- در صورت ناکافی بودن موجودی، اشتراک به `EXPIRED` تغییر می‌کند.
+
+## مهاجرت
+
+```bash
+npx prisma db push      # یا prisma migrate deploy در محیط تولید
+npx prisma generate
+```
+
+جدول `wallet_settings` در اولین فراخوانی به‌صورت خودکار با مقدار پیش‌فرض ساخته
+می‌شود؛ نیازی به seed جداگانه نیست.

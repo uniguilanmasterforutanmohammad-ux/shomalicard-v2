@@ -1,0 +1,1512 @@
+// Shomalicard domain schema.
+// Conventions: cuid ids, snake_case tables, timestamps, soft delete via deletedAt,
+// explicit onDelete behaviour and indexes on every foreign key / hot filter.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "cjs"
+  importFileExtension    = ""
+  generatedFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  BUSINESS
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum BusinessStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+enum StoreSubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELED
+}
+
+enum DeliveryMode {
+  SELF
+  RAHYAB
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ManagementSubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+
+enum TuitionPaymentStatus {
+  PENDING
+  PAID
+  CANCELED
+}
+
+enum TuitionPaymentMethod {
+  CARD
+  CASH
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentKind {
+  MANAGEMENT
+  STORE
+  BOOST
+  BANNER_AD
+}
+
+enum WalletTransactionType {
+  TOPUP
+  ADMIN_CREDIT
+  ADMIN_DEBIT
+  USAGE_CHARGE
+  REFUND
+  ADJUSTMENT
+}
+
+enum WalletTransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum InquiryType {
+  IDENTITY
+  SHAHKAR
+  CARD
+  LICENSE
+}
+
+enum InquiryRequestStatus {
+  PENDING
+  PAID
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum InquiryOrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum BusinessReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BoostStatus {
+  ACTIVE
+  SCHEDULED
+  EXPIRED
+  CANCELED
+}
+
+enum BannerAdStatus {
+  DRAFT
+  PAID
+  PENDING_REVIEW
+  ACTIVE
+  REJECTED
+  EXPIRED
+  CANCELED
+}
+
+enum BannerAdEventType {
+  IMPRESSION
+  CLICK
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  email               String?    @unique
+  phone               String?    @unique
+  nationalId          String?    @unique
+  passwordHash        String?
+  fullName            String     @default("کاربر")
+  firstName           String?
+  lastName            String?
+  birthDate           String?
+  identityVerifiedAt  DateTime?
+  licenseVerifiedAt   DateTime?
+  licenseTrackingCode String?
+  avatarUrl           String?
+  role                UserRole   @default(USER)
+  status              UserStatus @default(PENDING)
+  lastLoginAt         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  deletedAt           DateTime?
+
+  businesses           Business[]            @relation("BusinessOwner")
+  sentMessages         Message[]             @relation("MessageSender")
+  receivedMessages     Message[]             @relation("MessageReceiver")
+  store                Store?
+  storeSubscriptions   StoreSubscription[]
+  memberships          BusinessMember[]
+  payments             Payment[]
+  inquiryOrders        InquiryOrder[]
+  inquiryRequests      InquiryRequest[]
+  verifiedContacts     VerifiedContact[]
+  verifiedBankAccounts VerifiedBankAccount[]
+  phones               UserPhone[]
+  wallet               Wallet?
+  walletTransactions   WalletTransaction[]
+  supportTickets       SupportTicket[]
+  chatConversations    ChatConversation[]
+  notifications        Notification[]
+  outboundMessages     OutboundMessage[]
+  reviews              Review[]
+  businessFavorites    BusinessFavorite[]
+  businessLikes        BusinessLike[]
+  businessReports      BusinessReport[]
+  businessBoosts       BusinessBoost[]
+  bannerAds            BannerAd[]
+
+  @@index([role])
+  @@index([status])
+  @@index([nationalId])
+  @@map("users")
+}
+
+model Business {
+  id                String         @id @default(cuid())
+  slug              String         @unique
+  publicCode        String?        @unique
+  name              String
+  managerName       String?
+  description       String?
+  logoUrl           String?
+  coverUrl          String?
+  phone             String?
+  phones            Json?
+  website           String?
+  address           String?
+  socialLinks       Json?
+  status            BusinessStatus @default(PENDING)
+  rejectionReason   String?
+  reviewedAt        DateTime?
+  isVerified        Boolean        @default(false)
+  licenseVerifiedAt DateTime?
+  ratingAverage     Float          @default(0)
+  reviewCount       Int            @default(0)
+  viewCount         Int            @default(0)
+  ownerId           String
+  categoryId        String?
+  cityId            String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  deletedAt         DateTime?
+
+  owner                User                          @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  category             Category?                     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  city                 City?                         @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  packageSubscriptions BusinessPackageSubscription[]
+  storeSubscriptions   StoreSubscription[]
+  members              BusinessMember[]
+  bankCard             BusinessBankCard?
+  tuitionSetting       TuitionSetting?
+  tuitionPayments      TuitionPayment[]
+  payments             Payment[]
+  reviews              Review[]
+  favorites            BusinessFavorite[]
+  likes                BusinessLike[]
+  reports              BusinessReport[]
+  views                BusinessView[]
+  clicks               BusinessClick[]
+  boosts               BusinessBoost[]
+  bannerAds            BannerAd[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([categoryId])
+  @@index([cityId])
+  @@map("businesses")
+}
+
+model Review {
+  id              String       @id @default(cuid())
+  businessId      String
+  userId          String
+  rating          Int
+  comment         String?
+  status          ReviewStatus @default(APPROVED)
+  moderatedAt     DateTime?
+  rejectionReason String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+  @@index([businessId])
+  @@index([userId])
+  @@index([status])
+  @@map("reviews")
+}
+
+model BusinessFavorite {
+  id         String   @id @default(cuid())
+  businessId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+  @@index([businessId])
+  @@index([userId])
+  @@map("business_favorites")
+}
+
+model BusinessLike {
+  id         String   @id @default(cuid())
+  businessId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+  @@index([businessId])
+  @@index([userId])
+  @@map("business_likes")
+}
+
+model BusinessReport {
+  id         String               @id @default(cuid())
+  businessId String
+  userId     String
+  reason     String
+  details    String?
+  status     BusinessReportStatus @default(OPEN)
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+  resolvedAt DateTime?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([status])
+  @@map("business_reports")
+}
+
+model BusinessView {
+  id         String   @id @default(cuid())
+  businessId String
+  boostId    String?
+  view       String   @default("business")
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  boost    BusinessBoost? @relation(fields: [boostId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@index([boostId, createdAt])
+  @@map("business_views")
+}
+
+model BusinessClick {
+  id         String   @id @default(cuid())
+  businessId String
+  boostId    String?
+  source     String   @default("directory")
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  boost    BusinessBoost? @relation(fields: [boostId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@index([boostId, createdAt])
+  @@map("business_clicks")
+}
+
+// Paid visibility boosts (افزایش بازدید): "ladder" pushes a business to the
+// top of the newest list everywhere, while "targeted-ladder" only applies when
+// the list is filtered by the business's own city and category.
+model BoostPackage {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String?
+  price        Int      @default(0)
+  durationDays Int      @default(30)
+  isOneTime    Boolean  @default(false)
+  /// حداکثر تعداد کارت تبلیغاتی هم‌زمان در صدر لیست (بسته «تبلیغات»).
+  maxSlots     Int      @default(2)
+  /// نمایش یک تبلیغ درون‌لیست بعد از هر چند کارت عادی (بسته «تبلیغات در لیست»).
+  insertEvery  Int      @default(5)
+  features     Json?
+  rules        Json?
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  boosts BusinessBoost[]
+
+  @@map("boost_packages")
+}
+
+model BusinessBoost {
+  id            String      @id @default(cuid())
+  businessId    String
+  packageId     String
+  userId        String
+  status        BoostStatus @default(ACTIVE)
+  paymentMethod String      @default("GATEWAY")
+  amount        Int         @default(0)
+  startedAt     DateTime    @default(now())
+  expiresAt     DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  package  BoostPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  views    BusinessView[]
+  clicks   BusinessClick[]
+
+  @@index([businessId, status])
+  @@index([packageId])
+  @@map("business_boosts")
+}
+
+// Configurable homepage business boxes. `featured` uses the matching boost
+// package for its slot count and duration; other rows use `displayCount`.
+model HomeSectionSetting {
+  key          String   @id
+  title        String
+  subtitle     String?
+  isActive     Boolean  @default(true)
+  displayCount Int      @default(6)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("home_section_settings")
+}
+
+// Stores the randomly selected city/category pair for the daily exclusive box
+// so every visitor sees the same pair throughout the day.
+model HomeSectionDailySelection {
+  id          String   @id @default(cuid())
+  sectionKey  String   @default("exclusive")
+  dayKey      String
+  cityId      String
+  categoryId  String
+  createdAt   DateTime @default(now())
+
+  city     City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionKey, dayKey])
+  @@index([cityId])
+  @@index([categoryId])
+  @@map("home_section_daily_selections")
+}
+
+// ---------------------------------------------------------------------------
+// Advertising banners (بنر تبلیغاتی)
+//
+// Banners are HTML/CSS snippets generated with Chabokan AI, paid for by the
+// business, reviewed by an admin, and then shown in targeted public lists.
+// ---------------------------------------------------------------------------
+
+model AiModel {
+  id          String   @id @default(cuid())
+  provider    String   @default("CHABOKAN")
+  modelId     String
+  displayName String
+  baseUrl     String?
+  isActive    Boolean  @default(true)
+  isDefault   Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([provider, modelId])
+  @@index([provider, isActive, isDefault])
+  @@map("ai_models")
+}
+
+model BannerPromptTemplate {
+  id                    String   @id @default(cuid())
+  title                 String
+  description           String?
+  promptTemplate        String
+  sampleImageUrl        String?
+  defaultPrimaryColor   String   @default("#0a66c2")
+  defaultSecondaryColor String   @default("#eaf2ff")
+  isActive              Boolean  @default(true)
+  sortOrder             Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  ads BannerAd[]
+
+  @@index([isActive, sortOrder])
+  @@map("banner_prompt_templates")
+}
+
+model BannerAdSetting {
+  id           String   @id @default("default")
+  isEnabled    Boolean  @default(true)
+  price        Int      @default(150000)
+  durationDays Int      @default(7)
+  insertEvery  Int      @default(5)
+  usdRateToman    Int?
+  usdRateUpdatedAt DateTime?
+  pricingUpdatedAt DateTime?
+  updatedBy    String?
+  updatedAt    DateTime @updatedAt
+
+  @@map("banner_ad_settings")
+}
+
+model BannerAd {
+  id                  String          @id @default(cuid())
+  businessId          String
+  userId              String
+  promptTemplateId    String?
+  title               String
+  topic               String?
+  slogan              String?
+  ctaLabel            String?
+  targetUrl           String?
+  html                String
+  promptUsed          String?
+  aiModel             String?
+  primaryColor        String          @default("#0a66c2")
+  secondaryColor      String          @default("#eaf2ff")
+  cityId              String?
+  categoryId          String?
+  status              BannerAdStatus  @default(DRAFT)
+  price               Int             @default(0)
+  durationDays        Int             @default(7)
+  estimatedPromptTokens     Int?
+  estimatedCompletionTokens Int?
+  estimatedCostUsd          Float?
+  estimatedCostToman        Int?
+  usdRateToman              Int?
+  promptPriceUsd            Float?
+  completionPriceUsd        Float?
+  actualPromptTokens        Int?
+  actualCompletionTokens    Int?
+  actualCostUsd             Float?
+  actualCostToman           Int?
+  generationError           String?
+  paymentMethod       String          @default("GATEWAY")
+  paymentReference    String?
+  paidAt              DateTime?
+  approvedAt          DateTime?
+  rejectedAt          DateTime?
+  rejectionReason     String?
+  refundedAt          DateTime?
+  refundTransactionId String?
+  startedAt           DateTime?
+  expiresAt           DateTime?
+  impressionCount     Int             @default(0)
+  clickCount          Int             @default(0)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  business       Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city           City?                 @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  category       Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  promptTemplate BannerPromptTemplate? @relation(fields: [promptTemplateId], references: [id], onDelete: SetNull)
+  events         BannerAdEvent[]
+
+  @@index([businessId, status])
+  @@index([userId, status])
+  @@index([status, cityId, categoryId, expiresAt])
+  @@map("banner_ads")
+}
+
+model BannerAdEvent {
+  id           String            @id @default(cuid())
+  bannerAdId   String
+  type         BannerAdEventType
+  path         String?
+  citySlug     String?
+  categorySlug String?
+  createdAt    DateTime          @default(now())
+
+  bannerAd BannerAd @relation(fields: [bannerAdId], references: [id], onDelete: Cascade)
+
+  @@index([bannerAdId, type, createdAt])
+  @@map("banner_ad_events")
+}
+
+// Single-row temporary site-wide announcement (e.g. boost policy changes).
+model SiteAnnouncement {
+  id        String    @id @default("default")
+  message   String
+  link      String?
+  isActive  Boolean   @default(true)
+  startsAt  DateTime  @default(now())
+  expiresAt DateTime?
+  updatedAt DateTime  @updatedAt
+
+  @@map("site_announcements")
+}
+
+model City {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  province  String?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businesses Business[]
+  bannerAds  BannerAd[]
+  homeSectionSelections HomeSectionDailySelection[]
+
+  @@map("cities")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  icon      String?
+  sortOrder Int      @default(0)
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children   Category[] @relation("CategoryTree")
+  businesses Business[]
+  bannerAds  BannerAd[]
+  homeSectionSelections HomeSectionDailySelection[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Message {
+  id         String    @id @default(cuid())
+  body       String
+  senderId   String
+  receiverId String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@map("messages")
+}
+
+model StorePackage {
+  id                     String   @id @default(cuid())
+  slug                   String   @unique
+  name                   String
+  description            String?
+  // Base monthly price in Toman. Longer plans are derived from this value.
+  price                  Int      @default(0)
+  durationDays           Int      @default(30)
+  // Discount percentages applied to the monthly price for longer plans.
+  discount3Months        Int      @default(0)
+  discount6Months        Int      @default(0)
+  discount12Months       Int      @default(0)
+  // Pay-per-use (hourly) billing, charged from the user's wallet.
+  payPerUseEnabled       Boolean  @default(false)
+  payPerUseMarkupPercent Int      @default(0)
+  // Display-only restrictions applied to business/card/biolink views.
+  displayRestrictions    Json?
+  features               Json?
+  isActive               Boolean  @default(true)
+  isDefault              Boolean  @default(false)
+  sortOrder              Int      @default(0)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  subscriptions StoreSubscription[]
+
+  @@map("store_packages")
+}
+
+model StoreSubscription {
+  id            String                  @id @default(cuid())
+  userId        String
+  businessId    String
+  packageId     String
+  planCode      String                  @default("monthly")
+  hourlyRate    Int?
+  lastChargedAt DateTime?
+  status        StoreSubscriptionStatus @default(ACTIVE)
+  startedAt     DateTime                @default(now())
+  expiresAt     DateTime?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  package StorePackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([businessId])
+  @@index([status])
+  @@map("store_subscriptions")
+}
+
+model Store {
+  id          String   @id @default(cuid())
+  ownerId     String   @unique
+  name        String
+  slug        String   @unique
+  description String?
+  logoUrl     String?
+  phone       String?
+  address     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner           User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products        Product[]
+  orders          Order[]
+  deliverySetting StoreDeliverySetting?
+  deliveryEvents  StoreDeliveryEvent[]
+
+  @@map("stores")
+}
+
+// Per-store credentials for the Rahyab (رهیاب) delivery provider.
+// Secrets are stored encrypted at rest; only a masked hint is ever returned.
+model StoreDeliverySetting {
+  id                      String    @id @default(cuid())
+  storeId                 String    @unique
+  baseUrl                 String
+  apiKeyCiphertext        String?
+  signingSecretCiphertext String?
+  webhookSecretCiphertext String?
+  webhookToken            String    @unique
+  isEnabled               Boolean   @default(false)
+  lastVerifiedAt          DateTime?
+  lastVerifyOk            Boolean?
+  lastVerifyMessage       String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("store_delivery_settings")
+}
+
+// Idempotency + audit log for inbound Rahyab webhooks (per store).
+model StoreDeliveryEvent {
+  id            String   @id @default(cuid())
+  storeId       String
+  eventKey      String   @unique
+  event         String
+  rahyabOrderId String?
+  payload       Json?
+  createdAt     DateTime @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, createdAt])
+  @@map("store_delivery_events")
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  storeId        String
+  name           String
+  slug           String
+  description    String?
+  price          Int      @default(0)
+  compareAtPrice Int?
+  sku            String?
+  stock          Int      @default(0)
+  images         Json?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  store     Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  items     OrderItem[]
+  movements InventoryMovement[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@map("products")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  storeId         String
+  orderNumber     String      @unique
+  customerName    String
+  customerPhone   String
+  customerAddress String?
+  note            String?
+  status          OrderStatus @default(PENDING)
+  total           Int         @default(0)
+  carrier         String?
+  trackingCode    String?
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+
+  deliveryMode       DeliveryMode @default(SELF)
+  deliveryFee        Int?
+  deliveryStatus     String?
+  deliverySyncError  String?
+  deliveryLastSyncAt DateTime?
+  rahyabOrderId      String?
+  rahyabTrackingCode String?
+  rahyabCityId       String?
+  rahyabCityName     String?
+  vehicleType        String?
+  packageWeightKg    Float?
+  pickupAddress      String?
+  pickupLat          Float?
+  pickupLng          Float?
+  pickupContactName  String?
+  pickupContactPhone String?
+  dropoffLat         Float?
+  dropoffLng         Float?
+  courierName        String?
+  courierPhone       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  store Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@index([storeId])
+  @@index([status])
+  @@index([deliveryMode])
+  @@index([rahyabOrderId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String?
+  name      String
+  price     Int
+  quantity  Int     @default(1)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model InventoryMovement {
+  id        String   @id @default(cuid())
+  productId String
+  delta     Int
+  reason    String?
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("inventory_movements")
+}
+
+// ---------------------------------------------------------------------------
+// Business management packages (e.g. tuition management).
+// ---------------------------------------------------------------------------
+
+model ManagementPackage {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String?
+  price        Int      @default(0)
+  durationDays Int      @default(30)
+  features     Json?
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions BusinessPackageSubscription[]
+
+  @@map("management_packages")
+}
+
+model BusinessPackageSubscription {
+  id         String                       @id @default(cuid())
+  businessId String
+  packageId  String
+  status     ManagementSubscriptionStatus @default(ACTIVE)
+  startedAt  DateTime                     @default(now())
+  expiresAt  DateTime?
+  createdAt  DateTime                     @default(now())
+  updatedAt  DateTime                     @updatedAt
+
+  business Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  package  ManagementPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, packageId])
+  @@index([businessId])
+  @@index([status])
+  @@map("business_package_subscriptions")
+}
+
+// A user who joined a business (payer, student, member, ...).
+// Identity is the national ID; phone is only a contact channel.
+model BusinessMember {
+  id         String           @id @default(cuid())
+  businessId String
+  userId     String
+  status     MembershipStatus @default(ACTIVE)
+  joinedAt   DateTime         @default(now())
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  business        Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tuitionPayments TuitionPayment[]
+
+  @@unique([businessId, userId])
+  @@index([userId])
+  @@index([businessId, status])
+  @@map("business_members")
+}
+
+model BusinessBankCard {
+  id            String   @id @default(cuid())
+  businessId    String   @unique
+  bankName      String
+  cardNumber    String
+  accountHolder String
+  iban          String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("business_bank_cards")
+}
+
+model TuitionSetting {
+  id            String   @id @default(cuid())
+  businessId    String   @unique
+  monthlyAmount Int      @default(0)
+  dueDay        Int      @default(1)
+  description   String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("tuition_settings")
+}
+
+model TuitionPayment {
+  id          String                @id @default(cuid())
+  businessId  String
+  memberId    String
+  periodYear  Int
+  periodMonth Int
+  amount      Int
+  status      TuitionPaymentStatus  @default(PENDING)
+  method      TuitionPaymentMethod?
+  paidAt      DateTime?
+  note        String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  member   BusinessMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, periodYear, periodMonth])
+  @@index([businessId, status])
+  @@index([businessId, periodYear, periodMonth])
+  @@map("tuition_payments")
+}
+
+// A purchase record for a management/store package. The package fields are
+// snapshotted so the invoice stays accurate even if the package changes later.
+model Payment {
+  id            String        @id @default(cuid())
+  userId        String
+  businessId    String?
+  kind          PaymentKind   @default(MANAGEMENT)
+  packageId     String
+  packageName   String
+  packageSlug   String
+  durationDays  Int
+  planCode      String        @default("monthly")
+  amount        Int
+  status        PaymentStatus @default(PENDING)
+  gateway       String        @default("FAKE")
+  reference     String        @unique
+  invoiceNumber String        @unique
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([businessId])
+  @@index([status])
+  @@map("payments")
+}
+
+// ---------------------------------------------------------------------------
+// Inquiry (استعلام) services: third-party lookup providers and their catalog.
+// The admin sets the price charged to users per inquiry; `providerCost` keeps
+// the provider's published price (Rial) only as a reference for the admin.
+// ---------------------------------------------------------------------------
+
+model InquiryProvider {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  baseUrl     String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  services InquiryService[]
+
+  @@map("inquiry_providers")
+}
+
+model InquiryService {
+  id           String   @id @default(cuid())
+  providerId   String
+  slug         String
+  name         String
+  description  String?
+  category     String?
+  method       String   @default("POST")
+  path         String
+  price        Int      @default(0)
+  providerCost Int      @default(0)
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  provider InquiryProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, slug])
+  @@index([providerId])
+  @@map("inquiry_services")
+}
+
+// Admin-managed mapping of inquiry services to the sections shown on the
+// user's "My Inquiries" page (identity / phone / card / license).
+model InquirySectionService {
+  id          String   @id @default(cuid())
+  sectionKey  String
+  serviceSlug String
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@unique([sectionKey, serviceSlug])
+  @@index([sectionKey])
+  @@map("inquiry_section_services")
+}
+
+// ---------------------------------------------------------------------------
+// User-facing "My Inquiries" (استعلامی‌های من): a paid batch of inquiries
+// (order) and the individual requests inside it. Records are never deleted;
+// users are only deactivated by an admin.
+// ---------------------------------------------------------------------------
+
+model InquiryOrder {
+  id            String             @id @default(cuid())
+  userId        String
+  amount        Int                @default(0)
+  status        InquiryOrderStatus @default(PENDING)
+  gateway       String             @default("FAKE")
+  reference     String             @unique
+  invoiceNumber String             @unique
+  paidAt        DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  requests InquiryRequest[]
+
+  @@index([userId, createdAt])
+  @@map("inquiry_orders")
+}
+
+model InquiryRequest {
+  id          String               @id @default(cuid())
+  userId      String
+  orderId     String?
+  type        InquiryType
+  provider    String               @default("apiir")
+  serviceSlug String
+  nationalId  String?
+  input       Json
+  price       Int                  @default(0)
+  status      InquiryRequestStatus @default(PENDING)
+  result      Json?
+  message     String?
+  errorCode   String?
+  executedAt  DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  order InquiryOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([orderId])
+  @@map("inquiry_requests")
+}
+
+model VerifiedContact {
+  id               String   @id @default(cuid())
+  userId           String
+  phone            String
+  nationalId       String
+  inquiryRequestId String?
+  verifiedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, phone])
+  @@index([userId])
+  @@map("verified_contacts")
+}
+
+model VerifiedBankAccount {
+  id               String   @id @default(cuid())
+  userId           String
+  cardNumber       String
+  iban             String?
+  bankName         String?
+  accountHolder    String?
+  nationalId       String
+  inquiryRequestId String?
+  verifiedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, cardNumber])
+  @@index([userId])
+  @@map("verified_bank_accounts")
+}
+
+// Additional login phones linked to the same person (national ID is the real
+// identity). `User.phone` stays the primary phone; these let a user log in
+// with any verified phone and still land on the same account.
+model UserPhone {
+  id        String   @id @default(cuid())
+  userId    String
+  phone     String   @unique
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_phones")
+}
+
+// ---------------------------------------------------------------------------
+// Wallet (کیف پول)
+//
+// The wallet is a ledger-backed balance. `Wallet.balance` is a cached running
+// total that is only ever mutated inside a serializable transaction that also
+// writes an immutable WalletTransaction row. Every mutation records the
+// balance before/after and a unique reference, which makes the ledger
+// auditable and operations idempotent. Amounts are integer Toman; credits are
+// positive and debits are negative.
+// ---------------------------------------------------------------------------
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  // Cached balance in Toman. Never trust this value without the ledger.
+  balance   Int      @default(0)
+  currency  String   @default("IRT")
+  isActive  Boolean  @default(true)
+  // Optimistic-lock counter bumped on every balance change.
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+
+  @@index([isActive])
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id            String                  @id @default(cuid())
+  walletId      String
+  userId        String
+  type          WalletTransactionType
+  status        WalletTransactionStatus @default(PENDING)
+  // Signed amount in Toman: positive = credit, negative = debit.
+  amount        Int
+  balanceBefore Int
+  balanceAfter  Int
+  // Globally unique idempotency key (gateway ref, admin ref, usage key, ...).
+  reference     String                  @unique
+  description   String?
+  gateway       String?
+  createdBy     String?
+  metadata      Json?
+  completedAt   DateTime?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt])
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([type])
+  @@map("wallet_transactions")
+}
+
+// Single-row global wallet configuration (id = "default").
+model WalletSetting {
+  id         String   @id @default("default")
+  isEnabled  Boolean  @default(true)
+  // Minimum and maximum amount a user may top up in one request (Toman).
+  minTopup   Int      @default(10000)
+  maxTopup   Int      @default(50000000)
+  // Maximum balance a user's wallet may reach (Toman).
+  maxBalance Int      @default(100000000)
+  updatedBy  String?
+  updatedAt  DateTime @updatedAt
+
+  @@map("wallet_settings")
+}
+
+// ---------------------------------------------------------------------------
+// Support (پشتیبانی): tickets and live chat.
+//
+// Tickets and chats are never deleted. Closing sets `closedAt`; archiving sets
+// `archivedAt` so the record moves to the archive tab while staying auditable.
+// ---------------------------------------------------------------------------
+
+enum SupportTicketStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SupportAuthorRole {
+  USER
+  ADMIN
+  SYSTEM
+}
+
+enum ChatConversationStatus {
+  OPEN
+  CLOSED
+}
+
+model SupportTicket {
+  id            String                @id @default(cuid())
+  userId        String
+  subject       String
+  category      String                @default("GENERAL")
+  priority      SupportTicketPriority @default(NORMAL)
+  status        SupportTicketStatus   @default(OPEN)
+  lastMessageAt DateTime              @default(now())
+  closedAt      DateTime?
+  closedBy      String?
+  archivedAt    DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  user     User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages SupportTicketMessage[]
+
+  @@index([userId, status])
+  @@index([status, lastMessageAt])
+  @@index([archivedAt])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id         String            @id @default(cuid())
+  ticketId   String
+  authorId   String?
+  authorRole SupportAuthorRole @default(USER)
+  body       String
+  attachments Json?
+  createdAt  DateTime          @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_messages")
+}
+
+model ChatConversation {
+  id             String                 @id @default(cuid())
+  userId         String
+  subject        String?
+  status         ChatConversationStatus @default(OPEN)
+  lastMessageAt  DateTime               @default(now())
+  unreadForUser  Int                    @default(0)
+  unreadForAdmin Int                    @default(0)
+  closedAt       DateTime?
+  closedBy       String?
+  archivedAt     DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages ChatMessage[]
+
+  @@index([userId, status])
+  @@index([status, lastMessageAt])
+  @@index([archivedAt])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String            @id @default(cuid())
+  conversationId String
+  senderId       String?
+  senderRole     SupportAuthorRole @default(USER)
+  body           String
+  readAt         DateTime?
+  createdAt      DateTime          @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("chat_messages")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (اعلان‌ها): in-app notifications plus SMS/email outbox.
+//
+// `NotificationEvent` is the catalog of site actions (identity inquiry success,
+// business approval, ...). Admins attach any number of SMS/email templates to
+// an event; each trigger creates in-app notifications and outbox rows. Outbox
+// rows snapshot the price and are charged to the wallet after the configured
+// delay, even when the balance goes negative (if the admin allows it).
+// ---------------------------------------------------------------------------
+
+enum NotificationChannel {
+  IN_APP
+  SMS
+  EMAIL
+}
+
+enum OutboundMessageStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum NotificationBillingStatus {
+  PENDING
+  CHARGED
+  FAILED
+  SKIPPED
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String
+  eventKey   String?
+  title      String
+  body       String
+  link       String?
+  readAt     DateTime?
+  archivedAt DateTime?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([userId, archivedAt])
+  @@map("notifications")
+}
+
+model NotificationEvent {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  description String?
+  category    String   @default("GENERAL")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  templates NotificationEventTemplate[]
+
+  @@index([category])
+  @@map("notification_events")
+}
+
+model NotificationTemplate {
+  id        String              @id @default(cuid())
+  name      String
+  channel   NotificationChannel
+  subject   String?
+  body      String
+  /// شناسه متن پیش‌فرض ملی‌پیامک (حالت خط خدماتی اشتراکی)
+  bodyId    String?
+  /// ترتیب متغیرهای args برای متن پیش‌فرض، مثل ["fullName", "eventTitle"]
+  variables Json?
+  isActive  Boolean             @default(true)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  events NotificationEventTemplate[]
+
+  @@index([channel, isActive])
+  @@map("notification_templates")
+}
+
+model NotificationEventTemplate {
+  id         String   @id @default(cuid())
+  eventId    String
+  templateId String
+  sortOrder  Int      @default(0)
+  /// ارسال این قالب به‌صورت پیامک برای این اقدام
+  sendSms    Boolean  @default(true)
+  /// ارسال همین قالب به‌صورت ایمیل برای این اقدام
+  sendEmail  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  event    NotificationEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  template NotificationTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, templateId])
+  @@index([eventId])
+  @@map("notification_event_templates")
+}
+
+model OutboundMessage {
+  id                String                    @id @default(cuid())
+  userId            String
+  channel           NotificationChannel
+  eventKey          String?
+  templateId        String?
+  recipient         String
+  subject           String?
+  body              String
+  status            OutboundMessageStatus     @default(PENDING)
+  provider          String?
+  providerMessageId String?
+  error             String?
+  price             Int                       @default(0)
+  billingStatus     NotificationBillingStatus @default(PENDING)
+  billingDueAt      DateTime?
+  chargedAt         DateTime?
+  invoiceNumber     String?                   @unique
+  walletTransactionId String?
+  metadata          Json?
+  sentAt            DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([channel, createdAt])
+  @@index([billingStatus, billingDueAt])
+  @@map("outbound_messages")
+}
+
+// Single-row global notification configuration (id = "default").
+model NotificationSetting {
+  id                    String   @id @default("default")
+  smsEnabled            Boolean  @default(true)
+  emailEnabled          Boolean  @default(true)
+  smsPrice              Int      @default(0)
+  emailPrice            Int      @default(0)
+  billingDelayMinutes   Int      @default(60)
+  stopSmsOnNegative     Boolean  @default(false)
+  stopEmailOnNegative   Boolean  @default(false)
+  updatedBy             String?
+  updatedAt             DateTime @updatedAt
+
+  @@map("notification_settings")
+}

@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #fbfaf7;
+  --foreground: #1a1512;
+  --card: #fbfaf7;
+  --muted: #f2f0ec;
+  --muted-foreground: #615953;
+  --border: #1a151224;
+  --brand: #c83122;
+  --brand-foreground: #fafafa;
+  --primary: #1a1512;
+  --primary-foreground: #fbfaf7;
+  --accent: #eeebe5;
+  --accent-foreground: #1a1512;
+  --destructive: #cc272e;
+  --success: #007e50;
+  --warning: #b97500;
+  --ring: #6c6158;
+  --scrollbar-track: #f2f0ec;
+  --scrollbar-thumb: #c9c2b8;
+  --scrollbar-thumb-hover: #a89f94;
+  --radius: 14px;
+}
+
+.dark {
+  --background: #050506;
+  --foreground: #f7f7f7;
+  --card: #09090a;
+  --muted: #101011;
+  --muted-foreground: #89898b;
+  --border: #ffffff14;
+  --brand: #ffa640;
+  --brand-foreground: #2c1300;
+  --primary: #f7f7f7;
+  --primary-foreground: #070707;
+  --accent: #161617;
+  --accent-foreground: #f7f7f7;
+  --destructive: #f14d4c;
+  --success: #2acc8a;
+  --warning: #fab72a;
+  --ring: #9e9e9e;
+  --scrollbar-track: #101011;
+  --scrollbar-thumb: #3a3a3e;
+  --scrollbar-thumb-hover: #55555a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 2px solid var(--scrollbar-track);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    letter-spacing: 0;
+    line-height: 1.8;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  input,
+  textarea,
+  select {
+    font-size: max(1rem, 1em);
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .print-invoice {
+    border: 1px solid #d4d4d8 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

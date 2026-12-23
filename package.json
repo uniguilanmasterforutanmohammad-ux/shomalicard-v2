@@ -1,0 +1,28 @@
+{
+  "name": "shomalicard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persian classifieds & business management platform",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run start:dev -w @shomalicard/api",
+    "dev:web": "npm run dev -w @shomalicard/web",
+    "build": "npm run build -w @shomalicard/api && npm run build -w @shomalicard/web",
+    "lint": "npm run lint -w @shomalicard/api && npm run lint -w @shomalicard/web",
+    "test": "npm run test -w @shomalicard/api",
+    "db:migrate": "npm run prisma:migrate -w @shomalicard/api",
+    "db:generate": "npm run prisma:generate -w @shomalicard/api",
+    "infra:up": "docker compose up -d postgres redis minio minio-init",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

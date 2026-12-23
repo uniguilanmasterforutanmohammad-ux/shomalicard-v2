@@ -1,0 +1,204 @@
+name: shomalicard-v2
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shomalicard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-shomalicard}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shomalicard}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    mem_limit: 256m
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-shomalicard}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+      mc mb --ignore-existing local/$$MINIO_BUCKET &&
+      mc anonymous set download local/$$MINIO_BUCKET &&
+      echo 'MinIO bucket ready'
+      "
+    restart: "no"
+
+  api:
+    image: shomalicard-v2-api:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=384
+      API_PORT: 4000
+      OTP_DEV_MODE: ${OTP_DEV_MODE:-false}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-shomalicard}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-shomalicard}?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-super-secret}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-super-secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
+      APP_ORIGIN: ${APP_ORIGIN:-https://shomalicard.ir,https://www.shomalicard.ir}
+      OTP_PEPPER: ${OTP_PEPPER:-change-me-otp-pepper}
+      OTP_REQUEST_PHONE_LIMIT: ${OTP_REQUEST_PHONE_LIMIT:-10}
+      OTP_REQUEST_IP_LIMIT: ${OTP_REQUEST_IP_LIMIT:-60}
+      OTP_VERIFY_IP_LIMIT: ${OTP_VERIFY_IP_LIMIT:-60}
+      OTP_RATE_WINDOW_SECONDS: ${OTP_RATE_WINDOW_SECONDS:-600}
+      MELIPAYAMAK_OTP_URL: ${MELIPAYAMAK_OTP_URL:-}
+      MELIPAYAMAK_OTP_WITH: ${MELIPAYAMAK_OTP_WITH:-}
+      MELIPAYAMAK_SHARED_URL: ${MELIPAYAMAK_SHARED_URL:-}
+      SMS_TIMEOUT_MS: ${SMS_TIMEOUT_MS:-15000}
+      SMS_SEND_URL: ${SMS_SEND_URL:-}
+      SMS_SEND_TOKEN: ${SMS_SEND_TOKEN:-}
+      SMS_FROM: ${SMS_FROM:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
+      OPENAI_IMAGE_SIZE: ${OPENAI_IMAGE_SIZE:-1024x1024}
+      OPENAI_TIMEOUT_MS: ${OPENAI_TIMEOUT_MS:-120000}
+      CHABOKAN_AI_API_KEY: ${CHABOKAN_AI_API_KEY:-}
+      CHABOKAN_AI_BASE_URL: ${CHABOKAN_AI_BASE_URL:-https://ai.chabokan.net/v1}
+      CHABOKAN_AI_MODEL: ${CHABOKAN_AI_MODEL:-deepseek/deepseek-v4.1-flash-1214}
+      CHABOKAN_AI_TIMEOUT_MS: ${CHABOKAN_AI_TIMEOUT_MS:-120000}
+      BALE_ENABLED: ${BALE_ENABLED:-false}
+      BALE_API_ACCESS_KEY: ${BALE_API_ACCESS_KEY:-}
+      BALE_BOT_ID: ${BALE_BOT_ID:-}
+      BALE_SAFIR_URL: ${BALE_SAFIR_URL:-https://safir.bale.ai/api/v3/send_message}
+      BALE_TIMEOUT_MS: ${BALE_TIMEOUT_MS:-15000}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-شمالی‌کارت}
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://shomalicard.ir}
+      RAHYAB_BASE_URL: ${RAHYAB_BASE_URL:-https://delivery.shomalicard.ir/api/v1}
+      RAHYAB_PARTNER_URL: ${RAHYAB_PARTNER_URL:-https://delivery.shomalicard.ir/api/v1}
+      RAHYAB_PARTNER_KEY: ${RAHYAB_PARTNER_KEY:-}
+      APIIR_BASE_URL: ${APIIR_BASE_URL:-https://s.api.ir}
+      APIIR_TOKEN: ${APIIR_TOKEN:-}
+      ZOHAL_BASE_URL: ${ZOHAL_BASE_URL:-https://service.zohal.io}
+      ZOHAL_TOKEN: ${ZOHAL_TOKEN:-}
+      INQUIRY_TIMEOUT_MS: ${INQUIRY_TIMEOUT_MS:-30000}
+      INQUIRY_MODE: ${INQUIRY_MODE:-simulate}
+      PAYPING_BASE_URL: ${PAYPING_BASE_URL:-https://api.payping.ir}
+      PAYPING_TOKEN: ${PAYPING_TOKEN:-}
+      PAYPING_TIMEOUT_MS: ${PAYPING_TIMEOUT_MS:-30000}
+      PAYPING_OAUTH_CLIENT_ID: ${PAYPING_OAUTH_CLIENT_ID:-}
+      PAYPING_OAUTH_CLIENT_SECRET: ${PAYPING_OAUTH_CLIENT_SECRET:-}
+      PAYPING_OAUTH_REDIRECT_URI: ${PAYPING_OAUTH_REDIRECT_URI:-}
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-shomalicard}
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-https://shomalicard.ir/minio}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    expose:
+      - "4000"
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  web:
+    image: shomalicard-v2-web:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=384
+      API_URL: http://api:4000
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://shomalicard.ir}
+    depends_on:
+      - api
+    expose:
+      - "3000"
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    depends_on:
+      - web
+      - api
+    ports:
+      - "${NGINX_PORT:-8092}:80"
+    volumes:
+      - ./infra/nginx:/etc/nginx/conf.d:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  postgres_data:
+    name: shomalicard_v2_postgres_data
+  redis_data:
+    name: shomalicard_v2_redis_data
+  minio_data:
+    name: shomalicard_v2_minio_data

@@ -1,0 +1,455 @@
+# مرجع احراز هویت، کوکی و امنیت (As-Built)
+
+این سند **وضعیت فعلی** احراز هویت، نشست، کوکی‌ها و لایه‌های امنیتی پروژه را
+دقیق و کامل ثبت می‌کند تا هر ایجنت/توسعه‌دهنده بدون حدس‌زدن بداند چه چیزی
+پیاده شده است.
+
+> 🔒 **قانون طلایی (اجباری):** هر تغییر یا اصلاح در هر یک از موارد این سند
+> باید در همان تغییر:
+> 1. در همین فایل به‌روزرسانی شود، و
+> 2. یک ردیف جدید در `docs/auth-changelog.md` ثبت شود (تاریخ، خلاصه، فایل‌ها).
+>
+> این کار برای هر تغییر امنیتی، کوکی، توکن، OTP، محدودیت نرخ، گارد، هدر،
+> CSRF و نشست الزامی است. اگر تغییری این موارد را دست می‌زند ولی ثبت نشده،
+> تغییر ناتمام است.
+>
+> 🔁 **راهنمای قابل‌انتقال:** اگر جریان احراز هویت ایمن‌تر یا کامل‌تر شد
+> (کانال جدید، قواعد نشست/CSRF/محدودیت نرخ، قرارداد جدید ارائه‌دهنده یا کلید
+> محیطی تازه)، در همان تغییر `docs/otp-auth-integration.md` هم به‌روزرسانی
+> شود تا از پیاده‌سازی واقعی عقب نماند.
+
+های مرتبط: راه‌اندازی یک‌بارهٔ جریان OTP برای سایت‌های دیگر در
+`docs/otp-auth-integration.md`.
+
+---
+
+## ۰) خلاصه
+
+- ورود/ثبت‌نام فقط با **OTP** انجام می‌شود (بدون رمز عبور برای کاربران).
+- دو شناسه: **شماره موبایل** و **ایمیل**. هر ورود موفق = ثبت‌نام خودکار.
+- موبایل: ابتدا **بله (سفیر)**، در صورت نبود بله → **پیامک (ملی‌پیامک)**.
+- دکمه‌های ورود/عضویت با بله در رابط کاربری، آیکون رنگی بله را نشان می‌دهند؛
+  این تغییر صرفاً نمایشی است و منطق OTP، کانال ارسال و امنیت را تغییر نمی‌دهد.
+- ایمیل: **SMTP چابکان**.
+- نشست: **JWT دوتایی** (اکسس کوتاه + رفرش چرخشی) در کوکی‌های HttpOnly.
+- محافظت‌ها: CSRF، بررسی Origin، هدرهای امنیتی، محدودیت نرخ، هش OTP،
+  باطل‌سازی نشست، بلاک فوری کاربر.
+
+---
+
+## ۱) متغیرهای محیطی
+
+منبع حقیقت: `apps/api/src/config/configuration.ts` و نمونهٔ آن در `.env.example`.
+
+| کلید | معنی | پیش‌فرض |
+|---|---|---|
+| `JWT_SECRET` / `JWT_ACCESS_SECRET` | کلید امضای اکسس‌توکن | `change-me` |
+| `JWT_REFRESH_SECRET` | کلید امضای رفرش‌توکن | `<JWT_SECRET>:refresh` |
+| `JWT_ACCESS_TTL_SECONDS` | عمر اکسس‌توکن | `900` |
+| `JWT_REFRESH_TTL_SECONDS` | عمر رفرش‌توکن | `2592000` |
+| `JWT_EXPIRES_IN` | `signOptions.expiresIn` | `15m` |
+| `AUTH_COOKIE_SECURE` | ارسال کوکی فقط روی HTTPS | `false` |
+| `AUTH_COOKIE_DOMAIN` | دامنه کوکی (مثلاً `.example.com`) | خالی |
+| `APP_ORIGIN` | Originهای مجاز (CSRF/CORS)، کاما-جدا (پروداکشن: `https://shomalicard.ir,https://www.shomalicard.ir`) | localhost |
+| `OTP_PEPPER` | فلفل هش کد OTP | `<JWT_SECRET>` |
+| `OTP_DEV_MODE` | برگرداندن کد در پاسخ (فقط تست) | بسته به NODE_ENV |
+| `OTP_REQUEST_PHONE_LIMIT` | سقف درخواست به‌ازای هر موبایل | `10` |
+| `OTP_REQUEST_IP_LIMIT` | سقف درخواست به‌ازای هر IP | `60` |
+| `OTP_VERIFY_IP_LIMIT` | سقف تأیید به‌ازای هر IP | `60` |
+| `OTP_RATE_WINDOW_SECONDS` | پنجره محدودیت نرخ | `600` |
+| `MELIPAYAMAK_OTP_URL` | اندپوینت کد آماده ملی‌پیامک | خالی |
+| `MELIPAYAMAK_OTP_WITH` | شناسهٔ رکورد OTP در کنسول (پارامتر `with`، فقط برای حساب‌های چندرکوردی) | خالی |
+| `MELIPAYAMAK_SHARED_URL` | اندپوینت خط خدماتی اشتراکی ملی‌پیامک (اعلان‌های پیامکی با `bodyId`) | خالی |
+| `SMS_TIMEOUT_MS` | تایم‌اوت درخواست پیامک | `15000` |
+| `BALE_ENABLED` | فعال‌سازی بله | خودکار اگر کلید+botId باشد |
+| `BALE_API_ACCESS_KEY` | کلید سفیر بله | خالی |
+| `BALE_BOT_ID` | شناسه عددی بازوی بله | خالی |
+| `BALE_SAFIR_URL` | اندپوینت سفیر | `https://safir.bale.ai/api/v3/send_message` |
+| `BALE_TIMEOUT_MS` | تایم‌اوت سفیر | `15000` |
+| `MAIL_HOST` / `MAIL_PORT` / `MAIL_SECURE` | SMTP چابکان | `587` / `false` |
+| `MAIL_USER` / `MAIL_PASSWORD` | اعتبار SMTP | خالی |
+| `MAIL_FROM` / `MAIL_FROM_NAME` | فرستنده ایمیل | `<MAIL_USER>` / `شمالی‌کارت` |
+| `SECRETS_KEY` | کلید base64 ۳۲ بایتی برای رمزنگاری برگشت‌پذیر سکرت‌های شخص‌ثالث (اعتبارنامه‌های رهیاب) | خالی (مشتق از `JWT_SECRET`) |
+| `PUBLIC_BASE_URL` | آدرس عمومی این استقرار برای ساخت آدرس وبهوک | اولین `APP_ORIGIN` |
+| `RAHYAB_BASE_URL` | آدرس پایهٔ API رهیاب برای اتصال‌های جدید فروشگاه | `https://delivery.shomalicard.ir/api/v1` |
+
+> نکته: مقادیر محرمانه فقط در `.env` (gitignored) نگه داشته می‌شوند و در
+> `.env.example` صرفاً نام کلیدها ثبت می‌شود.
+
+---
+
+## ۲) جریان ورود
+
+### ۲-۱) موبایل
+
+1. `POST /api/auth/otp/request` با `{ phone, role, channel? }`
+   - `channel` اختیاری: `"bale"` (پیش‌فرض) یا `"sms"`.
+   - شماره با `normalizeIranMobile` به `09xxxxxxxxx` نرمال می‌شود.
+2. اگر `channel=bale`: کد ۵ رقمی محلی ساخته می‌شود و با سفیر بله می‌رود.
+   - موفق → `{ sent:true, channels:["bale"], expiresIn:120 }`
+   - نبودِ کاربر بله → `{ sent:false, notBaleUser:true }` و کاربر باید
+     دکمه «ارسال با پیامک» بزند (`channel:"sms"`).
+3. اگر `channel=sms`: ملی‌پیامک کد را تولید/ارسال و برمی‌گرداند؛ هش ذخیره می‌شود.
+4. `POST /api/auth/otp/verify` با `{ phone, code, role }` → صدور نشست.
+
+### ۲-۲) ایمیل
+
+1. `POST /api/auth/email/otp/request` با `{ email, role }`
+   - ایمیل trim و lowercase می‌شود؛ اعتبارسنجی با `@IsEmail`.
+   - کد ۵ رقمی محلی ساخته و با SMTP چابکان ارسال می‌شود.
+2. `POST /api/auth/email/otp/verify` با `{ email, code, role }` → صدور نشست.
+
+### ۲-۳) قواعد مشترک ورود
+
+- نقش‌ها: `USER` | `BUSINESS` | `ADMIN` (`AUTH_ROLES`).
+- برای `role=ADMIN`، کاربر باید از قبل وجود داشته و `role=ADMIN` باشد؛
+  در غیر این صورت `401`.
+- اگر کاربر معلق باشد (`status=SUSPENDED`) → `401` با پیام «حساب کاربری شما
+  مسدود شده است».
+- کاربر جدید با `role:"USER"` و `status:"ACTIVE"` ساخته می‌شود و `fullName`
+  اولیه برابر شماره/ایمیل است.
+- در هر ورود `lastLoginAt` به‌روزرسانی می‌شود.
+
+### ۲-۴) ثبت/تغییر ایمیل کاربر (احرازشده)
+
+- `POST /api/users/me/email/otp/request` با `{ email }` (نیازمند نشست):
+  - ایمیل trim و lowercase می‌شود؛ اعتبارسنجی با `@IsEmail`.
+  - اگر همان ایمیل فعلی باشد یا متعلق به کاربر دیگری باشد → `400`.
+  - کد ۵ رقمی محلی ساخته و با SMTP ارسال می‌شود؛ در `OTP_DEV_MODE=true`
+    `devCode` برمی‌گردد.
+- `POST /api/users/me/email/otp/verify` با `{ email, code }`:
+  - کد با اسکوپ `email-change:{userId}` بررسی و مصرف می‌شود (جدا از OTP ورود).
+  - پس از موفقیت `User.email` به‌روزرسانی و پروفایل برگردانده می‌شود.
+  - یکتایی ایمیل دوباره در لحظهٔ ثبت بررسی می‌شود (`P2002` → `400`).
+- کلید Redis این جریان: `otp:email-change:{userId}:{email}`.
+
+---
+
+## ۳) کد یکبارمصرف (OTP)
+
+- طول کد: **۵ رقم**؛ TTL: **۱۲۰ ثانیه**؛ حداکثر تلاش: **۵**.
+- کلید Redis: `otp:{role}:{identifier}` (identifier = موبایل نرمال یا ایمیل).
+- مقدار: `{ hash, attempts }`.
+- هش: `HMAC-SHA256(OTP_PEPPER, "{role}:{identifier}:{code}")` → hex. کد خام
+  هرگز ذخیره یا لاگ نمی‌شود.
+- مقایسه با `timingSafeEqual`.
+- در هر تلاش اشتباه `attempts++`؛ در رسیدن به ۵، کلید حذف می‌شود. پس از
+  تأیید موفق هم کلید حذف می‌شود.
+- در `OTP_DEV_MODE=true` کد در فیلد `devCode` پاسخ برمی‌گردد (فقط تست؛ در
+  پروداکشن ممنوع).
+
+**محدودیت نرخ** (`enforceRateLimit`، کلیدها با `incr`+`expire`):
+
+| کلید | سقف | پنجره |
+|---|---|---|
+| `otp:req:phone:{phone}` | `OTP_REQUEST_PHONE_LIMIT` | `OTP_RATE_WINDOW_SECONDS` |
+| `otp:req:email:{email}` | `OTP_REQUEST_PHONE_LIMIT` | همان |
+| `otp:req:ip:{ip}` | `OTP_REQUEST_IP_LIMIT` | همان |
+| `otp:verify:ip:{ip}` | `OTP_VERIFY_IP_LIMIT` | همان |
+| `otp:email-change:req:user:{userId}` | `OTP_REQUEST_PHONE_LIMIT` | همان |
+| `otp:email-change:verify:user:{userId}` | `OTP_VERIFY_IP_LIMIT` | همان |
+
+عبور از سقف → `429` با پیام فارسی.
+
+---
+
+## ۴) نشست و کوکی‌ها
+
+منبع: `apps/api/src/common/auth/auth.constants.ts`،
+`apps/api/src/modules/auth/auth-cookies.service.ts`.
+
+| کوکی | محتوا | Path | HttpOnly | Secure | SameSite | Max-Age |
+|---|---|---|---|---|---|---|
+| `sc_access` | JWT اکسس | `/` | ✅ | در پروداکشن | `lax` | `JWT_ACCESS_TTL_SECONDS` |
+| `sc_refresh` | JWT رفرش | `/api/auth` | ✅ | در پروداکشن | `lax` | `JWT_REFRESH_TTL_SECONDS` |
+| `sc_csrf` | توکن CSRF (64 hex) | `/` | ❌ (JS باید بخواند) | در پروداکشن | `lax` | ۲۴ ساعت |
+
+- در صورت تنظیم `AUTH_COOKIE_DOMAIN`، به همهٔ کوکی‌ها اضافه می‌شود.
+- **اکسس‌توکن:** HS256، payload `{ sub, email, role, typ:"access", jti }`.
+- **رفرش‌توکن:** کلید جدا (`JWT_REFRESH_SECRET`)، payload
+  `{ sub, role, typ:"refresh", jti }`.
+- رکورد رفرش در Redis: `refresh:{jti}` = `{ userId, hash(refreshToken) }`،
+  و مجموعه `refresh:user:{userId}` شامل jtiها.
+- **چرخش (Rotation):** در هر `POST /api/auth/refresh` توکن قدیمی حذف و جفت
+  جدید صادر می‌شود. اگر توکنی که قبلاً استفاده شده دوباره بیاید →
+  `revokeAll(userId)` همهٔ نشست‌ها باطل می‌شود.
+- `POST /api/auth/logout` توکن رفرش را باطل و کوکی‌ها را پاک می‌کند.
+- مسیرهای نشست: `GET /api/auth/me`، `POST /api/auth/refresh`،
+  `POST /api/auth/logout`، `GET /api/auth/csrf`.
+
+---
+
+## ۵) CSRF
+
+منبع: `apps/api/src/common/security/security.middleware.ts`.
+
+- برای متدهای **غیر امن** (`POST/PUT/PATCH/DELETE`):
+  1. اگر هدر `Origin` وجود داشته باشد، باید در `APP_ORIGIN` باشد (وگرنه ۴۰۳).
+  2. هدر `x-csrf-token` باید با کوکی `sc_csrf` برابر باشد (مقایسه timing-safe).
+- کوکی `sc_csrf` در صورت نبود/نامعتبر بودن (الگوی `^[a-f0-9]{64}$`) با
+  `randomBytes(32)` تولید می‌شود.
+- فرانت‌اند (`apps/web/src/lib/api.ts`) پیش از درخواست‌های تغییردهنده،
+  `/api/auth/csrf` را صدا می‌زند و هدر را ست می‌کند.
+- **استثنای CSRF:** مسیرهای `/api/store/delivery/webhook/*` از بررسی CSRF
+  معاف‌اند (`CSRF_EXEMPT_PREFIXES` در `security.middleware.ts`)، چون
+  درخواست‌ها از سرور رهیاب می‌آیند و نه از مرورگر؛ اصالت آن‌ها با امضای
+  HMAC وبهوک تأیید می‌شود، نه با کوکی نشست.
+
+---
+
+## ۶) هدرهای امنیتی، CORS و پروکسی
+
+هدرهای هر پاسخ (`security.middleware.ts`):
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Resource-Policy: same-origin`
+- `Cache-Control: no-store`
+
+CORS (`main.ts`): `origin = auth.appOrigins`، `credentials: true`.
+
+پروکسی/IP واقعی: `app.set("trust proxy", 1)` و در Nginx
+`set_real_ip_from` + `real_ip_header X-Forwarded-For` + `real_ip_recursive on`
+(پشت CDN آروان). بنابراین `req.ip` برای rate limit، IP واقعی کاربر است.
+
+سراسری (`main.ts`): پیشوند `/api`، `ValidationPipe`
+(`whitelist`, `transform`, `forbidNonWhitelisted`)، فیلتر خطای یکسان
+(`{success:false, statusCode, path, timestamp, error}`) و اینترسپتور پاسخ
+(`{success:true, data}`).
+
+---
+
+## ۷) گاردها و نقش‌ها
+
+- `JwtAuthGuard` روی مسیرهای محافظت‌شده؛ توکن از کوکی `sc_access` یا هدر
+  `Authorization: Bearer`.
+- `JwtStrategy.validate` **async** است و علاوه بر بررسی `typ=access`، کلید
+  `user:blocked:{sub}` را در Redis چک می‌کند؛ اگر ست باشد → `401`.
+- `RolesGuard` + `@Roles("ADMIN")` برای مسیرهای ادمین.
+- `@CurrentUser()` مقدار `{ sub, email, role }` را برمی‌گرداند.
+
+---
+
+## ۸) بلاک / غیرفعال‌سازی کاربر (ادمین)
+
+- اندپوینت: `PATCH /api/admin/users/:id/status` با
+  `{ status: "ACTIVE" | "SUSPENDED" | "PENDING" }` (فقط `ADMIN`).
+- تغییر وضعیت حساب‌های `ADMIN` ممنوع است → `403`.
+- بلاک (`SUSPENDED`) یعنی:
+  1. همهٔ نشست‌های رفرش کاربر باطل می‌شوند (`revokeUserSessions`).
+  2. کلید `user:blocked:{id}` در Redis با TTL یک‌ساله ست می‌شود →
+     گارد JWT فوراً همهٔ درخواست‌های کاربر را `401` می‌کند.
+  3. در ورود بعدی هم `verifyOtp`/`verifyEmailOtp` وضعیت را چک و `401` می‌دهند.
+- فعال‌سازی (`ACTIVE`) کلید `user:blocked:{id}` را حذف می‌کند.
+- جزئیات کامل کاربر: `GET /api/admin/users/:id` (پروفایل + شمارش‌ها +
+  کسب‌وکارها + آگهی‌ها + علاقه‌مندی‌ها + پیام‌ها + گزارش‌ها).
+
+---
+
+## ۹) رمز عبور و seed
+
+- ورود کاربران با OTP است؛ فیلد `passwordHash` صرفاً برای حساب‌های بوت‌استرپ.
+- هش رمز: `scrypt` با نمک تصادفی ۱۶ بایتی و قالب `salt:key`
+  (`apps/api/prisma/seed.ts`).
+- seed ادمین: `admin@shomalicard.ir` (موبایل `09120000000`) و ارتقای
+  شمارهٔ `09117818389` به `ADMIN` به‌صورت idempotent.
+
+---
+
+## ۱۰) ثبت کلیدهای Redis
+
+تمام کلیدهای نشست/بلاک در `apps/api/src/common/auth/session.store.ts` (سرویس
+`SessionStore`) مدیریت می‌شوند تا auth و admin نام‌گذاری کلید را تکرار نکنند.
+
+| کلید | کاربرد | TTL |
+|---|---|---|
+| `otp:{role}:{identifier}` | کد OTP (هش + attempts) | ۱۲۰s |
+| `otp:req:phone:{phone}` | محدودیت نرخ درخواست موبایل | پنجره |
+| `otp:req:email:{email}` | محدودیت نرخ درخواست ایمیل | پنجره |
+| `otp:req:ip:{ip}` | محدودیت نرخ درخواست IP | پنجره |
+| `otp:verify:ip:{ip}` | محدودیت نرخ تأیید IP | پنجره |
+| `refresh:{jti}` | رکورد رفرش‌توکن | عمر رفرش |
+| `refresh:user:{id}` | مجموعه jtiهای کاربر | عمر رفرش |
+| `user:blocked:{id}` | نشانهٔ بلاک کاربر | ۱ سال |
+| `delivery-webhook:{token}` | محدودیت نرخ وبهوک رهیاب به‌ازای هر فروشگاه | ۶۰s |
+
+---
+
+## ۱۱) نقشه فایل‌ها
+
+**بک‌اند**
+- `apps/api/src/main.ts` — bootstrap، prefix، pipes، CORS، trust proxy.
+- `apps/api/src/common/security/security.middleware.ts` — هدرها، CSRF، Origin.
+- `apps/api/src/common/auth/{auth.constants.ts,cookies.ts}` — نام کوکی‌ها و ابزار.
+- `apps/api/src/common/auth/{session.store.ts,session.module.ts}` — کلیدهای نشست/رفرش/بلاک Redis.
+- `apps/api/src/common/crypto/{secret-crypto.service.ts,secret-crypto.module.ts}` — رمزنگاری AES-256-GCM سکرت‌های شخص‌ثالث.
+- `apps/api/src/common/guards/{jwt-auth.guard.ts,roles.guard.ts}`
+- `apps/api/src/common/decorators/{current-user.decorator.ts,roles.decorator.ts}`
+- `apps/api/src/common/utils/phone.ts` — نرمال‌سازی شماره.
+- `apps/api/src/common/mail/mail.service.ts` — SMTP چابکان.
+- `apps/api/src/modules/auth/auth.controller.ts`
+- `apps/api/src/modules/auth/auth.service.ts`
+- `apps/api/src/modules/auth/auth-cookies.service.ts`
+- `apps/api/src/modules/auth/otp-delivery.service.ts`
+- `apps/api/src/modules/auth/auth.roles.ts` — فهرست نقش‌های مجاز ورود.
+- `apps/api/src/modules/auth/strategies/jwt.strategy.ts`
+- `apps/api/src/modules/auth/dto/*` — DTOهای OTP موبایل/ایمیل.
+- `apps/api/src/modules/bale/bale.service.ts` — سفیر بله.
+- `apps/api/src/modules/store/delivery/{rahyab.client.ts,delivery.service.ts,delivery.controller.ts,delivery-webhook.controller.ts,delivery-sync.service.ts}` — اتصال ارسال رهیاب، امضای HMAC و وبهوک.
+- `apps/api/src/modules/admin/{admin.controller.ts,admin.service.ts}`
+- `apps/api/src/config/configuration.ts`
+
+**فرانت‌اند**
+- `apps/web/src/components/auth/otp-auth.tsx` — سوییچ موبایل/ایمیل، اعتبارسنجی خودکار، Enter.
+- `apps/web/src/components/admin/{admin-gate.tsx,user-detail.tsx}`
+- `apps/web/src/app/(auth)/login/page.tsx`، `apps/web/src/app/admin/users/**`
+- `apps/web/src/lib/{api.ts,use-session.ts,phone.ts}`
+- `apps/web/src/components/layout/site-header.tsx`، `apps/web/src/components/ui/avatar.tsx`
+
+---
+
+## ۱۲) اتصال رهیاب (سکرت‌های رمزنگاری‌شده + وبهوک)
+
+هر فروشگاه بستهٔ «مدیریت فروشگاه» می‌تواند کلید API اختصاصی خودش را در
+`/store/delivery` وارد کند تا ارسال با رهیاب برای همان فروشگاه فعال شود.
+
+- **رمزنگاری در حالت سکون:** `apiKey`، `signingSecret` و `webhookSecret` با
+  `SecretCryptoService` (`apps/api/src/common/crypto/secret-crypto.service.ts`)
+  و الگوریتم **AES-256-GCM** رمز می‌شوند و به شکل
+  `v1.<iv>.<tag>.<ciphertext>` (base64url) ذخیره می‌شوند. کلید از
+  `SECRETS_KEY` (base64 ۳۲ بایت) خوانده می‌شود؛ اگر ست نشده باشد، به‌صورت
+  قطعی از `JWT_SECRET` مشتق می‌شود (هشدار داخل لاگ). پروداکشن باید
+  `SECRETS_KEY` را ست کند.
+- **عدم افشا:** API هرگز سکرت را برنمی‌گرداند؛ فقط `hasApiKey/hasSigningSecret/
+  hasWebhookSecret` و یک راهنمای ماسک‌شده (مثل `dk_ab••••xyz`).
+- **ایمیل مالک و ورود با ایمیل:** هنگام «اتصال خودکار»، ایمیل حساب کاربری
+  (lowercase/trim، اعتبارسنجی‌شده) به رهیاب فرستاده می‌شود تا مالک بتواند بعداً
+  با «ایمیل + کد یکبارمصرف» وارد پنل رهیاب شود. ایمیل نامعتبر پیش از فراخوانی
+  با `400` رد می‌شود؛ ایمیل خالی اتصال را متوقف نمی‌کند ولی در UI هشدار داده
+  می‌شود. تکرار اتصال برای فروشگاه‌های قدیمی فقط ایمیل خالی را backfill می‌کند
+  و کلید جدید نمی‌سازد.
+- **کلید پارتنر:** اتصال خودکار فروشگاه‌ها (`POST /api/store/delivery/connect`)
+  از `RAHYAB_PARTNER_KEY` استفاده می‌کند که یک **سکرت سطح پلتفرم** است و فقط
+  سرور-به-سرور فرستاده می‌شود (هدر `X-Partner-Key`/`Authorization`). هرگز در
+  پاسخ API، لاگ یا باندل مرورگر ظاهر نمی‌شود. نبودِ آن یعنی «اتصال خودکار
+  غیرفعال» و مسیر دستی همچنان کار می‌کند. فراخوانی‌ها با سقف ۱۰ در دقیقه برای
+  هر مالک فروشگاه محدود شده‌اند و خطاهای upstream به `400/409/429/502/503`
+  با پیام فارسی ترجمه می‌شوند (بدون نشت جزئیات).
+- **امضای درخواست خروجی:** هدرهای `X-API-Key`، `X-Timestamp`، `X-Nonce` و
+  `X-Signature` (HMAC-SHA256 base64url روی
+  `timestamp\nnonce\nMETHOD\noriginalUrl\nsha256(rawBody)`).
+- **وبهوک ورودی:** `POST /api/store/delivery/webhook/{token}` عمومی است؛
+  اصالت با `X-Webhook-Signature` روی `timestamp + "." + rawBody` و با سکرت
+  همان فروشگاه بررسی می‌شود (`timingSafeEqual`، تحمل زمانی ۶۰۰ ثانیه).
+  بدنهٔ خام با `rawBody: true` در `main.ts` نگه داشته می‌شود.
+- **ضد تکرار:** هر رویداد با `eventKey` یکتا در `store_delivery_events` ثبت
+  می‌شود و رویداد تکراری دوباره اعمال نمی‌شود؛ `nonce` درخواست‌های خروجی هم
+  توسط خود رهیاب در Redis رد می‌شود. ثبتِ رویداد در برابر تحویل هم‌زمانِ
+  همان رویداد مقاوم است: خطای یکتایی `P2002` به‌عنوان «تکراری» پاسخ داده
+  می‌شود (قرارداد «همیشه `2xx`، حداکثر یک‌بار اثر»).
+- **محدودیت نرخ:** حداکثر ۳۰۰ درخواست در دقیقه برای هر `token` وبهوک
+  (`delivery-webhook:{token}`).
+- **کنترل ادمین:** `GET /api/admin/store/deliveries` وضعیت اتصال همهٔ فروشگاه‌ها
+  را نشان می‌دهد و `PATCH /api/admin/store/deliveries/:storeId` می‌تواند
+  دسترسی هر فروشگاه را فعال/غیرفعال کند.
+- **نقشهٔ وضعیت:** `PICKED_UP → SHIPPED`، `DELIVERED → DELIVERED`،
+  `CANCELED/FAILED → CANCELED` (با برگرداندن موجودی)، بقیه فقط
+  `deliveryStatus` را به‌روز می‌کنند. لغو دستی سفارش رهیاب از مسیر
+  `PATCH /api/store/orders/:id/status` بلاک است.
+- **شمارهٔ تماس:** رهیاب فقط `09\d{9}` می‌پذیرد، پس شمارهٔ مبدأ/مقصد قبل از
+  ارسال با `normalizeIranMobile` استانداردسازی می‌شود. شمارهٔ مقصد الزامی است؛
+  شمارهٔ مبدأ پس از R6 رهیاب اختیاری شد (اگر نبود ارسال انجام می‌شود، ولی
+  مقدار تایپ‌شدهٔ نامعتبر `400` فارسی می‌گیرد) — بدون تماس با رهیاب.
+- **نام تماس:** رهیاب نام تماس هر دو طرف را الزامی می‌داند
+  (`2..100` کاراکتر). مبدأ از فرم ارسال و در نبود آن `Store.name`، مقصد از
+  فرم ارسال و در نبود آن `Order.customerName` برداشته می‌شود؛ کمتر از ۲
+  کاراکتر → `400` فارسی و طول به ۱۰۰ محدود می‌شود.
+- **روش پرداخت:** پیش‌فرض `CASH` است و کیف پول رهیاب را درگیر نمی‌کند؛
+  `BUSINESS_CREDIT` نیازمند شارژ قبلی کیف پول کسب‌وکار است و در UI هشدار
+  داده می‌شود.
+- **ترجمهٔ خطای رهیاب:** خطای موجودی/اعتبار → `400` با راهنمای شارژ، خارج از
+  محدوده → `400`، سقف نرخ → `429`، سایر → `502` با متن فارسی (بدون `500`
+  خام). در صورت وجود، کد ماشین‌خوان رهیاب (`code` مثل `INSUFFICIENT_WALLET` یا
+  `DROPOFF_PHONE_REQUIRED`) مبنا قرار می‌گیرد و در `RahyabRequestError.code`
+  نگه داشته می‌شود. هیچ سفارش/موجودی در شمالی‌کارت نیمه‌ثبت نمی‌شود.
+- **تلاش دوبارهٔ مقاوم:** `rahyabRequest` برای درخواست‌های ایمن (GET یا همراه
+  `Idempotency-Key`) در خطای گذرای شبکه و وضعیت‌های `502/503/504` یک‌بار
+  دوباره تلاش می‌کند و هر تلاش `timestamp`/`nonce`/امضای تازه می‌سازد.
+- **همگام‌سازی جایگزین:** اگر وبهوک نرسد، `StoreDeliverySyncService` هر ۵ دقیقه
+  سفارش‌های در جریان را از `GET /external/orders/:id` همگام می‌کند.
+- **قرارداد بین‌پلتفرمی:** نکات هم‌کاری و اختلاف‌های شناسایی‌شدهٔ API رهیاب در
+  `docs/rahyab-interop-contract.md` ثبت شده است.
+
+---
+
+## ۱۳) هویت با کد ملی و عضویت در کسب‌وکار
+
+بسته‌های مدیریت کسب‌وکار (نخستین بسته: «مدیریت شهریه») کاربران نهایی را
+به‌عنوان **عضو کسب‌وکار** ثبت می‌کنند. هویت این کاربران بر پایهٔ **کد ملی**
+است، نه شمارهٔ تماس؛ شمارهٔ موبایل فقط کانال تماس/OTP است.
+
+- **کلید یکتا:** `User.nationalId` یکتاست (`String? @unique`) و با
+  `normalizeNationalId` (تبدیل ارقام فارسی/عربی + اعتبارسنجی رقم کنترلی)
+  نرمال می‌شود. الگو/پیام مشترک در `apps/api/src/common/utils/national-id.ts`.
+- **ترتیب تشخیص حساب** در `AuthService.resolveAccountByNationalId`: ابتدا
+  کد ملی → سپس شمارهٔ موبایل (و اتصال کد ملی به همان حساب) → در نهایت ساخت
+  کاربر جدید. تضاد کد ملی/موبایل با پیام فارسی `409` برگردانده می‌شود.
+- **جریان عضویت عمومی:** `GET /api/public/businesses/:slug/join` اطلاعات
+  کسب‌وکار/بسته را برمی‌گرداند؛ `POST .../join/request` کد OTP می‌فرستد و
+  `POST .../join/verify` پس از تأیید، کاربر را می‌سازد/پیدا می‌کند،
+  `BusinessMember` را upsert می‌کند و کوکی‌های نشست را ست می‌کند.
+- **افزودن دستی توسط کسب‌وکار:** `POST /api/businesses/mine/:id/tuition/members`
+  با کد ملی + موبایل + نام؛ همان منطق تشخیص حساب را استفاده می‌کند.
+- **نمای کاربر عضو:** `GET /api/me/businesses` و `GET /api/me/businesses/:id`
+  فقط کسب‌وکارهایی را برمی‌گردانند که کاربر در آن‌ها عضو فعال است و سوابق
+  پرداخت خودِ او را نشان می‌دهند (بدون افشای سایر اعضا).
+- **مالکیت:** همهٔ اندپوینت‌های `businesses/mine/:businessId/*` با
+  `JwtAuthGuard` و بررسی `ownerId` محافظت می‌شوند؛ فعال‌بودن بستهٔ شهریه نیز
+  جداگانه بررسی می‌شود.
+- **کارت بانکی:** شمارهٔ کارت خام ذخیره می‌شود ولی در همهٔ پاسخ‌ها فقط با
+  ماسک `**** **** **** 1234` برگردانده می‌شود.
+
+---
+
+## ۱۴) چک‌لیست بازبینی امنیتی (هنگام تغییر)
+
+- [ ] کد OTP هرگز خام ذخیره/لاگ نمی‌شود؛ هش با `OTP_PEPPER`.
+- [ ] `OTP_DEV_MODE=false` در پروداکشن.
+- [ ] کوکی‌ها `HttpOnly` (+ `Secure` در پروداکشن) و `SameSite=Lax`.
+- [ ] هیچ توکنی در `localStorage` نیست.
+- [ ] CSRF برای همهٔ متدهای تغییردهنده فعال است.
+- [ ] `APP_ORIGIN` فقط دامنه‌های واقعی.
+- [ ] محدودیت نرخ برای request/verify فعال و منطقی است.
+- [ ] `JWT_*` و `OTP_PEPPER` مقادیر تصادفی و محرمانه‌اند.
+- [ ] بلاک کاربر هم نشست‌ها را باطل کند و هم ورود/درخواست را ببندد.
+- [ ] `SECRETS_KEY` در پروداکشن ست شده و سکرت‌های شخص‌ثالث خام ذخیره نمی‌شوند.
+- [ ] هر وبهوک ورودی امضا (HMAC) و تحمل زمانی دارد و رویداد تکراری اعمال نمی‌شود.
+- [ ] هویت اعضای کسب‌وکار با کد ملی یکتا (نه موبایل) و با اعتبارسنجی رقم کنترلی است.
+- [ ] اندپوینت‌های `businesses/mine/*` مالکیت کسب‌وکار و فعال‌بودن بسته را بررسی می‌کنند.
+- [ ] شمارهٔ کارت بانکی در پاسخ‌ها ماسک می‌شود.
+- [ ] این سند و `docs/auth-changelog.md` به‌روز شده‌اند.
+
+---
+
+## ۱۵) هویت استعلامی و ورود چندشماره‌ای
+
+- **کد ملی، هویت اصلی است.** پس از استعلام هویتی موفق، `User.nationalId` و
+  `User.identityVerifiedAt` ست می‌شود و `firstName`/`lastName`/`fullName` دیگر
+  از طریق `PATCH /api/users/me` قابل تغییر نیستند (نه کاربر، نه ادمین).
+- **ورود چندشماره‌ای:** هر شمارهٔ تاییدشده در جدول `UserPhone` ثبت می‌شود؛
+  `resolveAccount` ابتدا `User.phone` و سپس `UserPhone` را می‌گردد، بنابراین
+  ورود با هر شمارهٔ تاییدشده به همان حساب می‌رسد.
+- **ادغام حساب:** اگر استعلام هویتیِ یک شمارهٔ جدید به کد ملی موجود برسد،
+  شمارهٔ جدید به‌عنوان `VerifiedContact`/`UserPhone` به حساب قبلی اضافه
+  می‌شود، سفارش و فاکتور به همان حساب منتقل و نشست جدید برای حساب قبلی صادر
+  می‌شود؛ حساب موقت با `deletedAt` غیرفعال می‌شود (حذف فیزیکی نمی‌شود).
+- **حذف‌ناپذیری:** رکوردهای `InquiryOrder`/`InquiryRequest`/`VerifiedContact`/
+  `VerifiedBankAccount` با `onDelete: Restrict` محافظت می‌شوند؛ ادمین فقط
+  می‌تواند کاربر را غیرفعال کند، نه حذف.
+- **هزینه و حالت اجرا:** `INQUIRY_MODE=live` فراخوانی واقعی (پولی) انجام
+  می‌دهد؛ `simulate` نتیجهٔ ساختگی برمی‌گرداند تا جریان بدون هزینه تست شود.
+- جزئیات کامل قواعد در `docs/inquiry-user-flow.md` نگهداری می‌شود و هر تغییر
+  در قواعد باید همان‌جا و در همین سند به‌روز شود.

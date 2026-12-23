@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+dist/
+build/
+out/
+*.log
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+melipayamak.md
+infra/nginx/netdata.htpasswd
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Next.js
+.next/
+next-env.d.ts
+
+# NestJS / Prisma
+apps/api/dist/
+apps/api/src/generated/
+.turbo/
+
+# Test coverage
+coverage/
+
+# TypeScript build artifacts
+*.tsbuildinfo

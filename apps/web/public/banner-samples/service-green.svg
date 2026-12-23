@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="نمونه بنر معرفی خدمات">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#067647"/>
+      <stop offset="1" stop-color="#034c2f"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="300" rx="24" fill="url(#bg)"/>
+  <path d="M0 230 C180 130 300 285 480 190 C620 115 750 210 900 120 L900 300 L0 300 Z" fill="#ffffff" opacity="0.08"/>
+  <circle cx="760" cy="80" r="126" fill="#9af0c2" opacity="0.12"/>
+  <g direction="rtl" text-anchor="end" font-family="Vazirmatn, Tahoma, sans-serif">
+    <rect x="672" y="46" width="132" height="36" rx="18" fill="#ffffff" opacity="0.14"/>
+    <text x="738" y="71" text-anchor="middle" font-size="17" font-weight="700" fill="#eafff3">معرفی خدمات</text>
+    <text x="828" y="145" font-size="46" font-weight="800" fill="#ffffff">کیفیت را تجربه کنید</text>
+    <text x="828" y="194" font-size="22" fill="#d9fbe8">راهکارهای حرفه‌ای متناسب با نیاز شما</text>
+    <rect x="694" y="220" width="134" height="40" rx="20" fill="#eafff3"/>
+    <text x="761" y="247" text-anchor="middle" font-size="17" font-weight="700" fill="#067647">اطلاعات بیشتر</text>
+  </g>
+</svg>
