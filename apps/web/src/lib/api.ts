@@ -1623,6 +1623,8 @@ export interface AuthUser {
   fullName: string;
   firstName?: string | null;
   lastName?: string | null;
+  nationalId?: string | null;
+  birthDate?: string | null;
   identityVerifiedAt?: string | null;
   licenseVerifiedAt?: string | null;
   email?: string | null;

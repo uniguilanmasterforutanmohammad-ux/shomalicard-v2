@@ -15,6 +15,7 @@ const profileSelect = {
   fullName: true,
   firstName: true,
   lastName: true,
+  birthDate: true,
   identityVerifiedAt: true,
   licenseVerifiedAt: true,
   avatarUrl: true,
@@ -46,7 +47,11 @@ export class UsersService {
     });
     if (
       current?.identityVerifiedAt &&
-      (dto.fullName !== undefined || dto.nationalId !== undefined)
+      (dto.fullName !== undefined ||
+        dto.nationalId !== undefined ||
+        dto.firstName !== undefined ||
+        dto.lastName !== undefined ||
+        dto.birthDate !== undefined)
     ) {
       throw new BadRequestException(
         "اطلاعات هویتی پس از تایید استعلام قابل تغییر نیست",

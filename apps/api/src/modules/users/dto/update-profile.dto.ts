@@ -17,6 +17,18 @@ export class UpdateProfileDto {
   fullName?: string;
 
   @IsOptional()
+  @IsString()
+  firstName?: string;
+
+  @IsOptional()
+  @IsString()
+  lastName?: string;
+
+  @IsOptional()
+  @IsString()
+  birthDate?: string;
+
+  @IsOptional()
   @Matches(IRAN_MOBILE_PATTERN, { message: IRAN_MOBILE_MESSAGE })
   phone?: string;
 

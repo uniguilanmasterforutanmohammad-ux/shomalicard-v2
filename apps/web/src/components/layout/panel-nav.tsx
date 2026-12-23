@@ -54,17 +54,6 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
       items: [{ href: "/dashboard", label: "داشبورد", icon: LayoutDashboard }],
     },
     {
-      title: "عضویت‌ها",
-      items: [
-        {
-          href: "/my/businesses",
-          label: "عضویت‌های من",
-          icon: Users,
-          matchPrefix: true,
-        },
-      ],
-    },
-    {
       title: "حساب",
       items: [
         {
@@ -94,12 +83,6 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
           href: "/dashboard/wallet",
           label: "کیف پول",
           icon: Wallet,
-          matchPrefix: true,
-        },
-        {
-          href: "/dashboard/transactions",
-          label: "تراکنش‌ها",
-          icon: Receipt,
           matchPrefix: true,
         },
         { href: "/dashboard/profile", label: "پروفایل", icon: User },
@@ -313,6 +296,12 @@ function businessGroups(
               },
             ]
           : []),
+        {
+          href: `/business/${businessId}/transactions`,
+          label: "تراکنش‌ها",
+          icon: Receipt,
+          matchPrefix: true,
+        },
         ...(canManageAdmins
           ? [
               {

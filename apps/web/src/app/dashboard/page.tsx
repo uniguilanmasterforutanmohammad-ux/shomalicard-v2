@@ -12,6 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { PanelLayout } from "@/components/layout/panel-layout";
+import { UserActivity } from "@/components/dashboard/user-activity";
 import { useVerificationStatus } from "@/components/inquiries/verification-gate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -206,6 +207,8 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      <UserActivity currentUserId={user.id} />
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <Link href="/dashboard/profile">

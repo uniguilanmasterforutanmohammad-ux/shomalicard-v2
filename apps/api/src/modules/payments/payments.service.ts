@@ -145,6 +145,16 @@ export class PaymentsService {
     });
   }
 
+  async listForBusiness(userId: string, businessId: string) {
+    await this.access.resolve(userId, businessId);
+    return this.prisma.payment.findMany({
+      where: { businessId },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: paymentSelect,
+    });
+  }
+
   async getInvoice(userId: string, paymentId: string) {
     const payment = await this.prisma.payment.findFirst({
       where: { id: paymentId, userId },

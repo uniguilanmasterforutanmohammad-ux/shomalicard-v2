@@ -913,6 +913,30 @@ export class BusinessesService implements OnModuleInit {
     };
   }
 
+  async listLikedBusinesses(userId: string) {
+    const rows = await this.prisma.businessLike.findMany({
+      where: {
+        userId,
+        business: { deletedAt: null, status: BusinessStatus.ACTIVE },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { business: { select: businessCard } },
+    });
+    return rows.map((row) => row.business);
+  }
+
+  async listSavedBusinesses(userId: string) {
+    const rows = await this.prisma.businessFavorite.findMany({
+      where: {
+        userId,
+        business: { deletedAt: null, status: BusinessStatus.ACTIVE },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { business: { select: businessCard } },
+    });
+    return rows.map((row) => row.business);
+  }
+
   async findMineAccess(userId: string, id: string) {
     const access = await this.access.resolve(userId, id);
     return {

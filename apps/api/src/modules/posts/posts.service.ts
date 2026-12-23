@@ -555,6 +555,43 @@ export class PostsService {
     return { ...enriched, comments };
   }
 
+  async listUserPosts(
+    userId: string,
+    kind: "liked" | "saved" | "following",
+    query: { page?: number; pageSize?: number },
+  ) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 12;
+    const baseWhere: Prisma.BusinessPostWhereInput = {
+      status: "APPROVED",
+      deletedAt: null,
+      business: { deletedAt: null, status: "ACTIVE" },
+    };
+    if (kind === "liked") {
+      baseWhere.likes = { some: { userId } };
+    } else if (kind === "saved") {
+      baseWhere.bookmarks = { some: { userId } };
+    } else {
+      baseWhere.business = {
+        deletedAt: null,
+        status: "ACTIVE",
+        followers: { some: { userId } },
+      };
+    }
+    const [rows, total] = await Promise.all([
+      this.prisma.businessPost.findMany({
+        where: baseWhere,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: postSelect,
+      }),
+      this.prisma.businessPost.count({ where: baseWhere }),
+    ]);
+    const items = await this.enrichWithUserState(rows, userId);
+    return { items, total, page, pageSize };
+  }
+
   private async enrichWithUserState(rows: PostRow[], userId: string | null) {
     const postIds = rows.map((row) => row.id);
     const businessIds = Array.from(new Set(rows.map((row) => row.businessId)));

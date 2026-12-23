@@ -133,4 +133,31 @@ export class FeedController {
   unfollow(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     return this.posts.unfollow(id, user.sub);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("me/posts/liked")
+  likedPosts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: QueryBusinessPostsDto,
+  ) {
+    return this.posts.listUserPosts(user.sub, "liked", query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("me/posts/saved")
+  savedPosts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: QueryBusinessPostsDto,
+  ) {
+    return this.posts.listUserPosts(user.sub, "saved", query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("me/posts/following")
+  followingPosts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: QueryBusinessPostsDto,
+  ) {
+    return this.posts.listUserPosts(user.sub, "following", query);
+  }
 }

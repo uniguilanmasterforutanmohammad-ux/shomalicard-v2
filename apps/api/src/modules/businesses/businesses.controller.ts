@@ -42,6 +42,18 @@ export class BusinessesController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get("mine/liked")
+  findMineLiked(@CurrentUser() user: AuthUser) {
+    return this.businesses.listLikedBusinesses(user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("mine/saved")
+  findMineSaved(@CurrentUser() user: AuthUser) {
+    return this.businesses.listSavedBusinesses(user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get("mine/:id/dashboard")
   findMineDashboard(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     return this.businesses.findMineDashboard(user.sub, id);
