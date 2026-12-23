@@ -194,27 +194,46 @@ export class BusinessAdminsService {
     }
 
     let activate = false;
+    let activateUserId: string | null = null;
     if (dto.status === "ACTIVE" && admin.status !== "ACTIVE") {
       const candidate = admin.userId
         ? await this.prisma.user.findUnique({
             where: { id: admin.userId },
             select: {
               id: true,
+              phone: true,
               nationalId: true,
               identityVerifiedAt: true,
             },
           })
-        : null;
-      const phones = candidate
+        : await this.prisma.user.findFirst({
+            where: {
+              deletedAt: null,
+              OR: [{ phone: admin.phone }, { nationalId: admin.nationalId }],
+            },
+            select: {
+              id: true,
+              phone: true,
+              nationalId: true,
+              identityVerifiedAt: true,
+            },
+          });
+      const linkedPhones = candidate
         ? await this.prisma.userPhone.findMany({
             where: { userId: candidate.id },
             select: { phone: true },
           })
         : [];
+      const phones = Array.from(
+        new Set([
+          ...(candidate?.phone ? [candidate.phone] : []),
+          ...linkedPhones.map((item) => item.phone),
+        ]),
+      );
       const ready = isBusinessAdminIdentityReady({
         user: candidate,
         admin,
-        verifiedPhones: phones.map((item) => item.phone),
+        verifiedPhones: phones,
       });
       if (!ready) {
         throw new BadRequestException(
@@ -222,6 +241,7 @@ export class BusinessAdminsService {
         );
       }
       activate = true;
+      activateUserId = candidate?.id ?? null;
     }
 
     return this.prisma.businessAdmin.update({
@@ -231,7 +251,9 @@ export class BusinessAdminsService {
           ? { permissions: dto.permissions }
           : {}),
         ...(dto.status !== undefined ? { status: dto.status } : {}),
-        ...(activate ? { verifiedAt: new Date() } : {}),
+        ...(activate
+          ? { verifiedAt: new Date(), userId: activateUserId }
+          : {}),
       },
       select: adminSelect,
     });

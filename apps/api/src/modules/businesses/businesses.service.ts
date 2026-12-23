@@ -1177,7 +1177,13 @@ export class BusinessesService implements OnModuleInit {
   async adminSetStatus(id: string, dto: UpdateBusinessStatusDto) {
     const business = await this.prisma.business.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, name: true, ownerId: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        publicCode: true,
+        ownerId: true,
+      },
     });
     if (!business) {
       throw new NotFoundException("کسب‌وکار یافت نشد");
@@ -1201,16 +1207,18 @@ export class BusinessesService implements OnModuleInit {
       select: { id: true, status: true, isVerified: true },
     });
     if (dto.status === "ACTIVE") {
+      const publicIdentifier = business.publicCode ?? business.slug ?? id;
       await this.notifications.emit("business.approved", business.ownerId, {
         message: `کسب‌وکار «${business.name}» تأیید شد.`,
-        link: `/businesses/${id}`,
+        link: `/businesses/${publicIdentifier}`,
         businessId: id,
         businessName: business.name,
       });
     } else if (dto.status === "REJECTED") {
+      const publicIdentifier = business.publicCode ?? business.slug ?? id;
       await this.notifications.emit("business.rejected", business.ownerId, {
         message: `کسب‌وکار «${business.name}» رد شد.`,
-        link: `/businesses/${id}`,
+        link: `/businesses/${publicIdentifier}`,
         businessId: id,
         businessName: business.name,
       });

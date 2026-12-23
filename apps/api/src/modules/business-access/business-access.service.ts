@@ -68,6 +68,7 @@ export class BusinessAccessService {
         permissions: true,
         user: {
           select: {
+            phone: true,
             nationalId: true,
             identityVerifiedAt: true,
           },
@@ -85,7 +86,7 @@ export class BusinessAccessService {
     if (
       !admin.user?.identityVerifiedAt ||
       admin.user.nationalId !== admin.nationalId ||
-      phoneLink?.userId !== userId
+      (admin.user.phone !== admin.phone && phoneLink?.userId !== userId)
     ) {
       throw new ForbiddenException(
         "ابتدا احراز هویت و تطابق شماره موبایل ادمین را تکمیل کنید",

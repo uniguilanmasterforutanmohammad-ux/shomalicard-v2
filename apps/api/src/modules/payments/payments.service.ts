@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,6 +7,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { PaymentStatus } from "../../generated/prisma/client";
+import { BusinessAccessService } from "../business-access/business-access.service";
 import {
   computeBoostExpiresAt,
   computeTopAdSchedule,
@@ -49,6 +49,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly payping: PaypingService,
+    private readonly access: BusinessAccessService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -64,7 +65,11 @@ export class PaymentsService {
     businessId: string,
     slug: string,
   ) {
-    await this.assertBusinessOwner(userId, businessId);
+    await this.access.resolve(
+      userId,
+      businessId,
+      slug === TUITION_SLUG ? "TUITION_MANAGE" : "SUBSCRIPTION_MANAGE",
+    );
 
     const pkg = await this.prisma.managementPackage.findFirst({
       where: { slug, isActive: true },
@@ -441,19 +446,6 @@ export class PaymentsService {
       throw new NotFoundException("کاربر یافت نشد");
     }
     return user;
-  }
-
-  private async assertBusinessOwner(userId: string, businessId: string) {
-    const business = await this.prisma.business.findFirst({
-      where: { id: businessId, deletedAt: null },
-      select: { ownerId: true },
-    });
-    if (!business) {
-      throw new NotFoundException("کسب‌وکار یافت نشد");
-    }
-    if (business.ownerId !== userId) {
-      throw new ForbiddenException("دسترسی به این کسب‌وکار مجاز نیست");
-    }
   }
 
   private generateCode(prefix: string): string {

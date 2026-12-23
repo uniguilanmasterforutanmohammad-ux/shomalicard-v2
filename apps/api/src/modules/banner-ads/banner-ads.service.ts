@@ -383,7 +383,7 @@ export class BannerAdsService implements OnModuleInit {
     await this.expireAds().catch(() => undefined);
     const [business, settings, prompts, ads, activeModel] = await Promise.all([
       this.prisma.business.findFirst({
-        where: { id: businessId, ownerId: userId, deletedAt: null },
+        where: { id: businessId, deletedAt: null },
         select: {
           id: true,
           name: true,
@@ -401,7 +401,7 @@ export class BannerAdsService implements OnModuleInit {
       this.getSettings(),
       this.listPrompts(false),
       this.prisma.bannerAd.findMany({
-        where: { businessId, userId },
+        where: { businessId },
         orderBy: { createdAt: "desc" },
         take: 100,
         select: businessBannerSelect,
@@ -508,7 +508,7 @@ export class BannerAdsService implements OnModuleInit {
   async generatePaid(userId: string, businessId: string, id: string) {
     await this.assertOwnership(userId, businessId);
     const ad = await this.prisma.bannerAd.findFirst({
-      where: { id, businessId, userId },
+      where: { id, businessId },
       select: {
         id: true,
         businessId: true,
@@ -694,7 +694,7 @@ export class BannerAdsService implements OnModuleInit {
   ) {
     await this.assertOwnership(userId, businessId);
     const ad = await this.prisma.bannerAd.findFirst({
-      where: { id, businessId, userId },
+      where: { id, businessId },
     });
     if (!ad) {
       throw new NotFoundException("بنر تبلیغاتی یافت نشد");
@@ -825,7 +825,7 @@ export class BannerAdsService implements OnModuleInit {
   ) {
     await this.assertOwnership(userId, businessId);
     const ad = await this.prisma.bannerAd.findFirst({
-      where: { id, businessId, userId },
+      where: { id, businessId },
     });
     if (!ad) {
       throw new NotFoundException("بنر تبلیغاتی یافت نشد");
@@ -951,7 +951,7 @@ export class BannerAdsService implements OnModuleInit {
   async deleteDraft(userId: string, businessId: string, id: string) {
     await this.assertOwnership(userId, businessId);
     const ad = await this.prisma.bannerAd.findFirst({
-      where: { id, businessId, userId },
+      where: { id, businessId },
       select: { id: true, status: true },
     });
     if (!ad) {
@@ -1326,7 +1326,7 @@ export class BannerAdsService implements OnModuleInit {
   ) {
     const [business, promptTemplate, model] = await Promise.all([
       this.prisma.business.findFirst({
-        where: { id: businessId, ownerId: userId, deletedAt: null },
+        where: { id: businessId, deletedAt: null },
         select: {
           id: true,
           name: true,
