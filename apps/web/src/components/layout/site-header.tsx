@@ -29,6 +29,7 @@ export function SiteHeader() {
 
   const links = [
     { href: "/", label: "صفحه اصلی" },
+    { href: "/feed", label: "فید" },
     { href: "/businesses", label: "کسب‌وکارها" },
     { href: "/business-cards", label: "کارت ویزیت‌ها" },
   ];

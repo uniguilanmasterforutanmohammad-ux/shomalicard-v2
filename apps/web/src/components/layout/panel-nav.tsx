@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Bell,
   Building2,
+  FileText,
   Flag,
   LifeBuoy,
   LayoutDashboard,
@@ -124,6 +125,12 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
           href: "/admin/businesses",
           label: "کسب‌وکارها",
           icon: Store,
+          matchPrefix: true,
+        },
+        {
+          href: "/admin/posts",
+          label: "پست‌ها",
+          icon: FileText,
           matchPrefix: true,
         },
         {
@@ -289,6 +296,17 @@ function businessGroups(businessId: string): NavGroup[] {
           href: `/business/${businessId}/admins`,
           label: "ادمین‌ها و دسترسی‌ها",
           icon: ShieldCheck,
+          matchPrefix: true,
+        },
+      ],
+    },
+    {
+      title: "محتوا",
+      items: [
+        {
+          href: `/business/${businessId}/posts`,
+          label: "پست‌ها",
+          icon: FileText,
           matchPrefix: true,
         },
       ],

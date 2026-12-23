@@ -35,6 +35,7 @@ interface FormState {
   payPerUseEnabled: boolean;
   payPerUseMarkupPercent: string;
   features: string;
+  postingEnabled: boolean;
   isActive: boolean;
   isDefault: boolean;
   sortOrder: string;
@@ -52,6 +53,7 @@ const EMPTY: FormState = {
   payPerUseEnabled: false,
   payPerUseMarkupPercent: "20",
   features: "",
+  postingEnabled: false,
   isActive: true,
   isDefault: false,
   sortOrder: "0",
@@ -279,6 +281,7 @@ function AdminPackages() {
       payPerUseEnabled: pack.payPerUseEnabled ?? false,
       payPerUseMarkupPercent: String(pack.payPerUseMarkupPercent ?? 0),
       features: ((pack.features ?? []) as string[]).join("\n"),
+      postingEnabled: pack.postingEnabled ?? false,
       isActive: pack.isActive,
       isDefault: pack.isDefault ?? false,
       sortOrder: String(pack.sortOrder),
@@ -328,6 +331,7 @@ function AdminPackages() {
       payPerUseMarkupPercent: Number(form.payPerUseMarkupPercent) || 0,
       displayRestrictions: form.restrictions,
       features,
+      postingEnabled: form.postingEnabled,
       isActive: form.isActive,
       isDefault: form.isDefault,
       sortOrder: Number(form.sortOrder) || 0,
@@ -567,6 +571,23 @@ function AdminPackages() {
                 </div>
               </div>
 
+              <div className="rounded-xl border border-border p-3">
+                <p className="mb-1 text-sm font-medium">پست کسب‌وکار</p>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={form.postingEnabled}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        postingEnabled: event.target.checked,
+                      }))
+                    }
+                  />
+                  فعال‌سازی انتشار پست در فید برای این اشتراک
+                </label>
+              </div>
+
               <div>
                 <Label htmlFor="pk-desc">توضیحات</Label>
                 <Textarea
@@ -773,6 +794,9 @@ function AdminPackages() {
                                 ),
                               )}
                             </span>
+                          ) : null}
+                          {pack.postingEnabled ? (
+                            <span className="text-brand">پست فعال</span>
                           ) : null}
                         </div>
                       </div>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BackToListButton } from "@/components/business/back-to-list-button";
 import { BusinessProfileCard } from "@/components/business/business-profile-card";
 import { BusinessReviews } from "@/components/business/business-reviews";
+import { BusinessPostsSection } from "@/components/posts/business-posts-section";
 import { Container } from "@/components/layout/container";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -108,6 +109,7 @@ export default async function BusinessDetailPage({
             titleAs="h1"
             showProfileLink={false}
           />
+          <BusinessPostsSection businessCode={code} />
           <BusinessReviews businessCode={code} />
         </Container>
       </main>

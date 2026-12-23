@@ -43,6 +43,113 @@ export interface BusinessAdminsResponse {
   items: BusinessAdminData[];
 }
 
+export type BusinessPostStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "ARCHIVED";
+
+export type BusinessPostCommentStatus = "VISIBLE" | "HIDDEN";
+
+export interface BusinessPostBusinessSummary {
+  id: string;
+  slug: string;
+  publicCode?: string | null;
+  name: string;
+  logoUrl?: string | null;
+  isVerified: boolean;
+  followerCount: number;
+}
+
+export interface BusinessPostAuthor {
+  id: string;
+  fullName: string;
+  avatarUrl?: string | null;
+}
+
+export interface BusinessPostData {
+  id: string;
+  businessId: string;
+  content: string;
+  images: string[];
+  status: BusinessPostStatus;
+  publishedAt?: string | null;
+  reviewedAt?: string | null;
+  rejectionReason?: string | null;
+  likeCount: number;
+  commentCount: number;
+  shareCount: number;
+  createdAt: string;
+  updatedAt: string;
+  business: BusinessPostBusinessSummary;
+  author: BusinessPostAuthor;
+  isLiked?: boolean;
+  isBookmarked?: boolean;
+  isFollowingBusiness?: boolean;
+}
+
+export interface BusinessPostCommentData {
+  id: string;
+  body: string;
+  status?: BusinessPostCommentStatus;
+  createdAt: string;
+  user: { id: string; fullName: string; avatarUrl?: string | null };
+}
+
+export interface FeedPostsResponse {
+  items: BusinessPostData[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BusinessPostsManageResponse {
+  items: BusinessPostData[];
+  total: number;
+  page: number;
+  pageSize: number;
+  postingEnabled: boolean;
+  autoApprove: boolean;
+  maxImages: number;
+  maxContentLength: number;
+  allowImages: boolean;
+}
+
+export interface BusinessPostSettings {
+  id: string;
+  isEnabled: boolean;
+  autoApprove: boolean;
+  allowImages: boolean;
+  maxImages: number;
+  maxContentLength: number;
+  allowComments: boolean;
+  allowShares: boolean;
+  updatedAt: string;
+}
+
+export interface AdminPostStats {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
+  comments: number;
+}
+
+export interface AdminPostCommentData {
+  id: string;
+  postId: string;
+  body: string;
+  status: BusinessPostCommentStatus;
+  createdAt: string;
+  user: { id: string; fullName: string; phone?: string | null };
+  post: {
+    id: string;
+    content: string;
+    business: { id: string; name: string; slug: string };
+  };
+}
+
 export interface SocialLinks {
   instagram?: string;
   telegram?: string;
@@ -403,6 +510,7 @@ export interface BusinessDashboardSubscription {
     features?: string[] | null;
     payPerUseEnabled?: boolean;
     payPerUseMarkupPercent?: number;
+    postingEnabled?: boolean;
   };
 }
 
@@ -1345,6 +1453,7 @@ export interface AdminStorePackageData {
     biolink?: string[];
   } | null;
   features?: string[] | null;
+  postingEnabled?: boolean;
   isActive: boolean;
   isDefault: boolean;
   sortOrder: number;
