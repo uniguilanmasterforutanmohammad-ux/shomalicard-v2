@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { BirthdayPicker } from "@/components/ui/birthday-picker";
+import { CardNumberInput } from "@/components/ui/card-number-input";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { PageLoader } from "@/components/ui/page-loader";
 import {
@@ -39,6 +40,7 @@ import {
   type WalletOverviewData,
 } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-session";
+import { isValidCardNumber } from "@/lib/card-number";
 import { fa, formatToman } from "@/lib/utils";
 
 type ModalKind = "identity" | "phone" | "card" | "license" | null;
@@ -314,7 +316,7 @@ function MyInquiries() {
       : modal === "phone"
         ? phone.trim().length > 0
         : modal === "card"
-          ? cardNumber.trim().length > 0
+          ? isValidCardNumber(cardNumber)
           : trackingCode.trim().length > 0;
 
   return (
@@ -840,13 +842,10 @@ function MyInquiries() {
               ) : modal === "card" ? (
                 <div>
                   <Label htmlFor="inq-card">شماره کارت (۱۶ رقم)</Label>
-                  <Input
+                  <CardNumberInput
                     id="inq-card"
-                    dir="ltr"
-                    inputMode="numeric"
                     value={cardNumber}
-                    onChange={(event) => setCardNumber(event.target.value)}
-                    placeholder="6037991234567890"
+                    onChange={setCardNumber}
                   />
                 </div>
               ) : (
