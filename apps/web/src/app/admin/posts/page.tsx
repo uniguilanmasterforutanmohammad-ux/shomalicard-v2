@@ -216,6 +216,14 @@ function AdminPosts() {
       userName="مدیر سامانه"
       roleLabel="ادمین"
     >
+      <div className="mb-3 flex justify-end">
+        <Link
+          href="/admin/approvals?type=post"
+          className="text-sm font-medium text-brand hover:underline"
+        >
+          مشاهده در صف تأییدها
+        </Link>
+      </div>
       <PanelTabs
         tabs={[
           { key: "pending", label: "در انتظار تأیید", icon: Clock },

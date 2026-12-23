@@ -650,7 +650,7 @@ export interface BusinessReviewsData {
   count: number;
 }
 
-export type ApprovalType = "business" | "report" | "banner" | "review";
+export type ApprovalType = "business" | "report" | "banner" | "review" | "post";
 export type ApprovalAction = "approve" | "reject";
 export type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -660,6 +660,7 @@ export interface ApprovalCounts {
   report: number;
   banner: number;
   review: number;
+  post: number;
 }
 
 export interface ApprovalBusinessItem {
@@ -767,11 +768,34 @@ export interface ApprovalReviewItem {
   };
 }
 
+export interface ApprovalPostItem {
+  id: string;
+  type: "post";
+  content: string;
+  images: string[];
+  status: BusinessPostStatus;
+  createdAt: string;
+  business: {
+    id: string;
+    name: string;
+    slug: string;
+    publicCode?: string | null;
+    logoUrl?: string | null;
+  };
+  createdBy: {
+    id: string;
+    fullName: string;
+    phone?: string | null;
+    avatarUrl?: string | null;
+  };
+}
+
 export type ApprovalItem =
   | ApprovalBusinessItem
   | ApprovalReportItem
   | ApprovalBannerItem
-  | ApprovalReviewItem;
+  | ApprovalReviewItem
+  | ApprovalPostItem;
 
 export interface AdminApprovalsResponse {
   items: ApprovalItem[];

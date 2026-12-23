@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, Clock, Flag, Loader2, Store, Users } from "lucide-react";
+import {
+  Building2,
+  Clock,
+  FileText,
+  Flag,
+  Loader2,
+  Store,
+  Users,
+} from "lucide-react";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +23,7 @@ interface AdminStats {
   users: number;
   businesses: number;
   pendingBusinesses: number;
+  pendingPosts: number;
   openReports: number;
 }
 
@@ -73,7 +82,7 @@ function AdminDashboard() {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
             <StatCard label="کاربران" value={fa(stats?.users ?? 0)} icon={Users} />
             <StatCard
               label="کسب‌وکارهای فعال"
@@ -85,6 +94,12 @@ function AdminDashboard() {
               label="در انتظار تأیید"
               value={fa(stats?.pendingBusinesses ?? 0)}
               icon={Clock}
+              tone="warning"
+            />
+            <StatCard
+              label="پست‌های در انتظار"
+              value={fa(stats?.pendingPosts ?? 0)}
+              icon={FileText}
               tone="warning"
             />
             <StatCard
@@ -147,6 +162,18 @@ function AdminDashboard() {
                   className="block rounded-xl border border-border px-3 py-2 hover:bg-muted"
                 >
                   صف تأییدها
+                </Link>
+                <Link
+                  href="/admin/approvals?type=post"
+                  className="block rounded-xl border border-border px-3 py-2 hover:bg-muted"
+                >
+                  تأیید پست‌ها
+                </Link>
+                <Link
+                  href="/admin/posts"
+                  className="block rounded-xl border border-border px-3 py-2 hover:bg-muted"
+                >
+                  مدیریت پست‌ها
                 </Link>
                 <Link
                   href="/admin/businesses"

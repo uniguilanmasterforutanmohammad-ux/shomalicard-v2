@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Check,
   ExternalLink,
+  FileText,
   Flag,
   Inbox,
   Megaphone,
@@ -38,6 +39,7 @@ import {
   type ApprovalBusinessItem,
   type ApprovalCounts,
   type ApprovalItem,
+  type ApprovalPostItem,
   type ApprovalReportItem,
   type ApprovalReviewItem,
   type ApprovalType,
@@ -57,6 +59,7 @@ const TYPE_TABS: Array<{
   { value: "report", label: "گزارش‌ها", countKey: "report" },
   { value: "banner", label: "بنرهای تبلیغاتی", countKey: "banner" },
   { value: "review", label: "نظرات", countKey: "review" },
+  { value: "post", label: "پست‌ها", countKey: "post" },
 ];
 
 const TYPE_META: Record<
@@ -71,6 +74,7 @@ const TYPE_META: Record<
   report: { label: "گزارش", icon: Flag, variant: "danger" },
   banner: { label: "بنر تبلیغاتی", icon: Megaphone, variant: "warning" },
   review: { label: "نظر", icon: MessageSquare, variant: "success" },
+  post: { label: "پست", icon: FileText, variant: "brand" },
 };
 
 const APPROVE_LABEL: Record<ApprovalType, string> = {
@@ -78,6 +82,7 @@ const APPROVE_LABEL: Record<ApprovalType, string> = {
   report: "رسیدگی شد",
   banner: "تأیید و فعال‌سازی",
   review: "تأیید نظر",
+  post: "تأیید پست",
 };
 
 const REJECT_LABEL: Record<ApprovalType, string> = {
@@ -85,6 +90,7 @@ const REJECT_LABEL: Record<ApprovalType, string> = {
   report: "رد گزارش",
   banner: "رد بنر",
   review: "رد نظر",
+  post: "رد پست",
 };
 
 const EMPTY_COUNTS: ApprovalCounts = {
@@ -93,6 +99,7 @@ const EMPTY_COUNTS: ApprovalCounts = {
   report: 0,
   banner: 0,
   review: 0,
+  post: 0,
 };
 
 function formatDate(value: string): string {
@@ -115,6 +122,8 @@ function itemTitle(item: ApprovalItem): string {
       return item.title;
     case "review":
       return item.business.name;
+    case "post":
+      return item.business.name;
   }
 }
 
@@ -128,6 +137,8 @@ function itemSubtitle(item: ApprovalItem): string {
       return `سفارش‌دهنده: ${item.user.fullName}`;
     case "review":
       return `نویسنده: ${item.user.fullName}`;
+    case "post":
+      return `نویسنده: ${item.createdBy.fullName}`;
   }
 }
 
@@ -147,6 +158,8 @@ function itemSummary(item: ApprovalItem): string {
       );
     case "review":
       return `${fa(item.rating)} از ۵`;
+    case "post":
+      return item.content;
   }
 }
 
@@ -357,6 +370,50 @@ function ReviewDetail({ item }: { item: ApprovalReviewItem }) {
   );
 }
 
+function PostDetail({ item }: { item: ApprovalPostItem }) {
+  return (
+    <div className="space-y-4">
+      <BusinessIdentity
+        name={item.business.name}
+        logoUrl={item.business.logoUrl}
+        hint="کسب‌وکار"
+      />
+      <div className="rounded-xl bg-muted/50 px-3 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium">{item.createdBy.fullName}</span>
+          <span className="text-xs text-muted-foreground">
+            {formatDate(item.createdAt)}
+          </span>
+        </div>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6">
+          {item.content}
+        </p>
+      </div>
+      {item.images.length > 0 ? (
+        <div className="grid grid-cols-2 gap-2">
+          {item.images.map((image) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={image}
+              src={image}
+              alt=""
+              className="aspect-square w-full rounded-xl border border-border object-cover"
+            />
+          ))}
+        </div>
+      ) : null}
+      <div>
+        <DetailRow label="تلفن نویسنده">
+          <span dir="ltr">{item.createdBy.phone || "—"}</span>
+        </DetailRow>
+        <DetailRow label="تاریخ ثبت">
+          {formatDate(item.createdAt)}
+        </DetailRow>
+      </div>
+    </div>
+  );
+}
+
 function AdminApprovals() {
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [counts, setCounts] = useState<ApprovalCounts>(EMPTY_COUNTS);
@@ -396,6 +453,13 @@ function AdminApprovals() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("type");
+    if (requested && TYPE_TABS.some((tab) => tab.value === requested)) {
+      setType(requested as ApprovalType);
+    }
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -473,6 +537,18 @@ function AdminApprovals() {
             onClick={() => {
               setType(tab.value);
               setPage(1);
+              const params = new URLSearchParams(window.location.search);
+              if (tab.value) {
+                params.set("type", tab.value);
+              } else {
+                params.delete("type");
+              }
+              const query = params.toString();
+              window.history.replaceState(
+                {},
+                "",
+                `${window.location.pathname}${query ? `?${query}` : ""}`,
+              );
             }}
             className={cn(
               "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
@@ -635,6 +711,9 @@ function AdminApprovals() {
               ) : null}
               {selected.type === "review" ? (
                 <ReviewDetail item={selected} />
+              ) : null}
+              {selected.type === "post" ? (
+                <PostDetail item={selected} />
               ) : null}
             </div>
 
