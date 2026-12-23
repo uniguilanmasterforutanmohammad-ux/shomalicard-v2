@@ -81,6 +81,10 @@ export class UpdateStorePackageDto {
 
   @IsOptional()
   @IsBoolean()
+  postingEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   isActive?: boolean;
 
   @IsOptional()

@@ -50,6 +50,19 @@ enum BusinessStatus {
   SUSPENDED
 }
 
+enum BusinessPostStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum BusinessPostCommentStatus {
+  VISIBLE
+  HIDDEN
+}
+
 enum StoreSubscriptionStatus {
   ACTIVE
   EXPIRED
@@ -225,6 +238,13 @@ model User {
   bannerAds            BannerAd[]
   delegatedAdmins      BusinessAdmin[]        @relation("BusinessAdminUser")
   invitedBusinessAdmins BusinessAdmin[]       @relation("BusinessAdminInviter")
+  businessPosts        BusinessPost[]          @relation("BusinessPostAuthor")
+  reviewedBusinessPosts BusinessPost[]         @relation("BusinessPostReviewer")
+  businessPostLikes    BusinessPostLike[]
+  businessPostComments BusinessPostComment[]
+  businessPostShares   BusinessPostShare[]
+  businessPostBookmarks BusinessPostBookmark[]
+  businessFollows      BusinessFollow[]
 
   @@index([role])
   @@index([status])
@@ -280,6 +300,8 @@ model Business {
   boosts               BusinessBoost[]
   bannerAds            BannerAd[]
   admins               BusinessAdmin[]
+  posts                BusinessPost[]
+  followers            BusinessFollow[]
 
   @@index([ownerId])
   @@index([status])
@@ -315,6 +337,135 @@ model BusinessAdmin {
   @@index([userId, status])
   @@index([phone, nationalId, status])
   @@map("business_admins")
+}
+
+// Business posts: LinkedIn-style feed content owned by a business.
+model BusinessPost {
+  id              String             @id @default(cuid())
+  businessId      String
+  createdById     String
+  content         String
+  images          Json?
+  status          BusinessPostStatus @default(PENDING)
+  publishedAt     DateTime?
+  reviewedAt      DateTime?
+  reviewedById    String?
+  rejectionReason String?
+  likeCount       Int                @default(0)
+  commentCount    Int                @default(0)
+  shareCount      Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  deletedAt       DateTime?
+
+  business  Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdBy User                  @relation("BusinessPostAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy User?                @relation("BusinessPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  likes     BusinessPostLike[]
+  comments  BusinessPostComment[]
+  shares    BusinessPostShare[]
+  bookmarks BusinessPostBookmark[]
+
+  @@index([businessId, status, publishedAt])
+  @@index([status, createdAt])
+  @@index([createdById])
+  @@index([publishedAt])
+  @@map("business_posts")
+}
+
+model BusinessPostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post BusinessPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+  @@map("business_post_likes")
+}
+
+model BusinessPostComment {
+  id        String                    @id @default(cuid())
+  postId    String
+  userId    String
+  body      String
+  status    BusinessPostCommentStatus @default(VISIBLE)
+  createdAt DateTime                  @default(now())
+  updatedAt DateTime                  @updatedAt
+  deletedAt DateTime?
+
+  post BusinessPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, status, createdAt])
+  @@index([userId])
+  @@map("business_post_comments")
+}
+
+model BusinessPostShare {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String?
+  channel   String   @default("link")
+  createdAt DateTime @default(now())
+
+  post BusinessPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([postId])
+  @@index([userId])
+  @@map("business_post_shares")
+}
+
+model BusinessPostBookmark {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post BusinessPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+  @@map("business_post_bookmarks")
+}
+
+model BusinessFollow {
+  id         String   @id @default(cuid())
+  businessId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+  @@index([businessId])
+  @@index([userId])
+  @@map("business_follows")
+}
+
+// Global configuration for the business posts module (single row).
+model BusinessPostSetting {
+  id               String   @id @default("global")
+  isEnabled        Boolean  @default(true)
+  autoApprove      Boolean  @default(false)
+  allowImages      Boolean  @default(true)
+  maxImages        Int      @default(4)
+  maxContentLength Int      @default(2000)
+  allowComments    Boolean  @default(true)
+  allowShares      Boolean  @default(true)
+  updatedById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("business_post_settings")
 }
 
 model Review {
@@ -721,6 +872,8 @@ model StorePackage {
   // Display-only restrictions applied to business/card/biolink views.
   displayRestrictions    Json?
   features               Json?
+  // Enables the business posts / feed module for this subscription package.
+  postingEnabled         Boolean  @default(false)
   isActive               Boolean  @default(true)
   isDefault              Boolean  @default(false)
   sortOrder              Int      @default(0)

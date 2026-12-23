@@ -24,6 +24,7 @@ import { HomeSectionsModule } from "./modules/home-sections/home-sections.module
 import { InquiriesModule } from "./modules/inquiries/inquiries.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { PaymentsModule } from "./modules/payments/payments.module";
+import { PostsModule } from "./modules/posts/posts.module";
 import { ReviewsModule } from "./modules/reviews/reviews.module";
 import { SeoModule } from "./modules/seo/seo.module";
 import { StatsModule } from "./modules/stats/stats.module";
@@ -74,6 +75,7 @@ import { WalletModule } from "./modules/wallet/wallet.module";
     SupportModule,
     AiModule,
     BannerAdsModule,
+    PostsModule,
   ],
 })
 export class AppModule {}

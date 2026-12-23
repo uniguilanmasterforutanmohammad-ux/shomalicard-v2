@@ -230,6 +230,7 @@ export class StoreService {
             features: true,
             payPerUseEnabled: true,
             payPerUseMarkupPercent: true,
+            postingEnabled: true,
           },
         },
       },
@@ -1143,6 +1144,7 @@ export class StoreService {
           ? (dto.displayRestrictions as Prisma.InputJsonValue)
           : Prisma.JsonNull,
         features: dto.features?.length ? dto.features : Prisma.JsonNull,
+        postingEnabled: dto.postingEnabled ?? false,
         isActive: isDefault ? true : (dto.isActive ?? true),
         isDefault,
         sortOrder: dto.sortOrder ?? 0,
@@ -1203,6 +1205,7 @@ export class StoreService {
             : dto.features.length
               ? dto.features
               : Prisma.JsonNull,
+        postingEnabled: dto.postingEnabled,
         isActive: makeDefault ? true : dto.isActive,
         isDefault: makeDefault
           ? true
