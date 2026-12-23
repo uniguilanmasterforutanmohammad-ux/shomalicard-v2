@@ -36,6 +36,7 @@ Colocate tests with source as `*.spec.ts`; keep modules small and feature-scoped
 ## Commit & Pull Request Guidelines
 - Imperative, scoped commits: `feat(store): ...`, `fix(api): ...`, `docs(readme): ...`, `refactor(web): ...`.
 - Keep commits focused; separate refactors from behavior changes.
+- Every change must be committed with an appropriate commit message; do not leave work uncommitted.
 - PRs need a clear description, linked issue, and screenshots for UI changes; ensure lint/build pass.
 
 ## Security & Configuration
