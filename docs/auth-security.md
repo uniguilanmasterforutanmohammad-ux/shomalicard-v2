@@ -230,6 +230,11 @@ CORS (`main.ts`): `origin = auth.appOrigins`، `credentials: true`.
   `user:blocked:{sub}` را در Redis چک می‌کند؛ اگر ست باشد → `401`.
 - `RolesGuard` + `@Roles("ADMIN")` برای مسیرهای ادمین.
 - `@CurrentUser()` مقدار `{ sub, email, role }` را برمی‌گرداند.
+- **ادمین واگذارشدهٔ کسب‌وکار:** علاوه بر نقش‌های بالا، دسترسی به پنل هر
+  کسب‌وکار از `BusinessAccessService` می‌گذرد. مالک همهٔ مجوزها را دارد؛
+  ادمین واگذارشده فقط با وضعیت `ACTIVE`، تطابق کد ملی،
+  `identityVerifiedAt` و اتصال شمارهٔ دعوت‌شده در `UserPhone` و فقط برای
+  مجوزهای صریح خود دسترسی دارد. جزئیات در `docs/business-admins.md` است.
 
 ---
 

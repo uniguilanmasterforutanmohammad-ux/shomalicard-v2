@@ -1,0 +1,176 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import type { BusinessAdminPermission } from "../../generated/prisma/client";
+import {
+  ALL_BUSINESS_ADMIN_PERMISSIONS,
+  hasBusinessPermission,
+} from "./business-access.helpers";
+
+export interface BusinessAccessContext {
+  business: {
+    id: string;
+    ownerId: string;
+    name: string;
+    slug: string;
+    publicCode: string | null;
+  };
+  isOwner: boolean;
+  permissions: BusinessAdminPermission[];
+  adminId: string | null;
+}
+
+@Injectable()
+export class BusinessAccessService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async resolve(
+    userId: string,
+    businessId: string,
+    permission?: BusinessAdminPermission,
+  ): Promise<BusinessAccessContext> {
+    const business = await this.prisma.business.findFirst({
+      where: { id: businessId, deletedAt: null },
+      select: {
+        id: true,
+        ownerId: true,
+        name: true,
+        slug: true,
+        publicCode: true,
+      },
+    });
+    if (!business) {
+      throw new NotFoundException("کسب‌وکار یافت نشد");
+    }
+
+    if (business.ownerId === userId) {
+      return {
+        business,
+        isOwner: true,
+        permissions: ALL_BUSINESS_ADMIN_PERMISSIONS,
+        adminId: null,
+      };
+    }
+
+    const admin = await this.prisma.businessAdmin.findFirst({
+      where: {
+        businessId,
+        userId,
+        status: "ACTIVE",
+      },
+      select: {
+        id: true,
+        phone: true,
+        nationalId: true,
+        permissions: true,
+        user: {
+          select: {
+            nationalId: true,
+            identityVerifiedAt: true,
+          },
+        },
+      },
+    });
+    if (!admin) {
+      throw new ForbiddenException("دسترسی به این کسب‌وکار مجاز نیست");
+    }
+
+    const phoneLink = await this.prisma.userPhone.findUnique({
+      where: { phone: admin.phone },
+      select: { userId: true },
+    });
+    if (
+      !admin.user?.identityVerifiedAt ||
+      admin.user.nationalId !== admin.nationalId ||
+      phoneLink?.userId !== userId
+    ) {
+      throw new ForbiddenException(
+        "ابتدا احراز هویت و تطابق شماره موبایل ادمین را تکمیل کنید",
+      );
+    }
+
+    if (permission && !hasBusinessPermission(admin.permissions, permission)) {
+      throw new ForbiddenException("دسترسی لازم برای این بخش به شما داده نشده است");
+    }
+
+    return {
+      business,
+      isOwner: false,
+      permissions: admin.permissions,
+      adminId: admin.id,
+    };
+  }
+
+  async assertOwner(
+    userId: string,
+    businessId: string,
+  ): Promise<BusinessAccessContext> {
+    const access = await this.resolve(userId, businessId);
+    if (!access.isOwner) {
+      throw new ForbiddenException("این عملیات فقط توسط مالک کسب‌وکار مجاز است");
+    }
+    return access;
+  }
+
+  /**
+   * Activates pending delegated-admin invitations once the invited person has
+   * completed identity verification and linked the invited phone to the same
+   * national-ID account.
+   */
+  async activatePendingForUser(userId: string): Promise<number> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        phone: true,
+        nationalId: true,
+        identityVerifiedAt: true,
+      },
+    });
+    if (!user?.identityVerifiedAt || !user.nationalId) {
+      return 0;
+    }
+
+    const linkedPhones = await this.prisma.userPhone.findMany({
+      where: { userId },
+      select: { phone: true },
+    });
+    const phones = Array.from(
+      new Set([
+        ...(user.phone ? [user.phone] : []),
+        ...linkedPhones.map((item) => item.phone),
+      ]),
+    );
+    if (phones.length === 0) {
+      return 0;
+    }
+
+    const pending = await this.prisma.businessAdmin.findMany({
+      where: {
+        status: "PENDING",
+        nationalId: user.nationalId,
+        phone: { in: phones },
+      },
+      select: { id: true },
+    });
+    if (pending.length === 0) {
+      return 0;
+    }
+
+    const result = await this.prisma.businessAdmin.updateMany({
+      where: {
+        id: { in: pending.map((item) => item.id) },
+        status: "PENDING",
+      },
+      data: {
+        status: "ACTIVE",
+        userId,
+        verifiedAt: new Date(),
+      },
+    });
+    return result.count;
+  }
+}

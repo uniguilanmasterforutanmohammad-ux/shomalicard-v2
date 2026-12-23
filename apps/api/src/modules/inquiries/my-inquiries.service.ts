@@ -8,6 +8,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { Prisma } from "../../generated/prisma/client";
 import { PaypingService } from "../payments/payping.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { BusinessAccessService } from "../business-access/business-access.service";
 import { InquiryProviderService } from "./inquiry-provider.service";
 
 const API_IR = "apiir";
@@ -65,6 +66,7 @@ export class MyInquiriesService {
     private readonly provider: InquiryProviderService,
     private readonly payping: PaypingService,
     private readonly notifications: NotificationsService,
+    private readonly businessAccess: BusinessAccessService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -465,6 +467,10 @@ export class MyInquiriesService {
         message: outcome.message,
       });
     }
+
+    await this.businessAccess
+      .activatePendingForUser(effectiveUserId)
+      .catch(() => undefined);
 
     const overview = await this.getOverview(effectiveUserId);
     return { order, results, overview, mergedUserId };

@@ -14,6 +14,7 @@ import {
   TuitionPaymentStatus,
 } from "../../generated/prisma/client";
 import { AuthService } from "../auth/auth.service";
+import { BusinessAccessService } from "../business-access/business-access.service";
 import { JoinRequestDto, JoinVerifyDto } from "./dto/join.dto";
 import {
   CreateManagementPackageDto,
@@ -76,6 +77,7 @@ export class TuitionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
+    private readonly access: BusinessAccessService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -860,16 +862,7 @@ export class TuitionService {
   }
 
   private async assertOwnership(ownerId: string, businessId: string) {
-    const business = await this.prisma.business.findFirst({
-      where: { id: businessId, deletedAt: null },
-      select: { ownerId: true },
-    });
-    if (!business) {
-      throw new NotFoundException("کسب‌وکار یافت نشد");
-    }
-    if (business.ownerId !== ownerId) {
-      throw new ForbiddenException("دسترسی به این کسب‌وکار مجاز نیست");
-    }
+    await this.access.resolve(ownerId, businessId, "TUITION_MANAGE");
   }
 
   private async assertTuitionActive(businessId: string) {

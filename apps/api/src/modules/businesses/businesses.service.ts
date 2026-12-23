@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   type OnModuleInit,
@@ -12,6 +11,8 @@ import {
   Prisma,
 } from "../../generated/prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
+import { BusinessAccessService } from "../business-access/business-access.service";
+import { ALL_BUSINESS_ADMIN_PERMISSIONS } from "../business-access/business-access.helpers";
 import {
   BannerAdsService,
   type PublicBannerAd,
@@ -108,6 +109,7 @@ export class BusinessesService implements OnModuleInit {
     private readonly store: StoreService,
     private readonly notifications: NotificationsService,
     private readonly bannerAds: BannerAdsService,
+    private readonly access: BusinessAccessService,
   ) {}
 
   async onModuleInit() {
@@ -855,28 +857,66 @@ export class BusinessesService implements OnModuleInit {
     return result;
   }
 
-  findMine(ownerId: string) {
-    return this.prisma.business.findMany({
-      where: { ownerId, deletedAt: null },
-      select: businessCard,
+  async findMine(userId: string) {
+    const rows = await this.prisma.business.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { ownerId: userId },
+          {
+            admins: {
+              some: { userId, status: "ACTIVE" },
+            },
+          },
+        ],
+      },
+      select: {
+        ...businessCard,
+        ownerId: true,
+        admins: {
+          where: { userId, status: "ACTIVE" },
+          select: { permissions: true },
+          take: 1,
+        },
+      },
       orderBy: { createdAt: "desc" },
+    });
+    return rows.map(({ ownerId, admins, ...business }) => {
+      const isOwner = ownerId === userId;
+      return {
+        ...business,
+        access: {
+          isOwner,
+          permissions: isOwner
+            ? ALL_BUSINESS_ADMIN_PERMISSIONS
+            : (admins[0]?.permissions ?? []),
+        },
+      };
     });
   }
 
-  async findMineById(ownerId: string, id: string) {
+  async findMineById(userId: string, id: string) {
+    const access = await this.access.resolve(userId, id);
     const business = await this.prisma.business.findFirst({
-      where: { id, ownerId, deletedAt: null },
+      where: { id, deletedAt: null },
       select: businessDetail,
     });
     if (!business) {
       throw new NotFoundException("کسب‌وکار یافت نشد");
     }
-    return business;
+    return {
+      ...business,
+      access: {
+        isOwner: access.isOwner,
+        permissions: access.permissions,
+      },
+    };
   }
 
-  async findMineDashboard(ownerId: string, id: string) {
+  async findMineDashboard(userId: string, id: string) {
+    const access = await this.access.resolve(userId, id);
     const business = await this.prisma.business.findFirst({
-      where: { id, ownerId, deletedAt: null },
+      where: { id, deletedAt: null },
       select: businessDetail,
     });
     if (!business) {
@@ -932,6 +972,10 @@ export class BusinessesService implements OnModuleInit {
       },
       rank,
       subscription,
+      access: {
+        isOwner: access.isOwner,
+        permissions: access.permissions,
+      },
       activeBoosts: boosts.map((boost) => ({
         ...boost,
         remainingDays: remainingDays(boost.expiresAt, now),
@@ -1037,13 +1081,13 @@ export class BusinessesService implements OnModuleInit {
     return business;
   }
 
-  async updateMine(ownerId: string, id: string, dto: UpdateBusinessDto) {
-    await this.assertOwnership(ownerId, id);
+  async updateMine(userId: string, id: string, dto: UpdateBusinessDto) {
+    const access = await this.access.resolve(userId, id, "BUSINESS_EDIT");
     if (dto.cityId || dto.categoryId) {
       await this.assertRefs(dto.cityId, dto.categoryId);
     }
     const licenseVerifiedAt = await this.resolveLicense(
-      ownerId,
+      access.business.ownerId,
       dto.attachLicense,
     );
 
@@ -1061,8 +1105,8 @@ export class BusinessesService implements OnModuleInit {
     });
   }
 
-  async removeMine(ownerId: string, id: string) {
-    await this.assertOwnership(ownerId, id);
+  async removeMine(userId: string, id: string) {
+    await this.access.assertOwner(userId, id);
     await this.prisma.business.update({
       where: { id },
       data: { deletedAt: new Date(), status: BusinessStatus.SUSPENDED },
@@ -1225,19 +1269,6 @@ export class BusinessesService implements OnModuleInit {
       );
     }
     return new Date();
-  }
-
-  private async assertOwnership(ownerId: string, id: string): Promise<void> {
-    const business = await this.prisma.business.findFirst({
-      where: { id, deletedAt: null },
-      select: { ownerId: true },
-    });
-    if (!business) {
-      throw new NotFoundException("کسب‌وکار یافت نشد");
-    }
-    if (business.ownerId !== ownerId) {
-      throw new ForbiddenException("دسترسی به این کسب‌وکار مجاز نیست");
-    }
   }
 
   private async assertRefs(cityId?: string, categoryId?: string): Promise<void> {

@@ -14,6 +14,8 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { BaleModule } from "./modules/bale/bale.module";
 import { BannerAdsModule } from "./modules/banner-ads/banner-ads.module";
 import { BoostsModule } from "./modules/boosts/boosts.module";
+import { BusinessAccessModule } from "./modules/business-access/business-access.module";
+import { BusinessAdminsModule } from "./modules/business-admins/business-admins.module";
 import { BusinessesModule } from "./modules/businesses/businesses.module";
 import { CategoriesModule } from "./modules/categories/categories.module";
 import { CitiesModule } from "./modules/cities/cities.module";
@@ -56,6 +58,8 @@ import { WalletModule } from "./modules/wallet/wallet.module";
     CitiesModule,
     BoostsModule,
     HomeSectionsModule,
+    BusinessAccessModule,
+    BusinessAdminsModule,
     BusinessesModule,
     ReviewsModule,
     SeoModule,

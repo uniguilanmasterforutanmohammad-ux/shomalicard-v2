@@ -17,6 +17,7 @@ import {
 } from "../../generated/prisma/client";
 import { PaypingService } from "../payments/payping.service";
 import { WalletService } from "../wallet/wallet.service";
+import { BusinessAccessService } from "../business-access/business-access.service";
 import { AdjustStockDto } from "./dto/adjust-stock.dto";
 import { CreateStorePackageDto } from "./dto/create-store-package.dto";
 import { CreateOrderDto } from "./dto/create-order.dto";
@@ -138,6 +139,7 @@ export class StoreService {
     private readonly prisma: PrismaService,
     private readonly payping: PaypingService,
     private readonly wallet: WalletService,
+    private readonly access: BusinessAccessService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -1417,14 +1419,12 @@ export class StoreService {
   }
 
   private async assertBusinessOwner(userId: string, businessId: string) {
-    const business = await this.prisma.business.findFirst({
-      where: { id: businessId, ownerId: userId, deletedAt: null },
-      select: { id: true, ownerId: true },
-    });
-    if (!business) {
-      throw new NotFoundException("کسب‌وکار یافت نشد");
-    }
-    return business;
+    const access = await this.access.resolve(
+      userId,
+      businessId,
+      "SUBSCRIPTION_MANAGE",
+    );
+    return access.business;
   }
 
   async assertActive(userId: string) {

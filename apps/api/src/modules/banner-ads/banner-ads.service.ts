@@ -19,6 +19,7 @@ import { ChabokanAiService } from "../ai/chabokan-ai.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PaypingService } from "../payments/payping.service";
 import { WalletService } from "../wallet/wallet.service";
+import { BusinessAccessService } from "../business-access/business-access.service";
 import {
   BANNER_COMPLETION_MAX_TOKENS,
   BANNER_SYSTEM_PROMPT,
@@ -246,6 +247,7 @@ export class BannerAdsService implements OnModuleInit {
     private readonly aiModels: AiModelsService,
     private readonly pricing: BannerPricingService,
     private readonly notifications: NotificationsService,
+    private readonly access: BusinessAccessService,
     config: ConfigService,
   ) {
     this.publicBaseUrl = (
@@ -1422,16 +1424,7 @@ export class BannerAdsService implements OnModuleInit {
   }
 
   private async assertOwnership(ownerId: string, businessId: string) {
-    const business = await this.prisma.business.findFirst({
-      where: { id: businessId, deletedAt: null },
-      select: { ownerId: true },
-    });
-    if (!business) {
-      throw new NotFoundException("کسب‌وکار یافت نشد");
-    }
-    if (business.ownerId !== ownerId) {
-      throw new ForbiddenException("دسترسی به این کسب‌وکار مجاز نیست");
-    }
+    await this.access.resolve(ownerId, businessId, "BANNER_ADS_MANAGE");
   }
 
   private generateCode(prefix: string): string {

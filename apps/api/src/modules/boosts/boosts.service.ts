@@ -14,6 +14,7 @@ import {
 } from "../../generated/prisma/client";
 import { PaypingService } from "../payments/payping.service";
 import { WalletService } from "../wallet/wallet.service";
+import { BusinessAccessService } from "../business-access/business-access.service";
 import {
   BOOST_SLUGS,
   computeBoostReport,
@@ -169,6 +170,7 @@ export class BoostsService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly payping: PaypingService,
     private readonly wallet: WalletService,
+    private readonly access: BusinessAccessService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -797,16 +799,7 @@ export class BoostsService implements OnModuleInit {
   }
 
   private async assertOwnership(ownerId: string, businessId: string) {
-    const business = await this.prisma.business.findFirst({
-      where: { id: businessId, deletedAt: null },
-      select: { ownerId: true },
-    });
-    if (!business) {
-      throw new NotFoundException("کسب‌وکار یافت نشد");
-    }
-    if (business.ownerId !== ownerId) {
-      throw new ForbiddenException("دسترسی به این کسب‌وکار مجاز نیست");
-    }
+    await this.access.resolve(ownerId, businessId, "BOOSTS_MANAGE");
   }
 
   private generateCode(prefix: string): string {
