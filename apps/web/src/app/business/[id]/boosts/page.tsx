@@ -32,6 +32,7 @@ import {
   type BusinessDashboardData,
 } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-session";
+import { hasBusinessAccess } from "@/lib/business-permissions";
 import { fa, formatToman } from "@/lib/utils";
 
 const statusLabels: Record<string, string> = {
@@ -126,28 +127,36 @@ export default function BusinessBoostsPage({
   }, [load]);
 
   useEffect(() => {
-    if (!data) {
+    if (!data || !dashboard) {
       return;
     }
     const list = data?.packages ?? [];
+    const canManageBoosts = hasBusinessAccess(
+      dashboard.access,
+      "BOOSTS_MANAGE",
+    );
+    const canManageBannerAds = hasBusinessAccess(
+      dashboard.access,
+      "BANNER_ADS_MANAGE",
+    );
     const available = [
-      ...list.map((pack) => pack.slug),
-      "banner-ads",
-      "history",
+      ...(canManageBoosts ? list.map((pack) => pack.slug) : []),
+      ...(canManageBannerAds ? ["banner-ads"] : []),
+      ...(canManageBoosts ? ["history"] : []),
     ];
     const desired =
       requestedTab && available.includes(requestedTab)
         ? requestedTab
         : activeTab && available.includes(activeTab)
           ? activeTab
-          : list[0]?.slug ?? "banner-ads";
-    if (desired !== activeTab) {
+          : available[0];
+    if (desired && desired !== activeTab) {
       setActiveTab(desired);
     }
     if (requestedTab) {
       setRequestedTab(null);
     }
-  }, [activeTab, data, requestedTab]);
+  }, [activeTab, dashboard, data, requestedTab]);
 
   function changeTab(next: string) {
     setActiveTab(next);
@@ -238,6 +247,41 @@ export default function BusinessBoostsPage({
   const activeBoosts = data?.activeBoosts ?? [];
   const history = data?.history ?? [];
   const rank = dashboard?.rank;
+  const canManageBoosts = hasBusinessAccess(
+    dashboard?.access,
+    "BOOSTS_MANAGE",
+  );
+  const canManageBannerAds = hasBusinessAccess(
+    dashboard?.access,
+    "BANNER_ADS_MANAGE",
+  );
+  const boostTabs = [
+    ...(canManageBoosts
+      ? packages.map((pack) => ({
+          key: pack.slug,
+          label: pack.name,
+          icon: <BoostIcon slug={pack.slug} className="size-4" />,
+        }))
+      : []),
+    ...(canManageBannerAds
+      ? [
+          {
+            key: "banner-ads",
+            label: "بنر تبلیغاتی",
+            icon: <Megaphone className="size-4" />,
+          },
+        ]
+      : []),
+    ...(canManageBoosts
+      ? [
+          {
+            key: "history",
+            label: "تاریخچه",
+            icon: <History className="size-4" />,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <PanelLayout
@@ -327,23 +371,7 @@ export default function BusinessBoostsPage({
       ) : null}
 
       <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-border bg-muted/30 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {[
-          ...packages.map((pack) => ({
-            key: pack.slug,
-            label: pack.name,
-            icon: <BoostIcon slug={pack.slug} className="size-4" />,
-          })),
-          {
-            key: "banner-ads",
-            label: "بنر تبلیغاتی",
-            icon: <Megaphone className="size-4" />,
-          },
-          {
-            key: "history",
-            label: "تاریخچه",
-            icon: <History className="size-4" />,
-          },
-        ].map((tab) => (
+        {boostTabs.map((tab) => (
           <button
             key={tab.key}
             type="button"

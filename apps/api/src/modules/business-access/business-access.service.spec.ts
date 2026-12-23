@@ -31,6 +31,7 @@ function createService() {
     },
     businessAdmin: {
       findFirst: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
     },
     userPhone: {
       findUnique: jest.fn(),
@@ -48,6 +49,7 @@ function adminRecord(userPhone: string) {
     phone: "09121111111",
     nationalId: "0012345678",
     permissions: ["POSTS_MANAGE"],
+    lastAccessAt: null,
     user: {
       phone: userPhone,
       nationalId: "0012345678",
@@ -95,6 +97,38 @@ describe("BusinessAccessService.resolve", () => {
 
     await expect(
       service.resolve("user-1", "business-1", "POSTS_MANAGE"),
+    ).rejects.toThrow();
+  });
+});
+
+describe("BusinessAccessService.resolveAny", () => {
+  it("accepts a delegated admin holding one of the requested permissions", async () => {
+    const { service, prisma } = createService();
+    prisma.businessAdmin.findFirst.mockResolvedValue(
+      adminRecord("09121111111"),
+    );
+    prisma.userPhone.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.resolveAny("user-1", "business-1", [
+        "SUBSCRIPTION_MANAGE",
+        "POSTS_MANAGE",
+      ]),
+    ).resolves.toMatchObject({ isOwner: false });
+  });
+
+  it("rejects a delegated admin without any requested permission", async () => {
+    const { service, prisma } = createService();
+    prisma.businessAdmin.findFirst.mockResolvedValue(
+      adminRecord("09121111111"),
+    );
+    prisma.userPhone.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.resolveAny("user-1", "business-1", [
+        "SUBSCRIPTION_MANAGE",
+        "BOOSTS_MANAGE",
+      ]),
     ).rejects.toThrow();
   });
 });

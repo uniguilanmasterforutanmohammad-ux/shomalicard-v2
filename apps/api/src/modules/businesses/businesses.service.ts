@@ -913,6 +913,14 @@ export class BusinessesService implements OnModuleInit {
     };
   }
 
+  async findMineAccess(userId: string, id: string) {
+    const access = await this.access.resolve(userId, id);
+    return {
+      isOwner: access.isOwner,
+      permissions: access.permissions,
+    };
+  }
+
   async findMineDashboard(userId: string, id: string) {
     const access = await this.access.resolve(userId, id);
     const business = await this.prisma.business.findFirst({

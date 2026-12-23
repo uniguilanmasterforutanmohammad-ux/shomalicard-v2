@@ -66,6 +66,7 @@ export class BusinessAccessService {
         phone: true,
         nationalId: true,
         permissions: true,
+        lastAccessAt: true,
         user: {
           select: {
             phone: true,
@@ -97,6 +98,19 @@ export class BusinessAccessService {
       throw new ForbiddenException("دسترسی لازم برای این بخش به شما داده نشده است");
     }
 
+    const now = new Date();
+    if (
+      !admin.lastAccessAt ||
+      now.getTime() - admin.lastAccessAt.getTime() > 5 * 60 * 1000
+    ) {
+      await this.prisma.businessAdmin
+        .update({
+          where: { id: admin.id },
+          data: { lastAccessAt: now },
+        })
+        .catch(() => undefined);
+    }
+
     return {
       business,
       isOwner: false,
@@ -116,12 +130,34 @@ export class BusinessAccessService {
     return access;
   }
 
+  async resolveAny(
+    userId: string,
+    businessId: string,
+    permissions: BusinessAdminPermission[],
+  ): Promise<BusinessAccessContext> {
+    const access = await this.resolve(userId, businessId);
+    if (
+      !access.isOwner &&
+      !permissions.some((permission) =>
+        hasBusinessPermission(access.permissions, permission),
+      )
+    ) {
+      throw new ForbiddenException(
+        "دسترسی لازم برای این بخش به شما داده نشده است",
+      );
+    }
+    return access;
+  }
+
   /**
    * Activates pending delegated-admin invitations once the invited person has
    * completed identity verification and linked the invited phone to the same
    * national-ID account.
    */
-  async activatePendingForUser(userId: string): Promise<number> {
+  async activatePendingForUser(userId: string): Promise<{
+    count: number;
+    activated: Array<{ businessId: string; businessName: string }>;
+  }> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
       select: {
@@ -132,7 +168,7 @@ export class BusinessAccessService {
       },
     });
     if (!user?.identityVerifiedAt || !user.nationalId) {
-      return 0;
+      return { count: 0, activated: [] };
     }
 
     const linkedPhones = await this.prisma.userPhone.findMany({
@@ -146,7 +182,7 @@ export class BusinessAccessService {
       ]),
     );
     if (phones.length === 0) {
-      return 0;
+      return { count: 0, activated: [] };
     }
 
     const pending = await this.prisma.businessAdmin.findMany({
@@ -155,10 +191,14 @@ export class BusinessAccessService {
         nationalId: user.nationalId,
         phone: { in: phones },
       },
-      select: { id: true },
+      select: {
+        id: true,
+        businessId: true,
+        business: { select: { name: true } },
+      },
     });
     if (pending.length === 0) {
-      return 0;
+      return { count: 0, activated: [] };
     }
 
     const result = await this.prisma.businessAdmin.updateMany({
@@ -172,6 +212,12 @@ export class BusinessAccessService {
         verifiedAt: new Date(),
       },
     });
-    return result.count;
+    return {
+      count: result.count,
+      activated: pending.map((item) => ({
+        businessId: item.businessId,
+        businessName: item.business.name,
+      })),
+    };
   }
 }

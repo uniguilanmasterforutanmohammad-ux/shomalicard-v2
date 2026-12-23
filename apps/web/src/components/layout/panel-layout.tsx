@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { Briefcase } from "lucide-react";
 import { Avatar } from "../ui/avatar";
@@ -7,6 +9,7 @@ import { LogoutButton } from "./logout-button";
 import { PanelNav } from "./panel-nav";
 import { PanelSwitch } from "./panel-switch";
 import { SiteAnnouncementBanner } from "./site-announcement-banner";
+import { useBusinessAccess } from "@/lib/business-access";
 
 export function PanelLayout({
   variant,
@@ -25,6 +28,10 @@ export function PanelLayout({
   businessId?: string;
   children: React.ReactNode;
 }) {
+  const access = useBusinessAccess(
+    variant === "business" ? businessId : undefined,
+  );
+
   return (
     <div className="min-h-dvh bg-background">
       <SiteAnnouncementBanner />
@@ -66,6 +73,7 @@ export function PanelLayout({
           <PanelNav
             variant={variant}
             businessId={businessId}
+            access={access}
             mode="mobile"
           />
         </div>
@@ -73,7 +81,11 @@ export function PanelLayout({
         <div className="flex flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row print:block print:p-0">
           <div className="hidden lg:block lg:w-52 lg:shrink-0 print:hidden">
             <div className="lg:sticky lg:top-24">
-              <PanelNav variant={variant} businessId={businessId} />
+              <PanelNav
+                variant={variant}
+                businessId={businessId}
+                access={access}
+              />
             </div>
           </div>
           <main className="min-w-0 flex-1">

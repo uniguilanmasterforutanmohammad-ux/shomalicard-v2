@@ -15,6 +15,8 @@ import {
 } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-session";
 import { formatToman } from "@/lib/utils";
+import { useBusinessAccess } from "@/lib/business-access";
+import { hasBusinessAccess } from "@/lib/business-permissions";
 
 export default function BusinessPackagesPage({
   params,
@@ -23,6 +25,7 @@ export default function BusinessPackagesPage({
 }) {
   const { id } = use(params);
   const { user, loading } = useCurrentUser();
+  const access = useBusinessAccess(id);
   const [packages, setPackages] = useState<ManagementPackageData[]>([]);
   const [fetching, setFetching] = useState(true);
   const [activating, setActivating] = useState<string | null>(null);
@@ -101,6 +104,12 @@ export default function BusinessPackagesPage({
     return <PageLoader />;
   }
 
+  const visiblePackages = packages.filter((pkg) =>
+    pkg.slug === "tuition"
+      ? hasBusinessAccess(access, "TUITION_MANAGE")
+      : hasBusinessAccess(access, "SUBSCRIPTION_MANAGE"),
+  );
+
   return (
     <PanelLayout
       variant="business"
@@ -130,7 +139,7 @@ export default function BusinessPackagesPage({
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {packages.map((pkg) => (
+        {visiblePackages.map((pkg) => (
           <Card key={pkg.id}>
             <CardHeader className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">

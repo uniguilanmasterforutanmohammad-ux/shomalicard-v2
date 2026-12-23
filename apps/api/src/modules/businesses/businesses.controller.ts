@@ -48,6 +48,12 @@ export class BusinessesController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get("mine/:id/access")
+  findMineAccess(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.businesses.findMineAccess(user.sub, id);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get("mine/:id")
   findMineById(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     return this.businesses.findMineById(user.sub, id);

@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import { Sidebar, SidebarGroup, SidebarItem } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { hasBusinessAccess } from "@/lib/business-permissions";
+import type { BusinessAccess } from "@/lib/api";
 
 type Variant = "user" | "business" | "admin" | "store";
 
@@ -276,8 +278,23 @@ const headerByVariant: Record<Variant, string> = {
   store: "فروشگاه من",
 };
 
-function businessGroups(businessId: string): NavGroup[] {
-  return [
+function businessGroups(
+  businessId: string,
+  access?: BusinessAccess,
+): NavGroup[] {
+  const canEdit = hasBusinessAccess(access, "BUSINESS_EDIT");
+  const canManageAdmins = hasBusinessAccess(access, "ADMINS_MANAGE");
+  const canManagePosts =
+    hasBusinessAccess(access, "POSTS_MANAGE") ||
+    hasBusinessAccess(access, "POSTS_MODERATE");
+  const canManageBoosts = hasBusinessAccess(access, "BOOSTS_MANAGE");
+  const canManageBannerAds = hasBusinessAccess(access, "BANNER_ADS_MANAGE");
+  const canManageSubscription = hasBusinessAccess(
+    access,
+    "SUBSCRIPTION_MANAGE",
+  );
+
+  const groups: NavGroup[] = [
     {
       title: "مدیریت",
       items: [
@@ -286,21 +303,32 @@ function businessGroups(businessId: string): NavGroup[] {
           label: "داشبورد کسب‌وکار",
           icon: LayoutDashboard,
         },
-        {
-          href: `/business/${businessId}/edit`,
-          label: "ویرایش اطلاعات",
-          icon: Building2,
-          matchPrefix: true,
-        },
-        {
-          href: `/business/${businessId}/admins`,
-          label: "ادمین‌ها و دسترسی‌ها",
-          icon: ShieldCheck,
-          matchPrefix: true,
-        },
+        ...(canEdit
+          ? [
+              {
+                href: `/business/${businessId}/edit`,
+                label: "ویرایش اطلاعات",
+                icon: Building2,
+                matchPrefix: true,
+              },
+            ]
+          : []),
+        ...(canManageAdmins
+          ? [
+              {
+                href: `/business/${businessId}/admins`,
+                label: "ادمین‌ها و دسترسی‌ها",
+                icon: ShieldCheck,
+                matchPrefix: true,
+              },
+            ]
+          : []),
       ],
     },
-    {
+  ];
+
+  if (canManagePosts) {
+    groups.push({
       title: "محتوا",
       items: [
         {
@@ -310,19 +338,32 @@ function businessGroups(businessId: string): NavGroup[] {
           matchPrefix: true,
         },
       ],
-    },
-    {
-      title: "رشد و نمایش",
-      items: [
-        {
-          href: `/business/${businessId}/boosts`,
-          label: "افزایش بازدید",
-          icon: TrendingUp,
-          matchPrefix: true,
-        },
-      ],
-    },
-    {
+    });
+  }
+
+  const growthItems: NavItem[] = [];
+  if (canManageBoosts) {
+    growthItems.push({
+      href: `/business/${businessId}/boosts`,
+      label: "افزایش بازدید",
+      icon: TrendingUp,
+      matchPrefix: true,
+    });
+  }
+  if (canManageBannerAds) {
+    growthItems.push({
+      href: `/business/${businessId}/banner-ads`,
+      label: "بنر تبلیغاتی",
+      icon: Megaphone,
+      matchPrefix: true,
+    });
+  }
+  if (growthItems.length > 0) {
+    groups.push({ title: "رشد و نمایش", items: growthItems });
+  }
+
+  if (canManageSubscription) {
+    groups.push({
       title: "اشتراک",
       items: [
         {
@@ -332,8 +373,10 @@ function businessGroups(businessId: string): NavGroup[] {
           matchPrefix: true,
         },
       ],
-    },
-  ];
+    });
+  }
+
+  return groups;
 }
 
 function businessSelectorGroups(): NavGroup[] {
@@ -358,17 +401,19 @@ function isActive(pathname: string, item: NavItem) {
 export function PanelNav({
   variant,
   businessId,
+  access,
   mode = "sidebar",
 }: {
   variant: Variant;
   businessId?: string;
+  access?: BusinessAccess;
   mode?: "sidebar" | "mobile";
 }) {
   const pathname = usePathname();
   const groups =
     variant === "business"
       ? businessId
-        ? businessGroups(businessId)
+        ? businessGroups(businessId, access)
         : businessSelectorGroups()
       : navByVariant[variant];
 

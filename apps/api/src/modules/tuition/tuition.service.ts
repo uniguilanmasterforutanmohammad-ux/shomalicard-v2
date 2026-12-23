@@ -180,7 +180,10 @@ export class TuitionService {
   // -------------------------------------------------------------------------
 
   async listPackages(ownerId: string, businessId: string) {
-    await this.assertOwnership(ownerId, businessId);
+    await this.access.resolveAny(ownerId, businessId, [
+      "SUBSCRIPTION_MANAGE",
+      "TUITION_MANAGE",
+    ]);
     const [packages, subscriptions] = await Promise.all([
       this.prisma.managementPackage.findMany({
         where: { isActive: true },
