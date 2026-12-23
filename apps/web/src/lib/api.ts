@@ -97,6 +97,23 @@ export interface BusinessPostCommentData {
   user: { id: string; fullName: string; avatarUrl?: string | null };
 }
 
+export interface BusinessPostCommentModerationData {
+  id: string;
+  postId: string;
+  body: string;
+  status: BusinessPostCommentStatus;
+  createdAt: string;
+  user: { id: string; fullName: string; avatarUrl?: string | null };
+  post: { id: string; content: string };
+}
+
+export interface BusinessPostCommentsResponse {
+  items: BusinessPostCommentModerationData[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface FeedPostsResponse {
   items: BusinessPostData[];
   total: number;
@@ -114,6 +131,7 @@ export interface BusinessPostsManageResponse {
   maxImages: number;
   maxContentLength: number;
   allowImages: boolean;
+  access: BusinessAccess;
 }
 
 export interface BusinessPostSettings {

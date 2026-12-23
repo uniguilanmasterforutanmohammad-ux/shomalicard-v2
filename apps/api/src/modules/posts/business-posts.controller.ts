@@ -19,6 +19,10 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PostsService } from "./posts.service";
 import { CreatePostDto } from "./dto/create-post.dto";
 import { UpdatePostDto } from "./dto/update-post.dto";
+import {
+  ModeratePostCommentDto,
+  QueryAdminPostCommentsDto,
+} from "./dto/admin-post.dto";
 
 class QueryBusinessPostsDto {
   @IsOptional()
@@ -75,5 +79,29 @@ export class BusinessPostsController {
     @Param("id") id: string,
   ) {
     return this.posts.removeForBusiness(user.sub, businessId, id);
+  }
+
+  @Get("comments")
+  comments(
+    @CurrentUser() user: AuthUser,
+    @Param("businessId") businessId: string,
+    @Query() query: QueryAdminPostCommentsDto,
+  ) {
+    return this.posts.listCommentsForBusiness(user.sub, businessId, query);
+  }
+
+  @Patch("comments/:commentId")
+  moderateComment(
+    @CurrentUser() user: AuthUser,
+    @Param("businessId") businessId: string,
+    @Param("commentId") commentId: string,
+    @Body() dto: ModeratePostCommentDto,
+  ) {
+    return this.posts.moderateCommentForBusiness(
+      user.sub,
+      businessId,
+      commentId,
+      dto,
+    );
   }
 }

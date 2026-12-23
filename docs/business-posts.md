@@ -52,10 +52,17 @@ owner always has all permissions). Admins can enable the module for any package
 ### Business management (`POSTS_MANAGE`)
 
 - `GET /businesses/mine/:businessId/posts` — list own posts (all statuses) plus
-  eligibility flags.
+  eligibility flags and the caller's `access` permissions.
 - `POST /businesses/mine/:businessId/posts` — create a post.
 - `PATCH /businesses/mine/:businessId/posts/:id` — edit a post.
 - `DELETE /businesses/mine/:businessId/posts/:id` — soft-delete a post.
+
+### Business comment moderation (`POSTS_MODERATE`)
+
+- `GET /businesses/mine/:businessId/posts/comments` — list comments on the
+  business's posts with `status`, `search`, `page` and `pageSize`.
+- `PATCH /businesses/mine/:businessId/posts/comments/:commentId` —
+  `{ status: "VISIBLE" | "HIDDEN" }`; hiding/showing updates `commentCount`.
 
 ### Public feed
 
@@ -87,7 +94,9 @@ owner always has all permissions). Admins can enable the module for any package
   with composer for eligible businesses, follow buttons, like/comment/share/
   bookmark actions and image galleries.
 - `/business/[id]/posts` — business post management (create/edit/delete, status
-  badges, rejection reasons) gated by `POSTS_MANAGE`.
+  badges, rejection reasons) gated by `POSTS_MANAGE`. When the caller also has
+  `POSTS_MODERATE`, a «نظرات» tab lists comments and lets the business hide or
+  restore them.
 - `/admin/posts` — admin tabs: pending/all posts, comments moderation and
   settings.
 

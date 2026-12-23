@@ -77,7 +77,18 @@ function createService() {
           Promise.resolve(postRow(data.status)),
       ),
     },
+    businessPostComment: {
+      findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      update: jest.fn(),
+    },
+    $transaction: jest.fn(),
   };
+  prisma.$transaction.mockImplementation(
+    async (callback: (tx: typeof prisma) => Promise<unknown>) =>
+      callback(prisma),
+  );
   const access = { resolve: jest.fn() };
   const notifications = { emit: jest.fn().mockResolvedValue(undefined) };
   const service = new PostsService(
@@ -85,7 +96,7 @@ function createService() {
     access as unknown as BusinessAccessService,
     notifications as unknown as NotificationsService,
   );
-  return { service, notifications };
+  return { service, access, notifications, prisma };
 }
 
 describe("PostsService.adminReview", () => {
@@ -121,5 +132,47 @@ describe("PostsService.adminReview", () => {
         reason: "اطلاعات ناقص است",
       }),
     );
+  });
+
+  it("requires POSTS_MODERATE to list business post comments", async () => {
+    const { service, access } = createService();
+
+    await service.listCommentsForBusiness("user-1", "business-1", {});
+
+    expect(access.resolve).toHaveBeenCalledWith(
+      "user-1",
+      "business-1",
+      "POSTS_MODERATE",
+    );
+  });
+
+  it("updates commentCount when a business hides a visible comment", async () => {
+    const { service, prisma } = createService();
+    prisma.businessPostComment.findFirst.mockResolvedValue({
+      id: "comment-1",
+      postId: "post-1",
+      status: "VISIBLE",
+    });
+    prisma.businessPostComment.update.mockResolvedValue({
+      id: "comment-1",
+      postId: "post-1",
+      body: "نظر",
+      status: "HIDDEN",
+      createdAt: new Date(),
+      user: { id: "user-2", fullName: "کاربر", avatarUrl: null },
+      post: { id: "post-1", content: "پست" },
+    });
+
+    await service.moderateCommentForBusiness(
+      "user-1",
+      "business-1",
+      "comment-1",
+      { status: "HIDDEN" },
+    );
+
+    expect(prisma.businessPost.update).toHaveBeenCalledWith({
+      where: { id: "post-1" },
+      data: { commentCount: { decrement: 1 } },
+    });
   });
 });

@@ -96,6 +96,16 @@ const adminCommentSelect = {
   },
 } as const;
 
+const businessCommentSelect = {
+  id: true,
+  postId: true,
+  body: true,
+  status: true,
+  createdAt: true,
+  user: { select: { id: true, fullName: true, avatarUrl: true } },
+  post: { select: { id: true, content: true } },
+} as const;
+
 @Injectable()
 export class PostsService {
   constructor(
@@ -197,7 +207,11 @@ export class PostsService {
     businessId: string,
     query: { page?: number; pageSize?: number },
   ) {
-    await this.access.resolve(userId, businessId, "POSTS_MANAGE");
+    const access = await this.access.resolve(
+      userId,
+      businessId,
+      "POSTS_MANAGE",
+    );
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const where: Prisma.BusinessPostWhereInput = {
@@ -229,6 +243,10 @@ export class PostsService {
       maxImages: settings.maxImages,
       maxContentLength: settings.maxContentLength,
       allowImages: settings.allowImages,
+      access: {
+        isOwner: access.isOwner,
+        permissions: access.permissions,
+      },
     };
   }
 
@@ -339,6 +357,83 @@ export class PostsService {
       data: { deletedAt: new Date() },
     });
     return { id: post.id, deleted: true };
+  }
+
+  async listCommentsForBusiness(
+    userId: string,
+    businessId: string,
+    query: { status?: string; search?: string; page?: number; pageSize?: number },
+  ) {
+    await this.access.resolve(userId, businessId, "POSTS_MODERATE");
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const where: Prisma.BusinessPostCommentWhereInput = {
+      deletedAt: null,
+      post: { businessId, deletedAt: null },
+    };
+    if (query.status === "VISIBLE" || query.status === "HIDDEN") {
+      where.status = query.status;
+    }
+    if (query.search) {
+      where.OR = [
+        { body: { contains: query.search, mode: "insensitive" } },
+        {
+          user: {
+            fullName: { contains: query.search, mode: "insensitive" },
+          },
+        },
+      ];
+    }
+    const [items, total] = await Promise.all([
+      this.prisma.businessPostComment.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: businessCommentSelect,
+      }),
+      this.prisma.businessPostComment.count({ where }),
+    ]);
+    return { items, total, page, pageSize };
+  }
+
+  async moderateCommentForBusiness(
+    userId: string,
+    businessId: string,
+    commentId: string,
+    dto: ModeratePostCommentDto,
+  ) {
+    await this.access.resolve(userId, businessId, "POSTS_MODERATE");
+    const comment = await this.prisma.businessPostComment.findFirst({
+      where: {
+        id: commentId,
+        deletedAt: null,
+        post: { businessId, deletedAt: null },
+      },
+      select: { id: true, postId: true, status: true },
+    });
+    if (!comment) {
+      throw new NotFoundException("نظر یافت نشد");
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.businessPostComment.update({
+        where: { id: commentId },
+        data: { status: dto.status },
+        select: businessCommentSelect,
+      });
+      if (comment.status !== dto.status) {
+        await tx.businessPost.update({
+          where: { id: comment.postId },
+          data: {
+            commentCount:
+              dto.status === "HIDDEN"
+                ? { decrement: 1 }
+                : { increment: 1 },
+          },
+        });
+      }
+      return row;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -594,7 +689,7 @@ export class PostsService {
   async removeComment(postId: string, commentId: string, userId: string) {
     const comment = await this.prisma.businessPostComment.findFirst({
       where: { id: commentId, postId, deletedAt: null },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, status: true },
     });
     if (!comment) {
       throw new NotFoundException("نظر یافت نشد");
@@ -602,16 +697,18 @@ export class PostsService {
     if (comment.userId !== userId) {
       throw new ForbiddenException("فقط صاحب نظر می‌تواند آن را حذف کند");
     }
-    await this.prisma.$transaction([
-      this.prisma.businessPostComment.update({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.businessPostComment.update({
         where: { id: commentId },
         data: { deletedAt: new Date(), status: "HIDDEN" },
-      }),
-      this.prisma.businessPost.update({
-        where: { id: postId },
-        data: { commentCount: { decrement: 1 } },
-      }),
-    ]);
+      });
+      if (comment.status === "VISIBLE") {
+        await tx.businessPost.update({
+          where: { id: postId },
+          data: { commentCount: { decrement: 1 } },
+        });
+      }
+    });
     return { id: commentId, deleted: true };
   }
 
@@ -827,15 +924,29 @@ export class PostsService {
   async adminModerateComment(commentId: string, dto: ModeratePostCommentDto) {
     const comment = await this.prisma.businessPostComment.findFirst({
       where: { id: commentId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, postId: true, status: true },
     });
     if (!comment) {
       throw new NotFoundException("نظر یافت نشد");
     }
-    return this.prisma.businessPostComment.update({
-      where: { id: commentId },
-      data: { status: dto.status },
-      select: adminCommentSelect,
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.businessPostComment.update({
+        where: { id: commentId },
+        data: { status: dto.status },
+        select: adminCommentSelect,
+      });
+      if (comment.status !== dto.status) {
+        await tx.businessPost.update({
+          where: { id: comment.postId },
+          data: {
+            commentCount:
+              dto.status === "HIDDEN"
+                ? { decrement: 1 }
+                : { increment: 1 },
+          },
+        });
+      }
+      return row;
     });
   }
 }
