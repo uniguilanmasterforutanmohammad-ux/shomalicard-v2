@@ -19,13 +19,22 @@ const columns = [
       { href: "/admin", label: "پنل ادمین" },
     ],
   },
+  {
+    title: "اطلاعات",
+    links: [
+      { href: "/about", label: "درباره ما" },
+      { href: "/contact", label: "تماس با ما" },
+      { href: "/terms", label: "قوانین" },
+      { href: "/pricing", label: "تعرفه خدمات" },
+    ],
+  },
 ];
 
 export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-border bg-card">
       <Container className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="lg:col-span-2">
+        <div>
           <Link href="/" className="flex items-center gap-2 font-bold">
             <span className="rounded-lg bg-primary p-1.5 text-primary-foreground">
               <Briefcase className="size-4" strokeWidth={2} />

@@ -8,9 +8,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { Carousel } from "@/components/ui/carousel";
 import type { CategoryData } from "@/lib/api";
-import { fa } from "@/lib/utils";
 
 const icons: Record<string, LucideIcon> = {
   Home,
@@ -26,14 +24,13 @@ function CategoryCard({ category }: { category: CategoryData }) {
   return (
     <Link
       href={`/businesses?category=${category.slug}`}
-      className="flex h-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card p-3 text-center transition-colors hover:border-brand/50 hover:bg-accent/40 sm:gap-2 sm:p-4"
+      className="flex flex-col items-center justify-center gap-1 rounded-xl border border-border bg-card px-1.5 py-2 text-center transition-colors hover:border-brand/50 hover:bg-accent/40"
     >
-      <span className="rounded-xl bg-accent p-2 text-accent-foreground sm:p-2.5">
-        <Icon className="size-4 sm:size-5" strokeWidth={1.75} />
+      <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <Icon className="size-4" strokeWidth={1.75} />
       </span>
-      <span className="text-xs font-medium sm:text-sm">{category.name}</span>
-      <span className="text-[11px] text-muted-foreground sm:text-xs">
-        {fa(category.count)} کسب‌وکار
+      <span className="line-clamp-1 w-full text-[11px] font-medium leading-tight">
+        {category.name}
       </span>
     </Link>
   );
@@ -49,23 +46,10 @@ export function CategoryGrid({ categories }: { categories: CategoryData[] }) {
   }
 
   return (
-    <>
-      <div className="sm:hidden">
-        <Carousel
-          slideWidth={0.5}
-          showDots={false}
-          label="دسته‌بندی‌ها"
-        >
-          {categories.map((category) => (
-            <CategoryCard key={category.slug} category={category} />
-          ))}
-        </Carousel>
-      </div>
-      <div className="hidden grid-cols-3 gap-3 sm:grid lg:grid-cols-6">
-        {categories.map((category) => (
-          <CategoryCard key={category.slug} category={category} />
-        ))}
-      </div>
-    </>
+    <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
+      {categories.map((category) => (
+        <CategoryCard key={category.slug} category={category} />
+      ))}
+    </div>
   );
 }
