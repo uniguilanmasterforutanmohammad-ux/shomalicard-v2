@@ -7,7 +7,11 @@ import { BusinessPostsSection } from "@/components/posts/business-posts-section"
 import { Container } from "@/components/layout/container";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import type { BusinessDetailData } from "@/lib/api";
+import type { BusinessDetailData, FeedPostsResponse } from "@/lib/api";
+import {
+  buildBreadcrumbJsonLd,
+  buildBusinessJsonLd,
+} from "@/lib/seo";
 import { serverGet } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
 
@@ -27,6 +31,10 @@ export async function generateMetadata({
   const description =
     business.description ??
     `${business.name}${business.category ? ` در دسته ${business.category.name}` : ""}${business.city ? ` — ${business.city.name}` : ""} در شمالی‌کارت`;
+  const images =
+    business.coverUrl || business.logoUrl
+      ? [business.coverUrl ?? business.logoUrl ?? ""]
+      : undefined;
   return {
     title: business.name,
     description,
@@ -36,10 +44,14 @@ export async function generateMetadata({
       title: business.name,
       description,
       url: `/businesses/${code}`,
-      images:
-        business.coverUrl || business.logoUrl
-          ? [business.coverUrl ?? business.logoUrl ?? ""]
-          : undefined,
+      locale: "fa_IR",
+      images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: business.name,
+      description,
+      images,
     },
   };
 }
@@ -58,39 +70,18 @@ export default async function BusinessDetailPage({
   }
   const code = business.publicCode ?? slug;
   const siteUrl = getSiteUrl();
-  const sameAs = Object.values(business.socialLinks ?? {}).filter(
-    (value): value is string => Boolean(value),
+  const posts = await serverGet<FeedPostsResponse>(
+    `/businesses/${encodeURIComponent(code)}/posts?page=1&pageSize=10`,
   );
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    name: business.name,
-    description: business.description ?? undefined,
-    image: business.logoUrl ?? business.coverUrl ?? undefined,
-    telephone: business.phone ?? undefined,
-    url: `${siteUrl}/businesses/${encodeURIComponent(code)}`,
-    sameAs: sameAs.length > 0 ? sameAs : undefined,
-    address: business.address
-      ? {
-          "@type": "PostalAddress",
-          streetAddress: business.address,
-          addressLocality: business.city?.name,
-        }
-      : business.city?.name
-        ? {
-            "@type": "PostalAddress",
-            addressLocality: business.city.name,
-          }
-        : undefined,
-    aggregateRating:
-      business.reviewCount && business.reviewCount > 0
-        ? {
-            "@type": "AggregateRating",
-            ratingValue: business.ratingAverage ?? 0,
-            reviewCount: business.reviewCount,
-          }
-        : undefined,
-  };
+  const businessJsonLd = buildBusinessJsonLd(business, siteUrl);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "صفحه اصلی", path: "/" },
+      { name: "کسب‌وکارها", path: "/businesses" },
+      { name: business.name, path: `/businesses/${encodeURIComponent(code)}` },
+    ],
+    siteUrl,
+  );
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -99,7 +90,15 @@ export default async function BusinessDetailPage({
         <Container className="py-8">
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(businessJsonLd),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(breadcrumbJsonLd),
+            }}
           />
           <div className="mb-4">
             <BackToListButton fallback="/businesses" />
@@ -109,7 +108,10 @@ export default async function BusinessDetailPage({
             titleAs="h1"
             showProfileLink={false}
           />
-          <BusinessPostsSection businessCode={code} />
+          <BusinessPostsSection
+            businessCode={code}
+            initialPosts={posts?.items ?? []}
+          />
           <BusinessReviews businessCode={code} />
         </Container>
       </main>

@@ -70,6 +70,12 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <link
+          rel="alternate"
+          type="text/plain"
+          href="/llms.txt"
+          title="LLM-friendly site summary"
+        />
       </head>
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider>

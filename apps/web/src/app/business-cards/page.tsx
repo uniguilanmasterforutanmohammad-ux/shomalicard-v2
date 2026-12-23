@@ -9,14 +9,76 @@ import type {
   CityData,
   Paginated,
 } from "@/lib/api";
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+  businessPath,
+} from "@/lib/seo";
 import { serverGet } from "@/lib/server-api";
+import { getSiteUrl } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "کارت ویزیت‌ها",
-  description:
-    "کارت ویزیت دیجیتال کسب‌وکارهای فعال در شمالی‌کارت؛ مشاهده و جست‌وجوی سریع.",
-  alternates: { canonical: "/business-cards" },
-};
+const CARDS_TITLE = "کارت ویزیت‌ها";
+const CARDS_DESCRIPTION =
+  "کارت ویزیت دیجیتال کسب‌وکارهای فعال در شمالی‌کارت؛ مشاهده و جست‌وجوی سریع.";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    category?: string;
+    city?: string;
+    search?: string;
+    sort?: string;
+  }>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const [categories, cities] = await Promise.all([
+    params.category
+      ? serverGet<CategoryData[]>("/categories")
+      : Promise.resolve(null),
+    params.city ? serverGet<CityData[]>("/cities") : Promise.resolve(null),
+  ]);
+  const cityName = cities?.find((item) => item.slug === params.city)?.name;
+  const categoryName = categories?.find(
+    (item) => item.slug === params.category,
+  )?.name;
+  const parts: string[] = [];
+  if (categoryName) parts.push(categoryName);
+  if (cityName) parts.push(`در ${cityName}`);
+  const title =
+    parts.length > 0 ? `${CARDS_TITLE} ${parts.join(" ")}` : CARDS_TITLE;
+  const description =
+    parts.length > 0
+      ? `کارت ویزیت دیجیتال کسب‌وکارهای ${parts.join(" ")} در شمالی‌کارت؛ مشاهده و جست‌وجوی سریع.`
+      : CARDS_DESCRIPTION;
+
+  const query = new URLSearchParams();
+  if (params.category) query.set("category", params.category);
+  if (params.city) query.set("city", params.city);
+  if (params.sort) query.set("sort", params.sort);
+  const canonical = query.toString()
+    ? `/business-cards?${query.toString()}`
+    : "/business-cards";
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: params.search ? { index: false, follow: true } : undefined,
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      url: canonical,
+      locale: "fa_IR",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}
 
 export default async function BusinessCardsPage({
   searchParams,
@@ -44,11 +106,38 @@ export default async function BusinessCardsPage({
     `/businesses?${query.toString()}`,
   );
   const items = businesses?.items ?? [];
+  const siteUrl = getSiteUrl();
+  const itemListJsonLd = buildItemListJsonLd(
+    items.map((business) => ({
+      name: business.name,
+      path: `${businessPath(business)}/card`,
+      image: business.logoUrl ?? business.coverUrl ?? null,
+    })),
+    CARDS_TITLE,
+    siteUrl,
+  );
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "صفحه اصلی", path: "/" },
+      { name: CARDS_TITLE, path: "/business-cards" },
+    ],
+    siteUrl,
+  );
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <SiteHeader />
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(breadcrumbJsonLd),
+          }}
+        />
         <Container className="flex min-h-0 flex-1 flex-col py-4">
           <BusinessDirectory
             mode="card"

@@ -86,3 +86,14 @@ owner always has all permissions). Admins can enable the module for any package
   badges, rejection reasons) gated by `POSTS_MANAGE`.
 - `/admin/posts` — admin tabs: pending/all posts, comments moderation and
   settings.
+
+## SEO & AI
+
+- `/feed` and `/posts/[id]` are server-rendered with metadata, canonical URLs,
+  OpenGraph/Twitter cards and JSON-LD (`ItemList`, `SocialMediaPosting`,
+  `BreadcrumbList`).
+- Approved posts are listed in `/sitemap.xml` (via `GET /seo/sitemap`) and
+  summarized in `/llms.txt`.
+- Business profiles server-render their latest approved posts so crawlers see
+  the content in the initial HTML.
+- See `docs/seo-ai.md` for the full SEO/AI strategy.

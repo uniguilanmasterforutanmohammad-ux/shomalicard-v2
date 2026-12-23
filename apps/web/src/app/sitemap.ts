@@ -13,6 +13,11 @@ interface SitemapData {
   }>;
   categories: Array<{ slug: string; updatedAt?: string }>;
   cities: Array<{ slug: string; updatedAt?: string }>;
+  posts?: Array<{
+    id: string;
+    updatedAt?: string;
+    publishedAt?: string | null;
+  }>;
 }
 
 async function fetchSitemapData(): Promise<SitemapData | null> {
@@ -50,6 +55,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${siteUrl}/businesses`,
       lastModified: now,
       changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: `${siteUrl}/feed`,
+      lastModified: now,
+      changeFrequency: "hourly",
       priority: 0.9,
     },
     {
@@ -113,6 +124,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.5,
       },
     );
+  }
+
+  for (const post of data?.posts ?? []) {
+    const lastModified = new Date(
+      post.updatedAt ?? post.publishedAt ?? now,
+    );
+    entries.push({
+      url: `${siteUrl}/posts/${encodeURIComponent(post.id)}`,
+      lastModified,
+      changeFrequency: "daily",
+      priority: 0.7,
+    });
   }
 
   return entries;

@@ -10,13 +10,22 @@ import {
 } from "@/lib/api";
 import { useSession } from "@/lib/use-session";
 
-export function BusinessPostsSection({ businessCode }: { businessCode: string }) {
+export function BusinessPostsSection({
+  businessCode,
+  initialPosts,
+}: {
+  businessCode: string;
+  initialPosts?: BusinessPostData[];
+}) {
   const { user } = useSession();
-  const [posts, setPosts] = useState<BusinessPostData[]>([]);
-  const [fetching, setFetching] = useState(true);
+  const [posts, setPosts] = useState<BusinessPostData[]>(initialPosts ?? []);
+  const [fetching, setFetching] = useState(initialPosts === undefined);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (initialPosts !== undefined) {
+      return;
+    }
     let cancelled = false;
     setFetching(true);
     apiRequest<FeedPostsResponse>(
@@ -40,7 +49,7 @@ export function BusinessPostsSection({ businessCode }: { businessCode: string })
     return () => {
       cancelled = true;
     };
-  }, [businessCode, user?.id]);
+  }, [businessCode, user?.id, initialPosts]);
 
   if (!fetching && !error && posts.length === 0) {
     return null;

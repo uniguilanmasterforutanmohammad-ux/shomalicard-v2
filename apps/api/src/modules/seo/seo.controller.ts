@@ -7,7 +7,7 @@ export class SeoController {
 
   @Get("sitemap")
   async sitemap() {
-    const [businesses, categories, cities] = await Promise.all([
+    const [businesses, categories, cities, posts] = await Promise.all([
       this.prisma.business.findMany({
         where: { deletedAt: null, status: "ACTIVE" },
         select: {
@@ -28,7 +28,17 @@ export class SeoController {
         select: { slug: true, updatedAt: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       }),
+      this.prisma.businessPost.findMany({
+        where: {
+          status: "APPROVED",
+          deletedAt: null,
+          business: { deletedAt: null, status: "ACTIVE" },
+        },
+        select: { id: true, updatedAt: true, publishedAt: true },
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: 5000,
+      }),
     ]);
-    return { businesses, categories, cities };
+    return { businesses, categories, cities, posts };
   }
 }
