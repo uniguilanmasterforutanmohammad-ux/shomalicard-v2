@@ -1041,7 +1041,7 @@ export type PayInquiriesResponse =
       order: InquiryOrderSummary;
     }
   | {
-      mode: "free";
+      mode: "free" | "wallet";
       order: InquiryOrderSummary;
       results: Array<{
         id: string;
@@ -1623,11 +1623,13 @@ export interface AuthUser {
   fullName: string;
   firstName?: string | null;
   lastName?: string | null;
+  identityVerifiedAt?: string | null;
   licenseVerifiedAt?: string | null;
   email?: string | null;
   phone?: string | null;
   role: string;
   status?: string;
+  wallet?: { balance: number; isActive: boolean } | null;
 }
 
 export interface NotificationData {

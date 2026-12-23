@@ -1,14 +1,16 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, WalletTransactionType } from "../../generated/prisma/client";
 import { PaypingService } from "../payments/payping.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { BusinessAccessService } from "../business-access/business-access.service";
+import { WalletService } from "../wallet/wallet.service";
 import { InquiryProviderService } from "./inquiry-provider.service";
 
 const API_IR = "apiir";
@@ -67,6 +69,7 @@ export class MyInquiriesService {
     private readonly payping: PaypingService,
     private readonly notifications: NotificationsService,
     private readonly businessAccess: BusinessAccessService,
+    private readonly wallet: WalletService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -284,7 +287,10 @@ export class MyInquiriesService {
     return this.getOverview(userId);
   }
 
-  async startPayment(userId: string) {
+  async startPayment(
+    userId: string,
+    method: "wallet" | "gateway" = "gateway",
+  ) {
     const user = await this.requireUser(userId);
     const pending = await this.prisma.inquiryRequest.findMany({
       where: { userId, status: "PENDING" },
@@ -322,6 +328,42 @@ export class MyInquiriesService {
     if (amount <= 0) {
       const result = await this.runOrder(order.id, userId);
       return { mode: "free" as const, ...result };
+    }
+
+    if (method === "wallet") {
+      const settings = await this.wallet.getSettings();
+      if (!settings.isEnabled) {
+        await this.releaseOrder(order.id);
+        throw new ForbiddenException("کیف پول در حال حاضر غیرفعال است");
+      }
+      const wallet = await this.wallet.getOrCreateWallet(userId);
+      if (!wallet.isActive) {
+        await this.releaseOrder(order.id);
+        throw new ForbiddenException("کیف پول شما غیرفعال است");
+      }
+      try {
+        await this.wallet.applyEntry(userId, -amount, {
+          type: WalletTransactionType.USAGE_CHARGE,
+          reference: order.reference,
+          description: "پرداخت استعلام‌ها",
+          gateway: "WALLET",
+        });
+      } catch (error) {
+        await this.releaseOrder(order.id);
+        throw error;
+      }
+      await this.prisma.$transaction([
+        this.prisma.inquiryOrder.update({
+          where: { id: order.id },
+          data: { status: "PAID", paidAt: new Date(), gateway: "WALLET" },
+        }),
+        this.prisma.inquiryRequest.updateMany({
+          where: { orderId: order.id, status: "PENDING" },
+          data: { status: "PAID" },
+        }),
+      ]);
+      const result = await this.runOrder(order.id, userId);
+      return { mode: "wallet" as const, ...result };
     }
 
     if (!this.payping.enabled) {

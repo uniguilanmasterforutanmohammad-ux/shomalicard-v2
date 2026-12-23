@@ -21,6 +21,7 @@ import { AddCardDto } from "./dto/add-card.dto";
 import { AddIdentityDto } from "./dto/add-identity.dto";
 import { AddLicenseDto } from "./dto/add-license.dto";
 import { AddPhoneDto } from "./dto/add-phone.dto";
+import { PayInquiriesDto } from "./dto/pay-inquiries.dto";
 import { MyInquiriesService } from "./my-inquiries.service";
 
 @UseGuards(JwtAuthGuard)
@@ -65,9 +66,13 @@ export class MyInquiriesController {
   @Post("pay")
   async pay(
     @CurrentUser() user: AuthUser,
+    @Body() dto: PayInquiriesDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.inquiries.startPayment(user.sub);
+    const result = await this.inquiries.startPayment(
+      user.sub,
+      dto?.method ?? "gateway",
+    );
     if ("mergedUserId" in result && result.mergedUserId) {
       const session = await this.auth.issueSessionForUser(result.mergedUserId);
       this.cookies.setAuthCookies(res, session.tokens);

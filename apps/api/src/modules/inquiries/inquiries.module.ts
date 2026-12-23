@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { PaymentsModule } from "../payments/payments.module";
+import { WalletModule } from "../wallet/wallet.module";
 import { InquiriesAdminController } from "./inquiries-admin.controller";
 import { InquiryProviderService } from "./inquiry-provider.service";
 import { InquiriesService } from "./inquiries.service";
@@ -12,7 +13,7 @@ import {
 import { MyInquiriesService } from "./my-inquiries.service";
 
 @Module({
-  imports: [AuthModule, PaymentsModule, NotificationsModule],
+  imports: [AuthModule, PaymentsModule, NotificationsModule, WalletModule],
   controllers: [
     InquiriesAdminController,
     MyInquiriesController,

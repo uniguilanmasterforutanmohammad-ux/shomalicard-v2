@@ -15,11 +15,13 @@ const profileSelect = {
   fullName: true,
   firstName: true,
   lastName: true,
+  identityVerifiedAt: true,
   licenseVerifiedAt: true,
   avatarUrl: true,
   role: true,
   status: true,
   createdAt: true,
+  wallet: { select: { balance: true, isActive: true } },
 } as const;
 
 @Injectable()

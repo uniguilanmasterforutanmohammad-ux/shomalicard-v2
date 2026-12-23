@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -15,11 +15,17 @@ import {
   ShieldCheck,
   Trash2,
   UserCheck,
+  Wallet,
   X,
 } from "lucide-react";
 import { PanelLayout } from "@/components/layout/panel-layout";
+import { BirthdayPicker } from "@/components/ui/birthday-picker";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { PageLoader } from "@/components/ui/page-loader";
+import {
+  PaymentMethods,
+  type PaymentMethodOption,
+} from "@/components/ui/payment-methods";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -30,6 +36,7 @@ import {
   type InquiryRequestData,
   type MyInquiriesOverview,
   type PayInquiriesResponse,
+  type WalletOverviewData,
 } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-session";
 import { fa, formatToman } from "@/lib/utils";
@@ -71,6 +78,7 @@ function MyInquiries() {
   const { user, loading } = useCurrentUser();
   const [overview, setOverview] = useState<MyInquiriesOverview | null>(null);
   const [transactions, setTransactions] = useState<InquiryOrderData[]>([]);
+  const [wallet, setWallet] = useState<WalletOverviewData | null>(null);
   const [tab, setTab] = useState<"inquiries" | "transactions">("inquiries");
   const [fetching, setFetching] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -82,19 +90,23 @@ function MyInquiries() {
   const [phone, setPhone] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [trackingCode, setTrackingCode] = useState("");
+  const [payMethod, setPayMethod] = useState<"wallet" | "gateway">("gateway");
   const [deleteTarget, setDeleteTarget] =
     useState<InquiryRequestData | null>(null);
+  const pendingRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     setFetching(true);
     setError("");
     try {
-      const [data, tx] = await Promise.all([
+      const [data, tx, walletData] = await Promise.all([
         apiRequest<MyInquiriesOverview>("/me/inquiries"),
         apiRequest<InquiryOrderData[]>("/me/inquiries/transactions"),
+        apiRequest<WalletOverviewData>("/me/wallet").catch(() => null),
       ]);
       setOverview(data);
       setTransactions(tx);
+      setWallet(walletData);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -126,6 +138,51 @@ function MyInquiries() {
     () => (overview?.pending ?? []).reduce((sum, row) => sum + row.price, 0),
     [overview],
   );
+
+  const pendingIdentity = useMemo(
+    () =>
+      (overview?.pending ?? []).some(
+        (row) => row.type === "IDENTITY" || row.type === "SHAHKAR",
+      ),
+    [overview],
+  );
+
+  const walletBalance = wallet?.wallet.balance ?? 0;
+  const walletUsable = Boolean(wallet?.effectiveActive);
+
+  useEffect(() => {
+    if (walletUsable && total > 0 && walletBalance >= total) {
+      setPayMethod("wallet");
+    } else {
+      setPayMethod("gateway");
+    }
+  }, [walletUsable, walletBalance, total]);
+
+  const paymentMethods: PaymentMethodOption[] = useMemo(
+    () => [
+      {
+        id: "wallet",
+        kind: "wallet",
+        name: "پرداخت با کیف پول",
+        balance: walletBalance,
+        disabled: wallet !== null && !walletUsable,
+        disabledReason:
+          wallet !== null && !walletUsable
+            ? "کیف پول شما غیرفعال است"
+            : undefined,
+      },
+      {
+        id: "gateway",
+        kind: "gateway",
+        name: "پرداخت با کارت بانکی",
+      },
+    ],
+    [wallet, walletBalance, walletUsable],
+  );
+
+  function scrollToPending() {
+    pendingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   function closeModal() {
     setModal(null);
@@ -202,14 +259,14 @@ function MyInquiries() {
     }
   }
 
-  async function payAndRun() {
+  async function payAndRun(method: "wallet" | "gateway") {
     setBusy(true);
     setError("");
     setNotice("");
     try {
       const result = await apiRequest<PayInquiriesResponse>("/me/inquiries/pay", {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({ method }),
       });
       if (result.mode === "gateway") {
         window.location.assign(result.paymentUrl);
@@ -217,10 +274,13 @@ function MyInquiries() {
       }
       setOverview(result.overview);
       const failed = result.results.filter((row) => row.status === "FAILED");
+      const paidWithWallet = result.mode === "wallet";
       setNotice(
         failed.length > 0
-          ? `پرداخت انجام شد؛ ${fa(failed.length)} استعلام ناموفق بود.`
-          : "پرداخت انجام شد و همه استعلام‌ها با موفقیت تایید شدند.",
+          ? `${paidWithWallet ? "پرداخت از کیف پول انجام شد" : "پرداخت انجام شد"}؛ ${fa(failed.length)} استعلام ناموفق بود.`
+          : paidWithWallet
+            ? "پرداخت از کیف پول انجام شد و همه استعلام‌ها با موفقیت تایید شدند."
+            : "پرداخت انجام شد و همه استعلام‌ها با موفقیت تایید شدند.",
       );
       if (result.mergedUserId) {
         setNotice(
@@ -228,10 +288,12 @@ function MyInquiries() {
         );
         window.setTimeout(() => window.location.reload(), 1200);
       }
-      const tx = await apiRequest<InquiryOrderData[]>(
-        "/me/inquiries/transactions",
-      );
+      const [tx, walletData] = await Promise.all([
+        apiRequest<InquiryOrderData[]>("/me/inquiries/transactions"),
+        apiRequest<WalletOverviewData>("/me/wallet").catch(() => null),
+      ]);
       setTransactions(tx);
+      setWallet(walletData);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -245,6 +307,15 @@ function MyInquiries() {
   if (fetching && !overview) {
     return <PageLoader />;
   }
+
+  const canSubmit =
+    modal === "identity"
+      ? nationalCode.trim().length > 0 && Boolean(birthDate)
+      : modal === "phone"
+        ? phone.trim().length > 0
+        : modal === "card"
+          ? cardNumber.trim().length > 0
+          : trackingCode.trim().length > 0;
 
   return (
     <PanelLayout
@@ -340,10 +411,17 @@ function MyInquiries() {
               </div>
               <div className="flex items-center gap-1">
                 {!overview?.identityVerified ? (
-                  <Button onClick={() => setModal("identity")}>
-                    <UserCheck className="size-4" />
-                    تکمیل احراز هویت
-                  </Button>
+                  pendingIdentity ? (
+                    <Button onClick={scrollToPending}>
+                      <Receipt className="size-4" />
+                      پرداخت
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setModal("identity")}>
+                      <UserCheck className="size-4" />
+                      تکمیل احراز هویت
+                    </Button>
+                  )
                 ) : null}
               </div>
             </div>
@@ -486,67 +564,93 @@ function MyInquiries() {
             </div>
           </Card>
 
-          <Card className="p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold">در انتظار پرداخت و استعلام</h3>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">
-                  مبلغ کل: {formatToman(total)}
-                </span>
-                <Button
-                  disabled={busy || (overview?.pending.length ?? 0) === 0}
-                  onClick={() => void payAndRun()}
-                >
-                  {busy ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Receipt className="size-4" />
-                  )}
-                  پرداخت و استعلام
-                </Button>
-              </div>
-            </div>
-            {overview?.pending.length ? (
-              <ul className="divide-y divide-border">
-                {overview.pending.map((request) => (
-                  <li
-                    key={request.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {TYPE_LABEL[request.type] ?? request.type}
-                      </p>
-                      <p
-                        dir="ltr"
-                        className="mt-0.5 text-xs text-muted-foreground"
-                      >
-                        {inputSummary(request)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        {formatToman(request.price)}
+          <div ref={pendingRef}>
+            <Card className="p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">در انتظار پرداخت و استعلام</h3>
+                <div className="flex flex-wrap items-center gap-3">
+                  {wallet ? (
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Wallet className="size-3.5" />
+                      موجودی کیف پول:{" "}
+                      <span className="font-medium text-foreground">
+                        {formatToman(walletBalance)}
                       </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => setDeleteTarget(request)}
+                    </span>
+                  ) : null}
+                  <span className="text-sm text-muted-foreground">
+                    مبلغ کل: {formatToman(total)}
+                  </span>
+                </div>
+              </div>
+              {overview?.pending.length ? (
+                <>
+                  <ul className="divide-y divide-border">
+                    {overview.pending.map((request) => (
+                      <li
+                        key={request.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
                       >
-                        <Trash2 className="size-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="py-4 text-sm text-muted-foreground">
-                موردی در انتظار پرداخت نیست. با دکمه‌های بالا استعلام جدید اضافه
-                کنید.
-              </p>
-            )}
-          </Card>
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {TYPE_LABEL[request.type] ?? request.type}
+                          </p>
+                          <p
+                            dir="ltr"
+                            className="mt-0.5 text-xs text-muted-foreground"
+                          >
+                            {inputSummary(request)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            {formatToman(request.price)}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => setDeleteTarget(request)}
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-4 border-t border-border pt-4">
+                    <p className="mb-2 text-sm font-medium">روش پرداخت</p>
+                    <PaymentMethods
+                      methods={paymentMethods}
+                      value={payMethod}
+                      onChange={(id) =>
+                        setPayMethod(id === "wallet" ? "wallet" : "gateway")
+                      }
+                      amount={total}
+                      name="inquiry-payment-method"
+                    />
+                    <Button
+                      className="mt-3 w-full"
+                      disabled={busy}
+                      onClick={() => void payAndRun(payMethod)}
+                    >
+                      {busy ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Receipt className="size-4" />
+                      )}
+                      پرداخت و استعلام
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="py-4 text-sm text-muted-foreground">
+                  موردی در انتظار پرداخت نیست. با دکمه‌های بالا استعلام جدید
+                  اضافه کنید.
+                </p>
+              )}
+            </Card>
+          </div>
 
           {overview?.recent.length ? (
             <Card className="p-5">
@@ -605,6 +709,12 @@ function MyInquiries() {
                               );
                               setModal("license");
                             } else {
+                              const input = request.input as {
+                                nationalCode?: string;
+                                birthDate?: string;
+                              };
+                              setNationalCode(input.nationalCode ?? "");
+                              setBirthDate(input.birthDate ?? "");
                               setModal("identity");
                             }
                           }}
@@ -704,12 +814,10 @@ function MyInquiries() {
                   </div>
                   <div>
                     <Label htmlFor="inq-birth">تاریخ تولد</Label>
-                    <Input
+                    <BirthdayPicker
                       id="inq-birth"
-                      dir="ltr"
                       value={birthDate}
-                      onChange={(event) => setBirthDate(event.target.value)}
-                      placeholder="1370/01/01"
+                      onChange={setBirthDate}
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -759,7 +867,7 @@ function MyInquiries() {
               )}
               <Button
                 className="w-full"
-                disabled={busy}
+                disabled={busy || !canSubmit}
                 onClick={() => void submitModal()}
               >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : null}
