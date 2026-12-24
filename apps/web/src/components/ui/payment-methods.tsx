@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CreditCard, Wallet, type LucideIcon } from "lucide-react";
+import { GatewayShaparakColor } from "@persianlabs/icons/react";
 import { cn, formatToman } from "@/lib/utils";
 
 export type PaymentMethodKind = "gateway" | "wallet";
@@ -17,9 +18,13 @@ export interface PaymentMethodOption {
   disabledReason?: string;
 }
 
-const KIND: Record<PaymentMethodKind, { icon: LucideIcon; hint: string }> = {
+const KIND: Record<
+  PaymentMethodKind,
+  { icon: LucideIcon; logo?: typeof GatewayShaparakColor; hint: string }
+> = {
   gateway: {
     icon: CreditCard,
+    logo: GatewayShaparakColor,
     hint: "پرداخت امن از طریق درگاه بانکی",
   },
   wallet: {
@@ -61,6 +66,7 @@ export function PaymentMethods({
       {methods.map((method) => {
         const meta = KIND[method.kind];
         const Icon = meta.icon;
+        const Logo = meta.logo;
         const insufficient =
           method.kind === "wallet" &&
           method.balance !== undefined &&
@@ -93,7 +99,11 @@ export function PaymentMethods({
               className="sr-only"
             />
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-              <Icon className="size-5" strokeWidth={1.75} />
+              {Logo ? (
+                <Logo className="size-6" />
+              ) : (
+                <Icon className="size-5" strokeWidth={1.75} />
+              )}
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-1.5">

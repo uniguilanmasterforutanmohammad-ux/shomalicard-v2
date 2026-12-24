@@ -7,6 +7,7 @@ import {
   formatCardNumber,
   isValidCardNumber,
 } from "@/lib/card-number";
+import { BankLogo } from "@/lib/bank-logos";
 import { cn } from "@/lib/utils";
 
 export function CardNumberInput({
@@ -70,10 +71,14 @@ export function CardNumberInput({
           ) : valid ? (
             <>
               <CircleCheck className="size-3.5 text-success" />
+              <BankLogo bank={bank} className="size-4 shrink-0" />
               {bank ?? "کارت معتبر"}
             </>
           ) : (
-            bank ?? "بانک این کارت شناخته نشد"
+            <>
+              <BankLogo bank={bank} className="size-4 shrink-0" />
+              {bank ?? "بانک این کارت شناخته نشد"}
+            </>
           )}
         </p>
       ) : null}
