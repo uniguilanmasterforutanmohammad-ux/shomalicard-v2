@@ -1,31 +1,36 @@
+import type { ComponentType } from "react";
+import { Globe } from "lucide-react";
 import {
-  Camera,
-  Globe,
-  MessageCircle,
-  Play,
-  Send,
-  Video,
-  type LucideIcon,
-} from "lucide-react";
+  SocialBaleMono,
+  SocialEitaMono,
+  VodAparatMono,
+} from "@persianlabs/icons/react";
 import type { SocialLinkKey } from "@/lib/social";
 import { cn } from "@/lib/utils";
+import {
+  InstagramIcon,
+  LinkedInIcon,
+  TelegramIcon,
+  WhatsAppIcon,
+  YouTubeIcon,
+} from "./social-brands";
 
 const SOCIAL_STYLES: Record<
   SocialLinkKey,
-  { icon?: LucideIcon; glyph?: string; tone: string }
+  { glyph: ComponentType<{ className?: string }>; tone: string }
 > = {
   instagram: {
-    icon: Camera,
+    glyph: InstagramIcon,
     tone: "bg-[linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)] text-white",
   },
-  telegram: { icon: Send, tone: "bg-[#229ed9] text-white" },
-  whatsapp: { icon: MessageCircle, tone: "bg-[#25d366] text-white" },
-  eitaa: { glyph: "ای", tone: "bg-[#f58220] text-white" },
-  bale: { glyph: "ب", tone: "bg-[#00a693] text-white" },
-  aparat: { icon: Play, tone: "bg-[#ed145b] text-white" },
-  linkedin: { glyph: "in", tone: "bg-[#0a66c2] text-white" },
-  youtube: { icon: Video, tone: "bg-[#ff0000] text-white" },
-  website: { icon: Globe, tone: "bg-brand text-primary-foreground" },
+  telegram: { glyph: TelegramIcon, tone: "bg-[#229ed9] text-white" },
+  whatsapp: { glyph: WhatsAppIcon, tone: "bg-[#25d366] text-white" },
+  eitaa: { glyph: SocialEitaMono, tone: "bg-[#f58220] text-white" },
+  bale: { glyph: SocialBaleMono, tone: "bg-[#00a693] text-white" },
+  aparat: { glyph: VodAparatMono, tone: "bg-[#ed145b] text-white" },
+  linkedin: { glyph: LinkedInIcon, tone: "bg-[#0a66c2] text-white" },
+  youtube: { glyph: YouTubeIcon, tone: "bg-[#ff0000] text-white" },
+  website: { glyph: Globe, tone: "bg-brand text-primary-foreground" },
 };
 
 export function SocialIcon({
@@ -37,7 +42,7 @@ export function SocialIcon({
   className?: string;
   iconClassName?: string;
 }) {
-  const { icon: Icon, glyph, tone } = SOCIAL_STYLES[name];
+  const { glyph: Glyph, tone } = SOCIAL_STYLES[name];
   return (
     <span
       aria-hidden="true"
@@ -47,14 +52,7 @@ export function SocialIcon({
         className,
       )}
     >
-      {glyph ? (
-        <span className="text-[10px] font-bold leading-none">{glyph}</span>
-      ) : Icon ? (
-        <Icon
-          className={cn("size-3.5", iconClassName)}
-          strokeWidth={2}
-        />
-      ) : null}
+      <Glyph className={cn("size-3.5", iconClassName)} />
     </span>
   );
 }

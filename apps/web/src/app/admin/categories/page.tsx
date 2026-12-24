@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { PanelLayout } from "@/components/layout/panel-layout";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Input, Label } from "@/components/ui/input";
 import { apiRequest, type CategoryData } from "@/lib/api";
+import { CATEGORY_ICON_NAMES, categoryIconFor } from "@/lib/category-icons";
 import { fa } from "@/lib/utils";
 
 interface FormState {
@@ -28,6 +29,7 @@ function AdminCategories() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [deleteTarget, setDeleteTarget] = useState<CategoryData | null>(null);
+  const previewIcon = categoryIconFor({ slug: form.name, icon: form.icon });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,15 +141,36 @@ function AdminCategories() {
             </div>
             <div>
               <Label htmlFor="cat-icon">آیکن (اختیاری)</Label>
-              <Input
-                id="cat-icon"
-                dir="ltr"
-                value={form.icon}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, icon: event.target.value }))
-                }
-                placeholder="Home / Store / ..."
-              />
+              <div className="flex items-center gap-2">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                  {createElement(previewIcon, {
+                    className: "size-4",
+                    strokeWidth: 1.75,
+                  })}
+                </span>
+                <Input
+                  id="cat-icon"
+                  list="category-icon-options"
+                  dir="ltr"
+                  value={form.icon}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      icon: event.target.value,
+                    }))
+                  }
+                  placeholder="Home / Store / ..."
+                />
+              </div>
+              <datalist id="category-icon-options">
+                {CATEGORY_ICON_NAMES.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                نام آیکون از Lucide؛ اگر خالی بماند از روی نام دسته انتخاب
+                می‌شود.
+              </p>
             </div>
             <div>
               <Label htmlFor="cat-order">ترتیب نمایش</Label>
