@@ -135,7 +135,7 @@ export default async function BusinessesPage({
             __html: JSON.stringify(breadcrumbJsonLd),
           }}
         />
-        <Container className="flex min-h-0 flex-1 flex-col py-4">
+        <Container className="flex min-h-0 flex-1 flex-col pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4">
           <BusinessDirectory
             mode="business"
             basePath="/businesses"

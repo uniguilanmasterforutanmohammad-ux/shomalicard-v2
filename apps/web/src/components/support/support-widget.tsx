@@ -136,7 +136,21 @@ export function SupportWidget() {
     pathname === "/my" ||
     pathname.startsWith("/my/") ||
     pathname === "/store" ||
-    pathname.startsWith("/store/");
+    pathname.startsWith("/store/") ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/");
+  const isAuthPage =
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/register" ||
+    pathname.startsWith("/register/");
+  const hasPublicBottomNav = !hasPanelBottomNav && !isAuthPage;
+  const hasBottomNav = hasPanelBottomNav || hasPublicBottomNav;
+  const buttonBottom = hasDirectoryFooter
+    ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-14"
+    : hasBottomNav
+      ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-5"
+      : "bottom-5";
 
   return (
     <>
@@ -146,11 +160,7 @@ export function SupportWidget() {
         aria-label="پشتیبانی آنلاین"
         className={cn(
           "fixed left-5 z-50 inline-flex size-14 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-lg transition-transform hover:scale-105",
-          hasPanelBottomNav
-            ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-5"
-            : hasDirectoryFooter
-              ? "bottom-14"
-              : "bottom-5",
+          buttonBottom,
         )}
       >
         {open ? (
@@ -172,8 +182,10 @@ export function SupportWidget() {
             hasPanelBottomNav
               ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] h-[min(calc(100dvh-9rem),28rem)] lg:bottom-24 lg:h-[min(75dvh,28rem)]"
               : hasDirectoryFooter
-                ? "bottom-28 h-[min(75dvh,28rem)]"
-                : "bottom-24 h-[min(75dvh,28rem)]",
+                ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] h-[min(calc(100dvh-9rem),28rem)] lg:bottom-28 lg:h-[min(75dvh,28rem)]"
+                : hasPublicBottomNav
+                  ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] h-[min(calc(100dvh-9rem),28rem)] lg:bottom-24 lg:h-[min(75dvh,28rem)]"
+                  : "bottom-24 h-[min(75dvh,28rem)]",
           )}
         >
           <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">

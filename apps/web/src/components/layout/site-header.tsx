@@ -20,6 +20,7 @@ import { Avatar } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { SiteAnnouncementBanner } from "./site-announcement-banner";
+import { PublicBottomNav } from "./public-bottom-nav";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -246,6 +247,7 @@ export function SiteHeader() {
         </div>
       ) : null}
       </header>
+      <PublicBottomNav />
     </>
   );
 }

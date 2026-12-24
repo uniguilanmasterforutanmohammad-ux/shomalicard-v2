@@ -3,7 +3,7 @@ import { Container } from "./container";
 
 export function DirectoryFooter() {
   return (
-    <footer className="shrink-0 border-t border-border bg-card/95 backdrop-blur">
+    <footer className="hidden shrink-0 border-t border-border bg-card/95 backdrop-blur lg:block">
       <Container className="flex h-10 items-center justify-between gap-3 text-[11px] text-muted-foreground">
         <span>© ۱۴۰۴ شمالی‌کارت</span>
         <nav aria-label="پیوندهای فوتر" className="flex items-center gap-3">

@@ -88,6 +88,24 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 
 ### هدر سایت (`site-header.tsx`)
 
+- **نوبار پایین سایت عمومی (`public-bottom-nav.tsx`):** در همهٔ صفحات عمومی
+  دارای `SiteHeader` و در عرض‌های `<lg` (موبایل و تبلت) نوبار پایین ثابت با
+  الگوی `BottomNav` نمایش داده می‌شود. آیتم‌ها: «خانه / فید / کسب‌وکارها /
+  کارت ویزیت» و آیتم پنجم بر اساس نشست: برای کاربر واردشده «پنل»
+  (`panelPathForRole`: ادمین → `/admin`، کسب‌وکار → `/business`، کاربر →
+  `/dashboard`) و برای مهمان «ورود» (`/login`). آیتم فعال با `aria-current`
+  مشخص می‌شود.
+- **فوتر در موبایل/تبلت حذف می‌شود:** `SiteFooter` و `DirectoryFooter` فقط
+  در `lg+` نمایش داده می‌شوند (`hidden lg:block`) و در `<lg` نوبار پایین جای
+  آن‌ها را می‌گیرد. به‌جای فوتر یک فاصله‌گذار هم‌ارتفاع نوبار
+  (`h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden`) در `SiteFooter`
+  رندر می‌شود و در دایرکتوری‌ها کانتینر لیست
+  `pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4` می‌گیرد تا محتوا زیر
+  نوبار نرود.
+- **ویجت پشتیبانی:** در همهٔ صفحات دارای نوبار پایین (پنل، دایرکتوری و صفحات
+  عمومی) در `<lg` بالای نوبار قرار می‌گیرد
+  (`bottom-[calc(5.75rem+env(safe-area-inset-bottom))]`). صفحات `/login` و
+  `/register` نوبار ندارند.
 - **نام کاربر:** پیش از تکمیل احراز هویت فقط شمارهٔ موبایل نمایش داده می‌شود؛
   پس از استعلام هویتی (`identityVerifiedAt`) نام و نام خانوادگی
   (`firstName lastName`) و در نبود آن `fullName` نمایش داده می‌شود
@@ -170,8 +188,9 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 - **بدون اسکرول کل صفحه:** ریشهٔ صفحه `h-dvh overflow-hidden` است؛ هدر ثابت
   می‌ماند و فقط ستون لیست و پنل جزئیات هرکدام اسکرول داخلی
   (`min-h-0 overflow-y-auto`) دارند. در انتهای همین پوسته، نوار باریک و ثابت
-  `DirectoryFooter` (`h-10`) قرار دارد تا در همهٔ ارتفاع‌ها پایین صفحه بماند؛
-  ویجت پشتیبانی در این مسیرها بالاتر از این نوار قرار می‌گیرد.
+  `DirectoryFooter` (`h-10`) فقط در `lg+` قرار دارد تا در همهٔ ارتفاع‌ها پایین
+  صفحه بماند؛ در `<lg` این نوار پنهان است و نوبار پایین سایت جای آن را
+  می‌گیرد. ویجت پشتیبانی در این مسیرها بالاتر از نوار/نوبار قرار می‌گیرد.
 - **تبلت و دسکتاپ (≥md):** چیدمان دو ستونه شبیه indeed؛ ستون اول (سمت راست در
   RTL) لیست کسب‌وکارها و ستون دوم (سمت چپ) جزئیات کسب‌وکار انتخاب‌شده است:
   `md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]` و در `lg` با ستون لیست
@@ -448,6 +467,8 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 
 - `apps/web/src/components/layout/panel-layout.tsx` — پوستهٔ پنل.
 - `apps/web/src/components/layout/panel-nav.tsx` — ناوبری دسکتاپ + موبایل.
+- `apps/web/src/components/layout/public-bottom-nav.tsx` — نوبار پایین سایت عمومی.
+- `apps/web/src/components/layout/site-footer.tsx` / `directory-footer.tsx` — فوتر دسکتاپ + فاصله‌گذار موبایل.
 - `apps/web/src/components/ui/bottom-nav.tsx` — نوار ناوبری پایین موبایل/تبلت.
 - `apps/web/src/components/ui/payment-methods.tsx` — انتخاب روش پرداخت.
 - `apps/web/src/components/ui/birthday-picker.tsx` — انتخاب تاریخ تولد شمسی.
@@ -455,5 +476,6 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 - `apps/web/src/components/support/support-ui.tsx` — چت/تیکت.
 - `apps/web/src/components/support/support-widget.tsx` — ویجت شناور.
 - `apps/web/src/components/notifications/notification-bell.tsx` — زنگوله.
+- `docs/icons-playbook.md` — راهنمای آیکون‌های ایرانی/خارجی (Lucide، Persian Icons، Iconify).
 
 > هر تغییر در این الگوها باید همین سند را در همان تغییر به‌روز کند.

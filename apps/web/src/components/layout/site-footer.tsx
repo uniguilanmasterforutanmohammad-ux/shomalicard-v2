@@ -32,7 +32,12 @@ const columns = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-border bg-card">
+    <>
+      <div
+        aria-hidden="true"
+        className="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden"
+      />
+      <footer className="mt-16 hidden border-t border-border bg-card lg:block">
       <Container className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Link href="/" className="flex items-center gap-2 font-bold">
@@ -67,6 +72,7 @@ export function SiteFooter() {
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
         © ۱۴۰۴ شمالی‌کارت — تمامی حقوق محفوظ است.
       </div>
-    </footer>
+      </footer>
+    </>
   );
 }
