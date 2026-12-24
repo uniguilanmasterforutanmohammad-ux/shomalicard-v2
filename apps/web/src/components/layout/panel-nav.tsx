@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,6 +15,7 @@ import {
   MapPin,
   Megaphone,
   MessageSquare,
+  MoreHorizontal,
   Package,
   Plus,
   Receipt,
@@ -26,8 +28,10 @@ import {
   User,
   Users,
   Wallet,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import { BottomNav, type BottomNavItem } from "@/components/ui/bottom-nav";
 import { Sidebar, SidebarGroup, SidebarItem } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { hasBusinessAccess } from "@/lib/business-permissions";
@@ -38,6 +42,7 @@ type Variant = "user" | "business" | "admin" | "store";
 interface NavItem {
   href: string;
   label: string;
+  mobileLabel?: string;
   icon: LucideIcon;
   matchPrefix?: boolean;
 }
@@ -214,7 +219,12 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
     {
       title: "فروش",
       items: [
-        { href: "/store", label: "داشبورد فروشگاه", icon: LayoutDashboard },
+        {
+          href: "/store",
+          label: "داشبورد فروشگاه",
+          mobileLabel: "داشبورد",
+          icon: LayoutDashboard,
+        },
         {
           href: "/store/products",
           label: "محصولات",
@@ -224,6 +234,7 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
         {
           href: "/store/ai-ads",
           label: "تبلیغ‌ساز هوش مصنوعی",
+          mobileLabel: "تبلیغ‌ساز",
           icon: Sparkles,
         },
         {
@@ -240,12 +251,14 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
         {
           href: "/store/delivery",
           label: "ارسال با رهیاب",
+          mobileLabel: "ارسال",
           icon: Package,
           matchPrefix: true,
         },
         {
           href: "/store/settings",
           label: "تنظیمات فروشگاه",
+          mobileLabel: "تنظیمات",
           icon: Store,
           matchPrefix: true,
         },
@@ -260,6 +273,129 @@ const headerByVariant: Record<Variant, string> = {
   admin: "پنل مدیریت",
   store: "فروشگاه من",
 };
+
+const mobilePriorityByVariant: Record<
+  Exclude<Variant, "business">,
+  string[]
+> = {
+  user: [
+    "/dashboard",
+    "/dashboard/inquiries",
+    "/dashboard/wallet",
+    "/dashboard/notifications",
+    "/dashboard/profile",
+  ],
+  admin: [
+    "/admin",
+    "/admin/approvals",
+    "/admin/users",
+    "/admin/businesses",
+    "/admin/support",
+  ],
+  store: [
+    "/store",
+    "/store/products",
+    "/store/orders",
+    "/store/ai-ads",
+    "/store/settings",
+  ],
+};
+
+function businessMobilePriority(businessId: string): string[] {
+  return [
+    `/business/${businessId}`,
+    `/business/${businessId}/posts`,
+    `/business/${businessId}/transactions`,
+    `/business/${businessId}/boosts`,
+    `/business/${businessId}/subscription`,
+    `/business/${businessId}/admins`,
+    `/business/${businessId}/edit`,
+  ];
+}
+
+function pickMobileItems(
+  items: NavItem[],
+  priority: string[],
+  limit: number,
+): NavItem[] {
+  const byHref = new Map(items.map((item) => [item.href, item]));
+  const picked: NavItem[] = [];
+
+  for (const href of priority) {
+    const item = byHref.get(href);
+    if (item && !picked.some((pickedItem) => pickedItem.href === item.href)) {
+      picked.push(item);
+    }
+    if (picked.length >= limit) {
+      return picked;
+    }
+  }
+
+  for (const item of items) {
+    if (picked.length >= limit) {
+      break;
+    }
+    if (!picked.some((pickedItem) => pickedItem.href === item.href)) {
+      picked.push(item);
+    }
+  }
+
+  return picked;
+}
+
+interface MobileNavConfig {
+  items: NavItem[];
+  action?: { label: string; href: string; icon: LucideIcon };
+  hasMore: boolean;
+}
+
+function buildMobileNavConfig({
+  variant,
+  businessId,
+  groups,
+  canCreatePost,
+}: {
+  variant: Variant;
+  businessId?: string;
+  groups: NavGroup[];
+  canCreatePost: boolean;
+}): MobileNavConfig {
+  const allItems = groups.flatMap((group) => group.items);
+
+  if (variant === "user") {
+    return {
+      items: pickMobileItems(allItems, mobilePriorityByVariant.user, 5),
+      hasMore: false,
+    };
+  }
+
+  const action =
+    variant === "business" && businessId && canCreatePost
+      ? {
+          label: "ثبت پست",
+          href: `/business/${businessId}/posts`,
+          icon: Plus,
+        }
+      : undefined;
+  const priority =
+    variant === "business"
+      ? businessId
+        ? businessMobilePriority(businessId)
+        : ["/business", "/business/new"]
+      : mobilePriorityByVariant[variant];
+  const candidates = action
+    ? allItems.filter((item) => item.href !== action.href)
+    : allItems;
+  const slotLimit = action ? 4 : 5;
+  let items = pickMobileItems(candidates, priority, slotLimit);
+  const hasMore = allItems.length > items.length + (action ? 1 : 0);
+
+  if (hasMore) {
+    items = items.slice(0, slotLimit - 1);
+  }
+
+  return { items, action, hasMore };
+}
 
 function businessGroups(
   businessId: string,
@@ -284,6 +420,7 @@ function businessGroups(
         {
           href: `/business/${businessId}`,
           label: "داشبورد کسب‌وکار",
+          mobileLabel: "داشبورد",
           icon: LayoutDashboard,
         },
         ...(canEdit
@@ -291,6 +428,7 @@ function businessGroups(
               {
                 href: `/business/${businessId}/edit`,
                 label: "ویرایش اطلاعات",
+                mobileLabel: "ویرایش",
                 icon: Building2,
                 matchPrefix: true,
               },
@@ -307,6 +445,7 @@ function businessGroups(
               {
                 href: `/business/${businessId}/admins`,
                 label: "ادمین‌ها و دسترسی‌ها",
+                mobileLabel: "ادمین‌ها",
                 icon: ShieldCheck,
                 matchPrefix: true,
               },
@@ -335,6 +474,7 @@ function businessGroups(
     growthItems.push({
       href: `/business/${businessId}/boosts`,
       label: "افزایش بازدید",
+      mobileLabel: "بازدید",
       icon: TrendingUp,
       matchPrefix: true,
     });
@@ -343,6 +483,7 @@ function businessGroups(
     growthItems.push({
       href: `/business/${businessId}/banner-ads`,
       label: "بنر تبلیغاتی",
+      mobileLabel: "بنر",
       icon: Megaphone,
       matchPrefix: true,
     });
@@ -358,6 +499,7 @@ function businessGroups(
         {
           href: `/business/${businessId}/subscription`,
           label: "اشتراک کسب‌وکار",
+          mobileLabel: "اشتراک",
           icon: Receipt,
           matchPrefix: true,
         },
@@ -373,8 +515,18 @@ function businessSelectorGroups(): NavGroup[] {
     {
       title: "پنل کسب‌وکار",
       items: [
-        { href: "/business", label: "کسب‌وکارهای من", icon: Building2 },
-        { href: "/business/new", label: "ساخت کسب‌وکار", icon: Plus },
+        {
+          href: "/business",
+          label: "کسب‌وکارهای من",
+          mobileLabel: "کسب‌وکارها",
+          icon: Building2,
+        },
+        {
+          href: "/business/new",
+          label: "ساخت کسب‌وکار",
+          mobileLabel: "ثبت کسب‌وکار",
+          icon: Plus,
+        },
       ],
     },
   ];
@@ -385,6 +537,119 @@ function isActive(pathname: string, item: NavItem) {
     return true;
   }
   return Boolean(item.matchPrefix) && pathname.startsWith(`${item.href}/`);
+}
+
+function MobileNavSheet({
+  open,
+  onClose,
+  title,
+  groups,
+  pathname,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  groups: NavGroup[];
+  pathname: string;
+}) {
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    closeButtonRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`ناوبری ${title}`}
+      className="fixed inset-0 z-50 lg:hidden print:hidden"
+    >
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-[2px]"
+      />
+      <div className="absolute inset-x-0 bottom-0 mx-auto max-h-[min(78dvh,34rem)] overflow-hidden rounded-t-3xl border-t border-border bg-background shadow-2xl sm:max-w-2xl sm:rounded-t-3xl">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div>
+            <p className="text-sm font-bold">{title}</p>
+            <p className="text-[11px] text-muted-foreground">
+              همهٔ بخش‌های پنل
+            </p>
+          </div>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={onClose}
+            aria-label="بستن"
+            className="inline-flex size-9 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-4" strokeWidth={1.75} />
+          </button>
+        </div>
+        <div className="max-h-[calc(min(78dvh,34rem)-4.25rem)] overflow-y-auto px-4 py-3">
+          {groups.map((group) => (
+            <section key={group.title} className="mb-5 last:mb-0">
+              <h2 className="mb-1.5 px-1 text-[11px] font-medium text-muted-foreground">
+                {group.title}
+              </h2>
+              <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(pathname, item);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onClose}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors",
+                          active
+                            ? "border-brand/30 bg-brand/10 text-brand"
+                            : "border-border bg-card text-foreground hover:bg-muted",
+                        )}
+                      >
+                        <Icon
+                          className="size-4 shrink-0"
+                          strokeWidth={1.75}
+                          aria-hidden
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function PanelNav({
@@ -399,12 +664,21 @@ export function PanelNav({
   mode?: "sidebar" | "mobile";
 }) {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
   const groups =
     variant === "business"
       ? businessId
         ? businessGroups(businessId, access)
         : businessSelectorGroups()
       : navByVariant[variant];
+  const canCreatePost =
+    variant === "business" &&
+    Boolean(businessId) &&
+    hasBusinessAccess(access, "POSTS_MANAGE");
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname, variant, businessId]);
 
   const header =
     variant === "business" && businessId
@@ -412,33 +686,62 @@ export function PanelNav({
       : headerByVariant[variant];
 
   if (mode === "mobile") {
-    const items = groups.flatMap((group) => group.items);
+    const mobile = buildMobileNavConfig({
+      variant,
+      businessId,
+      groups,
+      canCreatePost,
+    });
+    const activePrimary = mobile.items.find((item) =>
+      isActive(pathname, item),
+    );
+    const activeValue = activePrimary?.href ?? "";
+    const bottomItems: BottomNavItem[] = mobile.items.map((item) => ({
+      value: item.href,
+      label: item.mobileLabel ?? item.label,
+      icon: item.icon,
+      href: item.href,
+    }));
+
+    if (mobile.hasMore) {
+      bottomItems.push({
+        value: "__more",
+        label: "بیشتر",
+        icon: MoreHorizontal,
+        ariaHasPopup: "dialog",
+        ariaExpanded: moreOpen,
+      });
+    }
+
     return (
-      <nav
-        aria-label={header}
-        className="flex gap-1.5 overflow-x-auto px-4 py-2 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(pathname, item);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-medium transition-colors",
-                active
-                  ? "border-brand bg-brand text-brand-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="size-4 shrink-0" strokeWidth={1.75} />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <>
+        <BottomNav
+          ariaLabel={header}
+          items={bottomItems}
+          value={activeValue}
+          action={
+            mobile.action
+              ? {
+                  label: mobile.action.label,
+                  href: mobile.action.href,
+                  icon: mobile.action.icon,
+                }
+              : undefined
+          }
+          onChange={(next) => {
+            if (next === "__more") {
+              setMoreOpen(true);
+            }
+          }}
+        />
+        <MobileNavSheet
+          open={moreOpen}
+          onClose={() => setMoreOpen(false)}
+          title={header}
+          groups={groups}
+          pathname={pathname}
+        />
+      </>
     );
   }
 

@@ -1,17 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  Bell,
-  Briefcase,
-  LayoutDashboard,
-  ShieldCheck,
-  User,
-  Wallet,
-} from "lucide-react";
+import { Briefcase } from "lucide-react";
 import { Avatar } from "../ui/avatar";
-import { BottomNav, type BottomNavItem } from "../ui/bottom-nav";
 import { NotificationBell } from "../notifications/notification-bell";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { LogoutButton } from "./logout-button";
@@ -19,59 +10,6 @@ import { PanelNav } from "./panel-nav";
 import { PanelSwitch } from "./panel-switch";
 import { SiteAnnouncementBanner } from "./site-announcement-banner";
 import { useBusinessAccess } from "@/lib/business-access";
-import { cn } from "@/lib/utils";
-
-const userBottomItems: BottomNavItem[] = [
-  {
-    value: "dashboard",
-    label: "داشبورد",
-    icon: LayoutDashboard,
-    href: "/dashboard",
-  },
-  {
-    value: "inquiries",
-    label: "استعلام‌ها",
-    icon: ShieldCheck,
-    href: "/dashboard/inquiries",
-  },
-  {
-    value: "wallet",
-    label: "کیف پول",
-    icon: Wallet,
-    href: "/dashboard/wallet",
-  },
-  {
-    value: "notifications",
-    label: "اعلان‌ها",
-    icon: Bell,
-    href: "/dashboard/notifications",
-  },
-  {
-    value: "profile",
-    label: "پروفایل",
-    icon: User,
-    href: "/dashboard/profile",
-  },
-];
-
-function activeUserBottomValue(pathname: string): string {
-  if (pathname === "/dashboard") {
-    return "dashboard";
-  }
-  if (pathname.startsWith("/dashboard/inquiries")) {
-    return "inquiries";
-  }
-  if (pathname.startsWith("/dashboard/wallet")) {
-    return "wallet";
-  }
-  if (pathname.startsWith("/dashboard/notifications")) {
-    return "notifications";
-  }
-  if (pathname.startsWith("/dashboard/profile")) {
-    return "profile";
-  }
-  return "";
-}
 
 export function PanelLayout({
   variant,
@@ -93,7 +31,6 @@ export function PanelLayout({
   const access = useBusinessAccess(
     variant === "business" ? businessId : undefined,
   );
-  const pathname = usePathname();
 
   return (
     <div className="min-h-dvh bg-background">
@@ -132,30 +69,16 @@ export function PanelLayout({
       </header>
 
       <div className="mx-auto max-w-7xl">
-        {variant === "user" ? (
-          <div className="lg:hidden print:hidden">
-            <BottomNav
-              items={userBottomItems}
-              value={activeUserBottomValue(pathname)}
-            />
-          </div>
-        ) : (
-          <div className="sticky top-16 z-20 border-b border-border bg-background/90 backdrop-blur lg:hidden print:hidden">
-            <PanelNav
-              variant={variant}
-              businessId={businessId}
-              access={access}
-              mode="mobile"
-            />
-          </div>
-        )}
+        <div className="lg:hidden print:hidden">
+          <PanelNav
+            variant={variant}
+            businessId={businessId}
+            access={access}
+            mode="mobile"
+          />
+        </div>
 
-        <div
-          className={cn(
-            "flex flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row print:block print:p-0",
-            variant === "user" && "pb-24 lg:pb-6",
-          )}
-        >
+        <div className="flex flex-col gap-6 px-4 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:flex-row lg:pb-6 print:block print:p-0">
           <div className="hidden lg:block lg:w-52 lg:shrink-0 print:hidden">
             <div className="lg:sticky lg:top-24">
               <PanelNav

@@ -128,6 +128,15 @@ export function SupportWidget() {
   const closed = conversation?.status === "CLOSED";
   const hasDirectoryFooter =
     pathname === "/businesses" || pathname === "/business-cards";
+  const hasPanelBottomNav =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname === "/business" ||
+    pathname.startsWith("/business/") ||
+    pathname === "/my" ||
+    pathname.startsWith("/my/") ||
+    pathname === "/store" ||
+    pathname.startsWith("/store/");
 
   return (
     <>
@@ -137,7 +146,11 @@ export function SupportWidget() {
         aria-label="پشتیبانی آنلاین"
         className={cn(
           "fixed left-5 z-50 inline-flex size-14 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-lg transition-transform hover:scale-105",
-          hasDirectoryFooter ? "bottom-14" : "bottom-5",
+          hasPanelBottomNav
+            ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-5"
+            : hasDirectoryFooter
+              ? "bottom-14"
+              : "bottom-5",
         )}
       >
         {open ? (
@@ -155,8 +168,12 @@ export function SupportWidget() {
       {open ? (
         <div
           className={cn(
-            "fixed left-4 z-50 flex h-[min(75dvh,28rem)] w-[min(92vw,22rem)] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl sm:left-5",
-            hasDirectoryFooter ? "bottom-28" : "bottom-24",
+            "fixed left-4 z-50 flex w-[min(92vw,22rem)] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl sm:left-5",
+            hasPanelBottomNav
+              ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] h-[min(calc(100dvh-9rem),28rem)] lg:bottom-24 lg:h-[min(75dvh,28rem)]"
+              : hasDirectoryFooter
+                ? "bottom-28 h-[min(75dvh,28rem)]"
+                : "bottom-24 h-[min(75dvh,28rem)]",
           )}
         >
           <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
