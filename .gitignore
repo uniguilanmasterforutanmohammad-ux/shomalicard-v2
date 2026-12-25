@@ -38,5 +38,8 @@ apps/api/src/generated/
 # Test coverage
 coverage/
 
+# Load-test artifacts (raw k6 summaries, logs, sampled metrics)
+bench/results/
+
 # TypeScript build artifacts
 *.tsbuildinfo

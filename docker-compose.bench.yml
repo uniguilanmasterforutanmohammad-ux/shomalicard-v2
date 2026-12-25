@@ -1,0 +1,82 @@
+# Benchmark-only override. Never use this file for production deployments.
+#
+# Usage (from repo root):
+#   API_REPLICAS=2 docker compose -f docker-compose.prod.yml -f docker-compose.bench.yml up -d
+#
+# It reuses the production images and production compose as the base, adds a
+# benchmark Nginx config with dynamic upstream resolution + upstream access
+# logging, injects a benchmark-only event-loop/cgroup sampler into the API
+# process, and exposes optional k6 / seed tooling under profiles.
+name: shomalicard-v2
+
+services:
+  api:
+    deploy:
+      replicas: ${API_REPLICAS:-1}
+    environment:
+      OTP_DEV_MODE: "true"
+      APP_ORIGIN: ${BENCH_APP_ORIGIN:-http://localhost:8092,http://nginx,http://localhost:3100}
+      MINIO_PUBLIC_URL: ${BENCH_MINIO_PUBLIC_URL:-http://localhost:8092/minio}
+      NODE_OPTIONS: --max-old-space-size=384
+      BENCH_METRICS_DIR: /bench-metrics
+    # Only the main API process loads the benchmark sampler; the prisma CLI
+    # invoked by the image entrypoint does not need it.
+    command:
+      - sh
+      - -c
+      - npx prisma db push && node --require /bench/instrument/event-loop.js dist/main.js
+    volumes:
+      - ./bench:/bench:ro
+      - ./bench/results/metrics:/bench-metrics
+    expose:
+      - "4000"
+
+  nginx:
+    volumes:
+      - ./infra/nginx/bench:/etc/nginx/conf.d:ro
+
+  k6:
+    image: grafana/k6:latest
+    profiles: ["k6"]
+    user: "0:0"
+    depends_on:
+      - nginx
+    volumes:
+      - ./bench/k6:/scripts:ro
+      - ./bench/results:/results
+    environment:
+      BASE_URL: http://nginx
+    command: ["run", "/scripts/api-load.js"]
+
+  bench-tools:
+    image: shomalicard-v2-api:latest
+    profiles: ["tools"]
+    entrypoint: ["node"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-shomalicard}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-shomalicard}?schema=public
+    volumes:
+      - ./bench:/bench:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bench-minio-init:
+    image: minio/mc:latest
+    profiles: ["tools"]
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-shomalicard}
+    volumes:
+      - ./bench/assets:/assets:ro
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+      mc cp /assets/sample.webp local/$$MINIO_BUCKET/bench/sample.webp &&
+      mc anonymous set download local/$$MINIO_BUCKET &&
+      echo 'bench sample uploaded'
+      "
+    restart: "no"
