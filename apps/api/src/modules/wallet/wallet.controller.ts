@@ -11,7 +11,12 @@ import {
   type AuthUser,
 } from "../../common/decorators/current-user.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
-import { QueryWalletTransactionsDto, TopupDto } from "./dto/wallet.dto";
+import {
+  QueryWalletTransactionsDto,
+  TopupDto,
+  TransferLookupQueryDto,
+  TransferWalletDto,
+} from "./dto/wallet.dto";
 import { WalletService } from "./wallet.service";
 
 @UseGuards(JwtAuthGuard)
@@ -35,5 +40,18 @@ export class WalletController {
   @Post("topup")
   topup(@CurrentUser() user: AuthUser, @Body() dto: TopupDto) {
     return this.wallet.requestTopup(user.sub, dto.amount);
+  }
+
+  @Get("transfer/lookup")
+  lookupTransferRecipient(
+    @CurrentUser() user: AuthUser,
+    @Query() query: TransferLookupQueryDto,
+  ) {
+    return this.wallet.lookupTransferRecipient(user.sub, query.nationalId);
+  }
+
+  @Post("transfer")
+  transfer(@CurrentUser() user: AuthUser, @Body() dto: TransferWalletDto) {
+    return this.wallet.transfer(user.sub, dto);
   }
 }

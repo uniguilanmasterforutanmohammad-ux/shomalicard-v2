@@ -16,6 +16,33 @@ export class TopupDto {
   amount!: number;
 }
 
+export class TransferLookupQueryDto {
+  @IsString()
+  @MaxLength(20)
+  nationalId!: string;
+}
+
+export class TransferWalletDto {
+  @IsString()
+  @MaxLength(20)
+  nationalId!: string;
+
+  @Type(() => Number)
+  @IsInt({ message: "مبلغ باید عدد صحیح باشد" })
+  @Min(1000, { message: "حداقل مبلغ انتقال ۱٬۰۰۰ تومان است" })
+  amount!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  expectedFullName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  idempotencyKey?: string;
+}
+
 export class AdminWalletAmountDto {
   @Type(() => Number)
   @IsInt({ message: "مبلغ باید عدد صحیح باشد" })
@@ -76,6 +103,8 @@ export class QueryWalletTransactionsDto {
     "ADMIN_CREDIT",
     "ADMIN_DEBIT",
     "USAGE_CHARGE",
+    "TRANSFER_OUT",
+    "TRANSFER_IN",
     "REFUND",
     "ADJUSTMENT",
   ])

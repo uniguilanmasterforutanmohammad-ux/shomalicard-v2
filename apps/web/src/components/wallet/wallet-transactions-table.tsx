@@ -9,6 +9,8 @@ export const walletTransactionTypeLabels: Record<
   ADMIN_CREDIT: "افزایش توسط ادمین",
   ADMIN_DEBIT: "کاهش توسط ادمین",
   USAGE_CHARGE: "مصرف ساعتی",
+  TRANSFER_OUT: "انتقال به کاربر دیگر",
+  TRANSFER_IN: "دریافت از کاربر دیگر",
   REFUND: "بازگشت وجه",
   ADJUSTMENT: "تعدیل",
 };

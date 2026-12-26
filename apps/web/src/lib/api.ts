@@ -1550,6 +1550,8 @@ export type WalletTransactionType =
   | "ADMIN_CREDIT"
   | "ADMIN_DEBIT"
   | "USAGE_CHARGE"
+  | "TRANSFER_OUT"
+  | "TRANSFER_IN"
   | "REFUND"
   | "ADJUSTMENT";
 
@@ -1600,7 +1602,28 @@ export interface WalletOverviewData {
   wallet: WalletData;
   settings: WalletSettingsData;
   transactions: WalletTransactionData[];
+  identityVerified?: boolean;
+  minTransfer?: number;
   effectiveActive: boolean;
+}
+
+export interface TransferRecipientData {
+  fullName: string;
+  nationalId: string;
+  phoneMasked?: string | null;
+}
+
+export interface WalletTransferLookupData {
+  found: boolean;
+  recipient: TransferRecipientData;
+}
+
+export interface WalletTransferResult {
+  transferId: string;
+  amount: number;
+  recipient: TransferRecipientData;
+  senderBalanceAfter: number;
+  transaction: WalletTransactionData;
 }
 
 export interface PaginatedWalletTransactions {

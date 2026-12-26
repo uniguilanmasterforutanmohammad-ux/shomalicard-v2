@@ -173,7 +173,9 @@ function MyInquiries() {
         disabled: wallet !== null && !walletUsable,
         disabledReason:
           wallet !== null && !walletUsable
-            ? "کیف پول شما غیرفعال است"
+            ? overview?.identityVerified === false
+              ? "کیف پول پس از تایید کد ملی فعال می‌شود"
+              : "کیف پول شما غیرفعال است"
             : undefined,
       },
       {
@@ -182,7 +184,7 @@ function MyInquiries() {
         name: "پرداخت با کارت بانکی",
       },
     ],
-    [wallet, walletBalance, walletUsable],
+    [wallet, walletBalance, walletUsable, overview?.identityVerified],
   );
 
   function scrollToPending() {

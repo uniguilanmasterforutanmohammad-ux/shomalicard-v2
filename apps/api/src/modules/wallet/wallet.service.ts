@@ -8,6 +8,10 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import {
+  NATIONAL_ID_MESSAGE,
+  normalizeNationalId,
+} from "../../common/utils/national-id";
+import {
   Prisma,
   WalletTransactionStatus,
   WalletTransactionType,
@@ -17,11 +21,34 @@ import {
   AdminWalletAmountDto,
   QueryAdminWalletsDto,
   QueryWalletTransactionsDto,
+  TransferWalletDto,
   UpdateWalletSettingsDto,
   UpdateWalletStatusDto,
 } from "./dto/wallet.dto";
 
 const SETTING_ID = "default";
+const MIN_TRANSFER_AMOUNT = 1000;
+const WALLET_IDENTITY_REQUIRED =
+  "کیف پول پس از تایید کد ملی فعال می‌شود؛ ابتدا احراز هویت را تکمیل کنید";
+
+function maskPhone(phone: string | null): string | null {
+  if (!phone) {
+    return null;
+  }
+  if (phone.length <= 6) {
+    return phone;
+  }
+  return `${phone.slice(0, 4)}***${phone.slice(-2)}`;
+}
+
+function normalizeComparableName(value: string): string {
+  return value
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
 
 export interface WalletEntryOptions {
   type: WalletTransactionType;
@@ -135,7 +162,7 @@ export class WalletService {
   }
 
   async getOverview(userId: string) {
-    const [wallet, settings, transactions] = await Promise.all([
+    const [wallet, settings, transactions, user] = await Promise.all([
       this.getOrCreateWallet(userId),
       this.getSettings(),
       this.prisma.walletTransaction.findMany({
@@ -143,12 +170,22 @@ export class WalletService {
         orderBy: { createdAt: "desc" },
         take: 10,
       }),
+      this.prisma.user.findFirst({
+        where: { id: userId, deletedAt: null },
+        select: { identityVerifiedAt: true, nationalId: true },
+      }),
     ]);
+    const identityVerified = Boolean(
+      user?.identityVerifiedAt && user?.nationalId,
+    );
     return {
       wallet,
       settings,
       transactions,
-      effectiveActive: settings.isEnabled && wallet.isActive,
+      identityVerified,
+      minTransfer: MIN_TRANSFER_AMOUNT,
+      effectiveActive:
+        settings.isEnabled && wallet.isActive && identityVerified,
     };
   }
 
@@ -176,6 +213,7 @@ export class WalletService {
     if (!settings.isEnabled) {
       throw new ForbiddenException("کیف پول در حال حاضر غیرفعال است");
     }
+    const user = await this.assertIdentityVerified(userId);
     if (!Number.isInteger(amount) || amount <= 0) {
       throw new BadRequestException("مبلغ واریز نامعتبر است");
     }
@@ -193,14 +231,6 @@ export class WalletService {
       throw new BadRequestException(
         "با این مبلغ، موجودی کیف پول از سقف مجاز عبور می‌کند",
       );
-    }
-
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: { id: true, phone: true, email: true, fullName: true },
-    });
-    if (!user) {
-      throw new NotFoundException("کاربر یافت نشد");
     }
     if (!this.payping.enabled) {
       throw new BadRequestException(
@@ -367,6 +397,15 @@ export class WalletService {
             if (!wallet.isActive && !options.allowInactive) {
               throw new ForbiddenException("کیف پول غیرفعال است");
             }
+            if (!options.allowInactive) {
+              const owner = await tx.user.findUnique({
+                where: { id: userId },
+                select: { identityVerifiedAt: true, nationalId: true },
+              });
+              if (!owner?.identityVerifiedAt || !owner?.nationalId) {
+                throw new ForbiddenException(WALLET_IDENTITY_REQUIRED);
+              }
+            }
             const balanceBefore = wallet.balance;
             const balanceAfter = balanceBefore + signedAmount;
             if (balanceAfter < 0 && !options.allowNegative) {
@@ -451,6 +490,272 @@ export class WalletService {
   ) {
     await tx.$queryRaw`SELECT id FROM wallets WHERE "userId" = ${userId} FOR UPDATE`;
     return tx.wallet.findUniqueOrThrow({ where: { userId } });
+  }
+
+  // -------------------------------------------------------------------------
+  // Wallet-to-wallet transfer (by national ID)
+  // -------------------------------------------------------------------------
+
+  async lookupTransferRecipient(senderId: string, rawNationalId: string) {
+    await this.assertIdentityVerified(senderId);
+    const nationalId = normalizeNationalId(rawNationalId);
+    if (!nationalId) {
+      throw new BadRequestException(NATIONAL_ID_MESSAGE);
+    }
+    const recipient = await this.findTransferRecipient(senderId, nationalId);
+    return {
+      found: true,
+      recipient: {
+        fullName: recipient.fullName,
+        nationalId: recipient.nationalId,
+        phoneMasked: maskPhone(recipient.phone),
+      },
+    };
+  }
+
+  async transfer(senderId: string, dto: TransferWalletDto) {
+    const settings = await this.getSettings();
+    if (!settings.isEnabled) {
+      throw new ForbiddenException("کیف پول در حال حاضر غیرفعال است");
+    }
+    const sender = await this.assertIdentityVerified(senderId);
+    if (!Number.isInteger(dto.amount) || dto.amount < MIN_TRANSFER_AMOUNT) {
+      throw new BadRequestException(
+        `حداقل مبلغ انتقال ${MIN_TRANSFER_AMOUNT.toLocaleString("fa-IR")} تومان است`,
+      );
+    }
+    if (dto.amount > settings.maxBalance) {
+      throw new BadRequestException("مبلغ انتقال از سقف مجاز بیشتر است");
+    }
+    const nationalId = normalizeNationalId(dto.nationalId);
+    if (!nationalId) {
+      throw new BadRequestException(NATIONAL_ID_MESSAGE);
+    }
+    const recipient = await this.findTransferRecipient(senderId, nationalId);
+    if (
+      dto.expectedFullName &&
+      normalizeComparableName(dto.expectedFullName) !==
+        normalizeComparableName(recipient.fullName)
+    ) {
+      throw new BadRequestException(
+        "هویت دریافت‌کننده تأیید نشد؛ لطفاً دوباره بررسی کنید",
+      );
+    }
+
+    const base = this.transferReferenceBase(dto.idempotencyKey);
+    const outReference = `WTR-${base}-OUT`;
+    const inReference = `WTR-${base}-IN`;
+    await Promise.all([
+      this.getOrCreateWallet(senderId),
+      this.getOrCreateWallet(recipient.id),
+    ]);
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const existing = await tx.walletTransaction.findUnique({
+              where: { reference: outReference },
+            });
+            if (existing) {
+              return this.buildTransferResult(existing, recipient);
+            }
+            const lockOrder = [senderId, recipient.id].sort();
+            const locked = new Map<
+              string,
+              { id: string; balance: number; isActive: boolean }
+            >();
+            for (const id of lockOrder) {
+              locked.set(id, await this.lockWallet(tx, id));
+            }
+            const senderWallet = locked.get(senderId)!;
+            const recipientWallet = locked.get(recipient.id)!;
+            if (!senderWallet.isActive) {
+              throw new ForbiddenException("کیف پول شما غیرفعال است");
+            }
+            if (!recipientWallet.isActive) {
+              throw new ForbiddenException("کیف پول دریافت‌کننده غیرفعال است");
+            }
+            if (senderWallet.balance < dto.amount) {
+              throw new BadRequestException("موجودی کیف پول کافی نیست");
+            }
+            if (recipientWallet.balance + dto.amount > settings.maxBalance) {
+              throw new BadRequestException(
+                "موجودی کیف پول دریافت‌کننده از سقف مجاز عبور می‌کند",
+              );
+            }
+            const now = new Date();
+            const senderBalanceAfter = senderWallet.balance - dto.amount;
+            const recipientBalanceAfter =
+              recipientWallet.balance + dto.amount;
+            const outEntry = await tx.walletTransaction.create({
+              data: {
+                walletId: senderWallet.id,
+                userId: senderId,
+                type: WalletTransactionType.TRANSFER_OUT,
+                status: WalletTransactionStatus.COMPLETED,
+                amount: -dto.amount,
+                balanceBefore: senderWallet.balance,
+                balanceAfter: senderBalanceAfter,
+                reference: outReference,
+                description: `انتقال اعتبار به ${recipient.fullName} (کد ملی ${recipient.nationalId})`,
+                gateway: "WALLET",
+                metadata: {
+                  direction: "out",
+                  transferId: base,
+                  counterpartUserId: recipient.id,
+                  counterpartNationalId: recipient.nationalId,
+                  counterpartName: recipient.fullName,
+                },
+                completedAt: now,
+              },
+            });
+            await tx.walletTransaction.create({
+              data: {
+                walletId: recipientWallet.id,
+                userId: recipient.id,
+                type: WalletTransactionType.TRANSFER_IN,
+                status: WalletTransactionStatus.COMPLETED,
+                amount: dto.amount,
+                balanceBefore: recipientWallet.balance,
+                balanceAfter: recipientBalanceAfter,
+                reference: inReference,
+                description: `انتقال اعتبار از ${sender.fullName} (کد ملی ${sender.nationalId})`,
+                gateway: "WALLET",
+                metadata: {
+                  direction: "in",
+                  transferId: base,
+                  counterpartUserId: senderId,
+                  counterpartNationalId: sender.nationalId,
+                  counterpartName: sender.fullName,
+                },
+                completedAt: now,
+              },
+            });
+            await tx.wallet.update({
+              where: { id: senderWallet.id },
+              data: {
+                balance: senderBalanceAfter,
+                version: { increment: 1 },
+              },
+            });
+            await tx.wallet.update({
+              where: { id: recipientWallet.id },
+              data: {
+                balance: recipientBalanceAfter,
+                version: { increment: 1 },
+              },
+            });
+            return this.buildTransferResult(outEntry, recipient);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError) {
+          if (error.code === "P2002") {
+            const existing = await this.prisma.walletTransaction.findUnique({
+              where: { reference: outReference },
+            });
+            if (existing) {
+              return this.buildTransferResult(existing, recipient);
+            }
+          }
+          if (error.code === "P2034" && attempt < 2) {
+            continue;
+          }
+        }
+        throw error;
+      }
+    }
+    throw new BadRequestException("انتقال اعتبار انجام نشد؛ دوباره تلاش کنید");
+  }
+
+  private async assertIdentityVerified(userId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        phone: true,
+        email: true,
+        fullName: true,
+        nationalId: true,
+        identityVerifiedAt: true,
+      },
+    });
+    if (!user) {
+      throw new NotFoundException("کاربر یافت نشد");
+    }
+    if (!user.identityVerifiedAt || !user.nationalId) {
+      throw new ForbiddenException(WALLET_IDENTITY_REQUIRED);
+    }
+    return user;
+  }
+
+  private async findTransferRecipient(senderId: string, nationalId: string) {
+    const recipient = await this.prisma.user.findFirst({
+      where: { nationalId, deletedAt: null },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        nationalId: true,
+        identityVerifiedAt: true,
+      },
+    });
+    if (!recipient) {
+      throw new NotFoundException("کاربری با این کد ملی یافت نشد");
+    }
+    if (recipient.id === senderId) {
+      throw new BadRequestException("انتقال به حساب خود امکان‌پذیر نیست");
+    }
+    if (!recipient.identityVerifiedAt) {
+      throw new BadRequestException("حساب دریافت‌کننده احراز هویت نشده است");
+    }
+    return recipient;
+  }
+
+  private buildTransferResult(
+    entry: {
+      amount: number;
+      balanceAfter: number;
+      reference: string;
+      metadata: Prisma.JsonValue | null;
+    },
+    recipient: {
+      fullName: string;
+      nationalId: string | null;
+      phone: string | null;
+    },
+  ) {
+    const metadata = entry.metadata as { transferId?: unknown } | null;
+    return {
+      transferId:
+        typeof metadata?.transferId === "string"
+          ? metadata.transferId
+          : entry.reference,
+      amount: Math.abs(entry.amount),
+      recipient: {
+        fullName: recipient.fullName,
+        nationalId: recipient.nationalId,
+        phoneMasked: maskPhone(recipient.phone),
+      },
+      senderBalanceAfter: entry.balanceAfter,
+      transaction: entry,
+    };
+  }
+
+  private transferReferenceBase(key?: string): string {
+    const clean = key
+      ?.replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 40)
+      .toUpperCase();
+    if (clean) {
+      return `ID${clean}`;
+    }
+    return `${Date.now().toString(36).toUpperCase()}${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
   }
 
   // -------------------------------------------------------------------------

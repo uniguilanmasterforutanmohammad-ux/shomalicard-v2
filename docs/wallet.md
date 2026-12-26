@@ -13,11 +13,15 @@
   - `currency` پیش‌فرض `IRT`.
   - `isActive` فعال/غیرفعال بودن کیف پول همان کاربر.
   - `version` شمارنده قفل خوش‌بینانه که با هر تغییر موجودی یک واحد زیاد می‌شود.
+  - **اتصال به کد ملی:** چون `User.nationalId` یکتاست و هر کیف پول به یک
+    `userId` وصل است، کیف پول عملاً به کد ملی همان کاربر گره خورده است. کیف پول
+    تا وقتی `User.identityVerifiedAt` ست نشده باشد **فعال نمی‌شود** (بخش
+    «فعال‌سازی کیف پول با کد ملی»).
 - `wallet_transactions` — دفتر تغییرات فقط-افزودنی (append-only).
   - `amount` علامت‌دار: مثبت = بستانکار، منفی = بدهکار (تومان).
   - `balanceBefore` / `balanceAfter` مانده قبل و بعد از تراکنش.
   - `reference` کلید یکتای idempotency (ارجاع درگاه، شناسه ادمین، کلید مصرف…).
-  - `type`: `TOPUP | ADMIN_CREDIT | ADMIN_DEBIT | USAGE_CHARGE | REFUND | ADJUSTMENT`.
+  - `type`: `TOPUP | ADMIN_CREDIT | ADMIN_DEBIT | USAGE_CHARGE | TRANSFER_OUT | TRANSFER_IN | REFUND | ADJUSTMENT`.
   - `status`: `PENDING | COMPLETED | FAILED | REVERSED`.
   - `createdBy` شناسه ادمین در عملیات دستی، `metadata` برای داده اضافی.
 - `wallet_settings` — یک ردیف سراسری (`id = "default"`).
@@ -50,9 +54,31 @@
 8. **دفتر حسابرسی.** هیچ ردیفی از `wallet_transactions` حذف یا ویرایش نمی‌شود؛
    اصلاح با ثبت تراکنش `ADJUSTMENT` انجام می‌شود. `balanceBefore/After` امکان
    بازسازی کامل دفتر را می‌دهد.
-9. **فعال/غیرفعال.** کیف پول سراسری (`settings.isEnabled`) و هر کاربر
-   (`wallets.isActive`) جدا کنترل می‌شوند؛ عملیات ادمین حتی روی کیف پول غیرفعال
-   ثبت می‌شود ولی واریز/مصرف کاربر مسدود است.
+9. **فعال/غیرفعال.** کیف پول سراسری (`settings.isEnabled`)، هر کاربر
+   (`wallets.isActive`) و **تأیید کد ملی** (`User.identityVerifiedAt`) جدا
+   کنترل می‌شوند؛ عملیات ادمین (و بدهکارکردن پس از سرویس مثل شارژ اضافه بنر یا
+   هزینهٔ اعلان) حتی روی کیف پول غیرفعال/تأییدنشده ثبت می‌شود، ولی واریز و
+   مصرف کاربر مسدود است. `effectiveActive` در پاسخ `/api/me/wallet` برابر
+   `settings.isEnabled && wallet.isActive && identityVerified` است.
+10. **انتقال کیف به کیف.** انتقال فقط با **کد ملی** و پس از **تأیید هویت
+    دریافت‌کننده** (نمایش نام/کد ملی/موبایل ماسک‌شده) انجام می‌شود. هر دو کیف
+    پول در یک تراکنش `Serializable` و به‌ترتیب قطعی `userId` قفل می‌شوند تا
+    deadlock رخ ندهد؛ یک ردیف `TRANSFER_OUT` (منفی) و یک ردیف `TRANSFER_IN`
+    (مثبت) با `metadata.transferId` مشترک ثبت می‌شود. انتقال به خود، به حساب
+    تأییدنشده، با موجودی ناکافی یا عبور از `maxBalance` رد می‌شود.
+
+## فعال‌سازی کیف پول با کد ملی
+
+- کیف پول هر کاربر فقط پس از **تأیید کد ملی** (`identityVerifiedAt` در نتیجهٔ
+  استعلام هویتی) فعال می‌شود؛ پیش از آن `effectiveActive = false` است و
+  `POST /api/me/wallet/topup`، پرداخت از کیف پول و انتقال اعتبار با پیام فارسی
+  «کیف پول پس از تایید کد ملی فعال می‌شود…» رد می‌شوند.
+- `GET /api/me/wallet` علاوه بر `effectiveActive`، فیلدهای `identityVerified` و
+  `minTransfer` را هم برمی‌گرداند تا UI پیام درست را نشان دهد.
+- چون کیف پول به `userId` و `userId` به `nationalId` یکتا وصل است، ادغام حساب
+  (شمارهٔ جدید با کد ملی موجود) موجودی کیف پول حساب موقت را با دو ردیف
+  `TRANSFER_OUT`/`TRANSFER_IN` (مرجع `MERGE-{userId}-OUT|IN`) به کیف پول حساب
+  اصلی منتقل می‌کند.
 
 ## APIهای کاربر
 
@@ -61,6 +87,8 @@
 | GET | `/api/me/wallet` | موجودی، تنظیمات، وضعیت فعال و ۱۰ تراکنش آخر |
 | GET | `/api/me/wallet/transactions?page=&pageSize=&type=` | لیست صفحه‌بندی‌شده تراکنش‌ها |
 | POST | `/api/me/wallet/topup` | بدنه `{ "amount": 50000 }`؛ خروجی `{ paymentUrl }` |
+| GET | `/api/me/wallet/transfer/lookup?nationalId=0012345679` | بررسی هویت دریافت‌کننده (نام، کد ملی، موبایل ماسک‌شده) |
+| POST | `/api/me/wallet/transfer` | بدنه `{ "nationalId", "amount", "expectedFullName?", "idempotencyKey?" }` |
 | GET/POST | `/api/payments/payping/wallet` | callback درگاه (عمومی، بر اساس reference) |
 
 ## APIهای ادمین
@@ -90,6 +118,12 @@
     نمایش موجودی کیف پول در کارت اطلاعات کاربر.
 - `GET /api/admin/users/:id` علاوه بر اطلاعات کاربر، فیلدهای `wallet` (موجودی و
   وضعیت) و `walletTransactions` (تا ۱۰۰ تراکنش آخر) را برمی‌گرداند.
+- صفحهٔ `/dashboard/wallet` سه تب دارد: «کیف پول»، «انتقال اعتبار» و
+  «تراکنش‌ها». تب انتقال ابتدا کد ملی را بررسی می‌کند، هویت دریافت‌کننده را
+  نمایش می‌دهد و پس از تأیید کاربر، مبلغ را با `expectedFullName` و
+  `idempotencyKey` ارسال می‌کند. اگر کد ملی کاربر تأیید نشده باشد، به‌جای فرم
+  شارژ/انتقال پیام «کیف پول پس از تأیید کد ملی فعال می‌شود» با لینک
+  `/dashboard/inquiries` نمایش داده می‌شود.
 
 ## استفاده در سایر برنامه‌ها
 
