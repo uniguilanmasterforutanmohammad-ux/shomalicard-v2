@@ -75,6 +75,7 @@ function createService() {
     getOrCreateWallet: jest.fn(),
     applyEntry: jest.fn(),
   };
+  const auditLog = { record: jest.fn().mockResolvedValue(undefined) };
   const config = {
     get: () => undefined,
   } as unknown as ConfigService;
@@ -85,6 +86,7 @@ function createService() {
     {} as never,
     {} as never,
     wallet as unknown as WalletService,
+    auditLog as never,
     config,
   );
   const runOrder = jest.fn().mockResolvedValue({
@@ -111,7 +113,7 @@ function createService() {
     invoiceNumber: "INV-1",
   });
   prisma.inquiryRequest.updateMany.mockResolvedValue({ count: 2 });
-  return { service, prisma, wallet, runOrder };
+  return { service, prisma, wallet, auditLog, runOrder };
 }
 
 describe("MyInquiriesService.startPayment", () => {

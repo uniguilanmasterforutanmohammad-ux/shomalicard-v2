@@ -19,7 +19,8 @@ import {
 import { SessionStore } from "../../common/auth/session.store";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { RedisService } from "../../common/redis/redis.service";
-import { Prisma } from "../../generated/prisma/client";
+import { AuditLogCategory, Prisma } from "../../generated/prisma/client";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { RequestOtpDto } from "./dto/request-otp.dto";
 import { VerifyOtpDto } from "./dto/verify-otp.dto";
 import { RequestEmailOtpDto } from "./dto/request-email-otp.dto";
@@ -95,6 +96,7 @@ export class AuthService {
     private readonly redis: RedisService,
     private readonly sessions: SessionStore,
     private readonly otpDelivery: OtpDeliveryService,
+    private readonly auditLog: AuditLogService,
     config: ConfigService,
   ) {
     this.refreshSecret =
@@ -330,8 +332,8 @@ export class AuthService {
     if (user.email === email) {
       throw new BadRequestException("این ایمیل در حال حاضر ثبت شده است");
     }
-    const existing = await this.prisma.user.findUnique({
-      where: { email },
+    const existing = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
       select: { id: true },
     });
     if (existing && existing.id !== userId) {
@@ -394,8 +396,8 @@ export class AuthService {
 
     await this.consumeOtp(this.emailChangeScope(userId), email, code);
 
-    const existing = await this.prisma.user.findUnique({
-      where: { email },
+    const existing = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
       select: { id: true },
     });
     if (existing && existing.id !== userId) {
@@ -416,6 +418,16 @@ export class AuthService {
       }
       throw error;
     }
+    await this.auditLog.record({
+      category: AuditLogCategory.AUTH,
+      action: "auth.email.register",
+      summary: `ثبت ایمیل ${email} در پروفایل کاربر`,
+      actorId: userId,
+      actorLabel: email,
+      targetType: "user",
+      targetId: userId,
+      metadata: { email },
+    });
   }
 
   private async consumeOtp(
@@ -511,6 +523,7 @@ export class AuthService {
     }
 
     let account = user;
+    let created = false;
     if (!account) {
       if (identifier.field === "email") {
         throw new UnauthorizedException(EMAIL_LOGIN_REQUIRES_PROFILE);
@@ -526,10 +539,25 @@ export class AuthService {
           },
         },
       });
+      created = true;
     }
 
     if (account.status === "SUSPENDED") {
       throw new UnauthorizedException("حساب کاربری شما مسدود شده است");
+    }
+
+    if (created) {
+      await this.auditLog.record({
+        category: AuditLogCategory.AUTH,
+        action: "auth.register",
+        summary: `ثبت‌نام کاربر جدید با شماره موبایل ${account.phone ?? identifier.value}`,
+        actorId: account.id,
+        actorRole: account.role,
+        actorLabel: account.phone ?? account.email ?? account.id,
+        targetType: "user",
+        targetId: account.id,
+        targetLabel: account.phone ?? account.email ?? account.id,
+      });
     }
 
     return account;
@@ -636,6 +664,14 @@ export class AuthService {
       where: { id: account.id },
       data: { lastLoginAt: new Date() },
     });
+    await this.auditLog.record({
+      category: AuditLogCategory.AUTH,
+      action: "auth.login",
+      summary: `ورود موفق کاربر ${account.fullName || account.email || account.id}`,
+      actorId: account.id,
+      actorRole: account.role,
+      actorLabel: account.email || account.id,
+    });
 
     return this.issueSession({
       id: account.id,
@@ -726,6 +762,12 @@ export class AuthService {
       });
       if (payload.typ === "refresh" && payload.jti && payload.sub) {
         await this.sessions.removeRefresh(payload.sub, payload.jti);
+        await this.auditLog.record({
+          category: AuditLogCategory.AUTH,
+          action: "auth.logout",
+          summary: "خروج کاربر از حساب",
+          actorId: payload.sub,
+        });
       }
     } catch {
       // Invalid or expired tokens are cleared from the client regardless.
@@ -740,6 +782,7 @@ export class AuthService {
       {
         sub: user.id,
         email: user.email,
+        name: user.fullName,
         role: user.role,
         typ: "access",
         jti: accessJti,

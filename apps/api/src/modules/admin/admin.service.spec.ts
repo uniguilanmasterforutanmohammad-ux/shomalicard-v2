@@ -48,15 +48,7 @@ jest.mock("../reviews/reviews.service", () => ({
 import { AdminService } from "./admin.service";
 
 function createService() {
-  const prisma = {
-    user: {
-      findFirst: jest.fn(),
-      delete: jest.fn(),
-    },
-    business: {
-      findFirst: jest.fn(),
-      delete: jest.fn(),
-    },
+  const tx = {
     businessAdmin: { deleteMany: jest.fn() },
     businessPost: { deleteMany: jest.fn() },
     businessPostShare: { deleteMany: jest.fn() },
@@ -67,15 +59,28 @@ function createService() {
     supportTicket: { deleteMany: jest.fn() },
     chatConversation: { deleteMany: jest.fn() },
     outboundMessage: { deleteMany: jest.fn() },
+    user: { delete: jest.fn() },
+  };
+  const prisma = {
+    user: {
+      findFirst: jest.fn(),
+    },
+    business: {
+      findFirst: jest.fn(),
+      delete: jest.fn(),
+    },
     payment: { deleteMany: jest.fn() },
-    $transaction: jest.fn((operations: unknown[]) =>
-      Promise.resolve(operations),
+    $transaction: jest.fn((arg: unknown) =>
+      typeof arg === "function"
+        ? Promise.resolve((arg as (client: typeof tx) => unknown)(tx))
+        : Promise.resolve(arg),
     ),
   };
   const sessions = {
     revokeAll: jest.fn().mockResolvedValue(undefined),
     markBlocked: jest.fn().mockResolvedValue(undefined),
   };
+  const auditLog = { record: jest.fn().mockResolvedValue(undefined) };
   const service = new AdminService(
     prisma as never,
     sessions as never,
@@ -85,8 +90,9 @@ function createService() {
     {} as never,
     {} as never,
     {} as never,
+    auditLog as never,
   );
-  return { service, prisma, sessions };
+  return { service, prisma, tx, sessions, auditLog };
 }
 
 describe("AdminService.deleteUser", () => {
@@ -101,37 +107,47 @@ describe("AdminService.deleteUser", () => {
   });
 
   it("deletes related records and the user", async () => {
-    const { service, prisma, sessions } = createService();
-    prisma.user.findFirst.mockResolvedValue({ id: "user-1", role: "USER" });
+    const { service, prisma, tx, sessions, auditLog } = createService();
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      role: "USER",
+      fullName: "کاربر نمونه",
+      phone: "09120000000",
+      email: null,
+      nationalId: null,
+    });
 
     await expect(service.deleteUser("user-1", "admin-1")).resolves.toEqual({
       id: "user-1",
     });
 
-    expect(prisma.businessAdmin.deleteMany).toHaveBeenCalledWith({
+    expect(tx.businessAdmin.deleteMany).toHaveBeenCalledWith({
       where: { OR: [{ userId: "user-1" }, { invitedById: "user-1" }] },
     });
-    expect(prisma.businessPost.deleteMany).toHaveBeenCalledWith({
+    expect(tx.businessPost.deleteMany).toHaveBeenCalledWith({
       where: { createdById: "user-1" },
     });
-    expect(prisma.inquiryRequest.deleteMany).toHaveBeenCalledWith({
+    expect(tx.inquiryRequest.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(prisma.inquiryOrder.deleteMany).toHaveBeenCalledWith({
+    expect(tx.inquiryOrder.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(prisma.supportTicket.deleteMany).toHaveBeenCalledWith({
+    expect(tx.supportTicket.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(prisma.chatConversation.deleteMany).toHaveBeenCalledWith({
+    expect(tx.chatConversation.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(prisma.outboundMessage.deleteMany).toHaveBeenCalledWith({
+    expect(tx.outboundMessage.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(prisma.user.delete).toHaveBeenCalledWith({
+    expect(tx.user.delete).toHaveBeenCalledWith({
       where: { id: "user-1" },
     });
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "admin.user.delete" }),
+    );
     expect(sessions.revokeAll).toHaveBeenCalledWith("user-1");
     expect(sessions.markBlocked).toHaveBeenCalledWith("user-1");
   });

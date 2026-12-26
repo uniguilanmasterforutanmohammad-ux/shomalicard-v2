@@ -10,12 +10,14 @@ import { MailService } from "../../common/mail/mail.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { SmsService } from "../../common/sms/sms.service";
 import {
+  AuditLogCategory,
   NotificationBillingStatus,
   NotificationChannel,
   OutboundMessageStatus,
   Prisma,
   WalletTransactionType,
 } from "../../generated/prisma/client";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { WalletService } from "../wallet/wallet.service";
 import {
   AttachEventTemplatesDto,
@@ -161,6 +163,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     private readonly wallet: WalletService,
     private readonly sms: SmsService,
     private readonly mail: MailService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -512,6 +515,17 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           link: context.link ?? null,
           metadata: toJson(context),
         },
+      });
+      await this.auditLog.record({
+        category: AuditLogCategory.NOTIFICATION,
+        action: "notification.emit",
+        summary: `اعلان «${title}» برای کاربر ${user.fullName || user.phone || user.email || userId}`,
+        actorId: userId,
+        actorLabel: user.fullName || user.phone || user.email || userId,
+        targetType: "notification",
+        targetId: eventKey,
+        targetLabel: title,
+        metadata: { eventKey, link: context.link ?? null },
       });
 
       if (!event?.isActive || event.templates.length === 0) {

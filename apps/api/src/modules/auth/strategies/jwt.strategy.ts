@@ -12,6 +12,7 @@ interface JwtPayload {
   sub: string;
   email: string;
   role: string;
+  name?: string;
   typ?: string;
 }
 
@@ -47,6 +48,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (await this.sessions.isBlocked(payload.sub)) {
       throw new UnauthorizedException("حساب کاربری شما مسدود شده است");
     }
-    return { sub: payload.sub, email: payload.email, role: payload.role };
+    return {
+      sub: payload.sub,
+      email: payload.email,
+      role: payload.role,
+      name: payload.name,
+    };
   }
 }

@@ -86,19 +86,28 @@ function createService() {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn(),
     },
-    user: { findFirst: jest.fn() },
+    user: {
+      findFirst: jest.fn(),
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: "کاربر نمونه",
+        phone: "09120000001",
+        email: null,
+      }),
+    },
     $transaction: jest.fn((callback: (client: typeof tx) => unknown) =>
       callback(tx),
     ),
   };
   const payping = { enabled: false };
+  const auditLog = { record: jest.fn().mockResolvedValue(undefined) };
   const config = { get: () => undefined } as unknown as ConfigService;
   const service = new WalletService(
     prisma as unknown as PrismaService,
     payping as unknown as PaypingService,
+    auditLog as never,
     config,
   );
-  return { service, prisma, tx };
+  return { service, prisma, tx, auditLog };
 }
 
 describe("WalletService identity gate", () => {

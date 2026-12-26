@@ -12,10 +12,12 @@ import {
   normalizeNationalId,
 } from "../../common/utils/national-id";
 import {
+  AuditLogCategory,
   Prisma,
   WalletTransactionStatus,
   WalletTransactionType,
 } from "../../generated/prisma/client";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { PaypingService } from "../payments/payping.service";
 import {
   AdminWalletAmountDto,
@@ -72,6 +74,7 @@ export class WalletService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly payping: PaypingService,
+    private readonly auditLog: AuditLogService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -125,7 +128,7 @@ export class WalletService {
         "سقف موجودی نمی‌تواند کمتر از حداکثر مبلغ واریز باشد",
       );
     }
-    return this.prisma.walletSetting.update({
+    const updated = await this.prisma.walletSetting.update({
       where: { id: SETTING_ID },
       data: {
         isEnabled: dto.isEnabled ?? current.isEnabled,
@@ -135,6 +138,16 @@ export class WalletService {
         updatedBy: adminId,
       },
     });
+    await this.auditLog.record({
+      category: AuditLogCategory.ADMIN,
+      action: "wallet.settings.update",
+      summary: `به‌روزرسانی تنظیمات کیف پول (فعال: ${updated.isEnabled ? "بله" : "خیر"}، حداقل واریز: ${updated.minTopup}، حداکثر واریز: ${updated.maxTopup}، سقف موجودی: ${updated.maxBalance})`,
+      actorId: adminId,
+      actorRole: "ADMIN",
+      targetType: "walletSetting",
+      targetId: SETTING_ID,
+    });
+    return updated;
   }
 
   // -------------------------------------------------------------------------
@@ -268,6 +281,16 @@ export class WalletService {
       });
       throw new BadRequestException(created.message);
     }
+    await this.auditLog.record({
+      category: AuditLogCategory.WALLET,
+      action: "wallet.topup.request",
+      summary: `درخواست افزایش اعتبار ${amount} تومان (مرجع ${reference})`,
+      actorId: userId,
+      actorLabel: user.fullName || user.phone || user.email || userId,
+      targetType: "wallet",
+      targetId: wallet.id,
+      metadata: { amount, reference },
+    });
     return {
       paymentUrl: created.paymentUrl,
       transaction,
@@ -334,6 +357,7 @@ export class WalletService {
   }
 
   private async completeTopup(transactionId: string) {
+    let completed: { userId: string; amount: number } | null = null;
     await this.prisma.$transaction(
       async (tx) => {
         const pending = await tx.walletTransaction.findUnique({
@@ -358,9 +382,23 @@ export class WalletService {
           where: { id: wallet.id },
           data: { balance: balanceAfter, version: { increment: 1 } },
         });
+        completed = { userId: pending.userId, amount: pending.amount };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+    if (completed) {
+      const info = completed as { userId: string; amount: number };
+      await this.auditLog.record({
+        category: AuditLogCategory.WALLET,
+        action: "wallet.topup.complete",
+        summary: `افزایش اعتبار ${info.amount} تومان با موفقیت انجام شد`,
+        actorId: info.userId,
+        actorLabel: await this.describeUser(info.userId),
+        targetType: "wallet",
+        targetId: info.userId,
+        metadata: { amount: info.amount, transactionId },
+      });
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -384,8 +422,9 @@ export class WalletService {
     await this.getOrCreateWallet(userId);
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      let created = false;
       try {
-        return await this.prisma.$transaction(
+        const entry = await this.prisma.$transaction(
           async (tx) => {
             const existing = await tx.walletTransaction.findUnique({
               where: { reference },
@@ -428,6 +467,7 @@ export class WalletService {
                 completedAt: new Date(),
               },
             });
+            created = true;
             await tx.wallet.update({
               where: { id: wallet.id },
               data: { balance: balanceAfter, version: { increment: 1 } },
@@ -436,6 +476,25 @@ export class WalletService {
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
+        if (created) {
+          await this.auditLog.record({
+            category: AuditLogCategory.WALLET,
+            action: `wallet.${options.type.toLowerCase()}`,
+            summary: `تراکنش کیف پول (${options.type}): ${signedAmount} تومان، مانده ${entry.balanceAfter} تومان${options.description ? ` — ${options.description}` : ""}`,
+            actorId: userId,
+            actorRole: options.createdBy ? "ADMIN" : null,
+            actorLabel: await this.describeUser(userId),
+            targetType: "wallet",
+            targetId: entry.walletId,
+            metadata: {
+              type: options.type,
+              amount: signedAmount,
+              reference,
+              createdBy: options.createdBy ?? null,
+            },
+          });
+        }
+        return entry;
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
           if (error.code === "P2002") {
@@ -551,8 +610,9 @@ export class WalletService {
     ]);
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      let created = false;
       try {
-        return await this.prisma.$transaction(
+        const result = await this.prisma.$transaction(
           async (tx) => {
             const existing = await tx.walletTransaction.findUnique({
               where: { reference: outReference },
@@ -610,6 +670,7 @@ export class WalletService {
                 completedAt: now,
               },
             });
+            created = true;
             await tx.walletTransaction.create({
               data: {
                 walletId: recipientWallet.id,
@@ -650,6 +711,24 @@ export class WalletService {
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
+        if (created) {
+          await this.auditLog.record({
+            category: AuditLogCategory.WALLET,
+            action: "wallet.transfer",
+            summary: `انتقال ${dto.amount} تومان از «${sender.fullName}» به «${recipient.fullName}» (کد ملی ${recipient.nationalId})`,
+            actorId: senderId,
+            actorLabel: sender.fullName || sender.phone || sender.email || senderId,
+            targetType: "user",
+            targetId: recipient.id,
+            targetLabel: recipient.fullName,
+            metadata: {
+              amount: dto.amount,
+              transferId: base,
+              recipientNationalId: recipient.nationalId,
+            },
+          });
+        }
+        return result;
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
           if (error.code === "P2002") {
@@ -742,6 +821,21 @@ export class WalletService {
       senderBalanceAfter: entry.balanceAfter,
       transaction: entry,
     };
+  }
+
+  private async describeUser(userId: string): Promise<string | null> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { fullName: true, phone: true, email: true },
+      });
+      if (!user) {
+        return null;
+      }
+      return user.fullName || user.phone || user.email || userId;
+    } catch {
+      return null;
+    }
   }
 
   private transferReferenceBase(key?: string): string {
@@ -849,10 +943,21 @@ export class WalletService {
     dto: UpdateWalletStatusDto,
   ) {
     await this.getOrCreateWallet(userId);
-    return this.prisma.wallet.update({
+    const updated = await this.prisma.wallet.update({
       where: { userId },
       data: { isActive: dto.isActive },
     });
+    await this.auditLog.record({
+      category: AuditLogCategory.ADMIN,
+      action: "wallet.admin.status",
+      summary: `${dto.isActive ? "فعال‌سازی" : "غیرفعال‌سازی"} کیف پول کاربر`,
+      actorRole: "ADMIN",
+      targetType: "wallet",
+      targetId: updated.id,
+      targetLabel: await this.describeUser(userId),
+      metadata: { userId, isActive: dto.isActive },
+    });
+    return updated;
   }
 
   async adminListTransactions(query: QueryWalletTransactionsDto) {

@@ -181,6 +181,17 @@ const entry = await wallet.tryChargeUsage(
   `apps/web/src/components/ui/payment-methods.tsx` انجام می‌شود که موجودی
   کیف پول و مبلغ کسری را نمایش می‌دهد.
 
+## تاریخچهٔ سیستم (Audit Log)
+
+- هر ردیف دفتر کیف پول پس از ثبت تراکنش با اقدام `wallet.<type>` (مثلاً
+  `wallet.topup`، `wallet.usage_charge`، `wallet.transfer_out`) در
+  `audit_logs` ثبت می‌شود؛ شامل مبلغ، مانده بعد و توضیح کوتاه.
+- رویدادهای `wallet.topup.request`، `wallet.topup.complete`،
+  `wallet.transfer` (با هویت دریافت‌کننده)، `wallet.settings.update` و
+  `wallet.admin.status` هم ثبت می‌شوند.
+- رکوردهای تاریخچه به `users` FK ندارند و با حذف کاربر باقی می‌مانند؛ جزئیات
+  در `docs/audit-log.md`.
+
 ## مهاجرت
 
 ```bash

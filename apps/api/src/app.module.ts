@@ -10,6 +10,7 @@ import { StorageModule } from "./common/storage/storage.module";
 import configuration from "./config/configuration";
 import { AdminModule } from "./modules/admin/admin.module";
 import { AiModule } from "./modules/ai/ai.module";
+import { AuditLogModule } from "./modules/audit-log/audit-log.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { BaleModule } from "./modules/bale/bale.module";
 import { BannerAdsModule } from "./modules/banner-ads/banner-ads.module";
@@ -50,6 +51,7 @@ import { WalletModule } from "./modules/wallet/wallet.module";
     MailModule,
     SmsModule,
     StorageModule,
+    AuditLogModule,
     HealthModule,
     InquiriesModule,
     AuthModule,

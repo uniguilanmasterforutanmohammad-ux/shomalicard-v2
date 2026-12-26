@@ -7,10 +7,12 @@ import {
 import { SessionStore } from "../../common/auth/session.store";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import {
+  AuditLogCategory,
   BusinessReportStatus,
   BusinessStatus,
   Prisma,
 } from "../../generated/prisma/client";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { BannerAdsService } from "../banner-ads/banner-ads.service";
 import { BusinessesService } from "../businesses/businesses.service";
 import {
@@ -40,6 +42,7 @@ import {
 } from "./dto/update-business-report.dto";
 import { UpdateApprovalDto } from "./dto/update-approval.dto";
 import { UpdateUserStatusDto } from "./dto/update-user-status.dto";
+import { purgeUser } from "../users/user-purge.helper";
 
 @Injectable()
 export class AdminService {
@@ -52,6 +55,7 @@ export class AdminService {
     private readonly banners: BannerAdsService,
     private readonly reviews: ReviewsService,
     private readonly posts: PostsService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   async getStats() {
@@ -794,10 +798,20 @@ export class AdminService {
     };
   }
 
-  async updateUserStatus(id: string, dto: UpdateUserStatusDto) {
+  async updateUserStatus(
+    id: string,
+    dto: UpdateUserStatusDto,
+    actorId?: string,
+  ) {
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, role: true },
+      select: {
+        id: true,
+        role: true,
+        fullName: true,
+        phone: true,
+        email: true,
+      },
     });
     if (!user) {
       throw new NotFoundException("کاربر یافت نشد");
@@ -819,13 +833,32 @@ export class AdminService {
       await this.sessions.unmarkBlocked(id);
     }
 
+    await this.auditLog.record({
+      category: AuditLogCategory.ADMIN,
+      action: "admin.user.status",
+      summary: `تغییر وضعیت کاربر «${user.fullName || user.phone || user.email || id}» به ${dto.status}`,
+      actorId: actorId ?? null,
+      actorRole: "ADMIN",
+      targetType: "user",
+      targetId: id,
+      targetLabel: user.fullName || user.phone || user.email || id,
+      metadata: { status: dto.status },
+    });
+
     return updated;
   }
 
   async deleteUser(id: string, actorId: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, role: true },
+      select: {
+        id: true,
+        role: true,
+        fullName: true,
+        phone: true,
+        email: true,
+        nationalId: true,
+      },
     });
     if (!user) {
       throw new NotFoundException("کاربر یافت نشد");
@@ -834,21 +867,26 @@ export class AdminService {
       throw new ForbiddenException("امکان حذف حساب ادمین وجود ندارد");
     }
 
-    await this.prisma.$transaction([
-      this.prisma.businessAdmin.deleteMany({
-        where: { OR: [{ userId: id }, { invitedById: id }] },
-      }),
-      this.prisma.businessPost.deleteMany({ where: { createdById: id } }),
-      this.prisma.businessPostShare.deleteMany({ where: { userId: id } }),
-      this.prisma.inquiryRequest.deleteMany({ where: { userId: id } }),
-      this.prisma.inquiryOrder.deleteMany({ where: { userId: id } }),
-      this.prisma.verifiedContact.deleteMany({ where: { userId: id } }),
-      this.prisma.verifiedBankAccount.deleteMany({ where: { userId: id } }),
-      this.prisma.supportTicket.deleteMany({ where: { userId: id } }),
-      this.prisma.chatConversation.deleteMany({ where: { userId: id } }),
-      this.prisma.outboundMessage.deleteMany({ where: { userId: id } }),
-      this.prisma.user.delete({ where: { id } }),
-    ]);
+    const label = user.fullName || user.phone || user.email || id;
+    await this.prisma.$transaction(async (tx) => {
+      await purgeUser(tx, id);
+    });
+
+    await this.auditLog.record({
+      category: AuditLogCategory.ADMIN,
+      action: "admin.user.delete",
+      summary: `حذف کامل کاربر «${label}» و تمامی داده‌های مرتبط`,
+      actorId,
+      actorRole: "ADMIN",
+      targetType: "user",
+      targetId: id,
+      targetLabel: label,
+      metadata: {
+        phone: user.phone,
+        email: user.email,
+        nationalId: user.nationalId,
+      },
+    });
 
     await this.sessions.revokeAll(id);
     await this.sessions.markBlocked(id);
@@ -877,10 +915,10 @@ export class AdminService {
     return this.businesses.adminSetStatus(id, dto);
   }
 
-  async deleteBusiness(id: string) {
+  async deleteBusiness(id: string, actorId?: string) {
     const business = await this.prisma.business.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true },
+      select: { id: true, name: true, slug: true },
     });
     if (!business) {
       throw new NotFoundException("کسب‌وکار یافت نشد");
@@ -889,6 +927,17 @@ export class AdminService {
       this.prisma.payment.deleteMany({ where: { businessId: id } }),
       this.prisma.business.delete({ where: { id } }),
     ]);
+    await this.auditLog.record({
+      category: AuditLogCategory.ADMIN,
+      action: "admin.business.delete",
+      summary: `حذف کامل کسب‌وکار «${business.name}»`,
+      actorId: actorId ?? null,
+      actorRole: "ADMIN",
+      targetType: "business",
+      targetId: id,
+      targetLabel: business.name,
+      metadata: { slug: business.slug },
+    });
     return { id };
   }
 

@@ -1,11 +1,15 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleInit,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { Prisma } from "../../generated/prisma/client";
+import { AuditLogCategory, Prisma } from "../../generated/prisma/client";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
+import { purgeSoftDeletedUsers } from "./user-purge.helper";
 
 const profileSelect = {
   id: true,
@@ -26,8 +30,29 @@ const profileSelect = {
 } as const;
 
 @Injectable()
-export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+export class UsersService implements OnModuleInit {
+  private readonly logger = new Logger(UsersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === "test") {
+      return;
+    }
+    try {
+      const purged = await purgeSoftDeletedUsers(this.prisma);
+      if (purged > 0) {
+        this.logger.log(`Purged ${purged} soft-deleted user(s) on boot`);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to purge soft-deleted users: ${String(error)}`,
+      );
+    }
+  }
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findFirst({
@@ -58,11 +83,28 @@ export class UsersService {
       );
     }
     try {
-      return await this.prisma.user.update({
+      const updated = await this.prisma.user.update({
         where: { id: userId },
         data: dto,
         select: profileSelect,
       });
+      const changed = Object.keys(dto).filter(
+        (key) => dto[key as keyof UpdateProfileDto] !== undefined,
+      );
+      if (changed.length > 0) {
+        await this.auditLog.record({
+          category: AuditLogCategory.USER,
+          action: "user.profile.update",
+          summary: `به‌روزرسانی پروفایل کاربر (فیلدها: ${changed.join(", ")})`,
+          actorId: userId,
+          actorLabel:
+            updated.fullName || updated.phone || updated.email || userId,
+          targetType: "user",
+          targetId: userId,
+          metadata: { fields: changed },
+        });
+      }
+      return updated;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

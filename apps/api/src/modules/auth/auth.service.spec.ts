@@ -77,6 +77,7 @@ function createService() {
     emailConfigured: true,
     sendEmailOtp: jest.fn().mockResolvedValue(undefined),
   };
+  const auditLog = { record: jest.fn().mockResolvedValue(undefined) };
   const config = { get: () => undefined } as unknown as ConfigService;
   const service = new AuthService(
     prisma as unknown as PrismaService,
@@ -84,9 +85,10 @@ function createService() {
     redis as unknown as RedisService,
     {} as SessionStore,
     otpDelivery as unknown as OtpDeliveryService,
+    auditLog as never,
     config,
   );
-  return { service, prisma, redis, otpDelivery };
+  return { service, prisma, redis, otpDelivery, auditLog };
 }
 
 describe("AuthService email login", () => {

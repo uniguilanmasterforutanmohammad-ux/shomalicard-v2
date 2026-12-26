@@ -1,0 +1,96 @@
+# تاریخچهٔ سیستم (Audit Log) — طراحی، نگهداری و خروجی
+
+این سند بخش «تاریخچهٔ سیستم» را توصیف می‌کند: ثبت ماندگار همهٔ درخواست‌های
+سرور و رویدادهای مهم دامنه (ثبت‌نام/ورود، تراکنش‌ها، اعلان‌ها، استعلام‌ها،
+اقدامات ادمین و حذف کاربر)، جستجو و خروجی گرفتن در پنل ادمین.
+
+اصل حاکم: **تاریخچه مستقل از حساب کاربر است و با حذف کاربر از بین نمی‌رود.**
+جدول `audit_logs` هیچ کلید خارجی (FK) به `users` ندارد؛ شناسه‌ها به‌صورت رشته
+ذخیره می‌شوند تا پس از حذف کامل کاربر هم رکورد باقی بماند.
+
+## مدل داده
+
+- `audit_logs` — هر رکورد یک رویداد متنی و کم‌حجم:
+  - `createdAt` زمان ثبت (UTC، در UI به وقت تهران نمایش داده می‌شود).
+  - `category`: `AUTH | USER | WALLET | PAYMENT | INQUIRY | BUSINESS |
+    NOTIFICATION | ADMIN | REQUEST | SYSTEM`.
+  - `action` شناسهٔ ماشینی رویداد (مثلاً `auth.login`، `wallet.transfer`،
+    `admin.user.delete`، `GET /api/...`).
+  - `summary` خلاصهٔ فارسی خوانا (حداکثر ۵۰۰ نویسه).
+  - `actorId` / `actorRole` / `actorLabel` کاربر انجام‌دهنده (بدون FK).
+  - `targetType` / `targetId` / `targetLabel` هدف اقدام (کاربر، کسب‌وکار، …).
+  - `method` / `path` / `statusCode` / `durationMs` / `ip` / `userAgent` برای
+    درخواست‌های HTTP.
+  - `metadata` دادهٔ ساختاریافتهٔ اختیاری (JSON؛ اگر از ۲۰۰۰ نویسه بزرگ‌تر شود
+    به `{ truncated: true, preview }` فشرده می‌شود).
+  - ایندکس‌ها: `createdAt`، `(actorId, createdAt)`، `(category, createdAt)`،
+    `action`، `(targetType, targetId)`.
+- `audit_log_settings` — یک ردیف سراسری (`id = "default"`):
+  - `retentionMonths` مدت نگهداری به ماه (پیش‌فرض ۶، بازهٔ مجاز ۱ تا ۱۲۰).
+  - `updatedBy` شناسهٔ ادمینی که آخرین بار تنظیم را تغییر داده.
+
+## چه چیزی ثبت می‌شود؟
+
+1. **همهٔ درخواست‌های HTTP** (`AuditLogInterceptor` جهانی): متد، مسیر، کد
+   وضعیت، مدت اجرا، IP (با احترام به `x-forwarded-for`) و User-Agent. مسیر
+   `/api/health*` برای جلوگیری از نویز مستثنی است. درخواست‌های ناموفق هم با
+   کد وضعیت خطا ثبت می‌شوند.
+2. **رویدادهای دامنه** (با `AuditLogService.record`):
+   - احراز هویت: `auth.register`، `auth.login`، `auth.logout`،
+     `auth.email.register`.
+   - کاربر: `user.profile.update`.
+   - کیف پول: `wallet.topup.request`، `wallet.topup.complete`،
+     `wallet.transfer`، `wallet.settings.update`، `wallet.admin.status` و
+     ثبت هر ردیف دفتر با `wallet.<type>` (مثل `wallet.topup`،
+     `wallet.usage_charge`، `wallet.transfer_out`).
+   - استعلام: `inquiry.order.paid`، `inquiry.<type>.<status>`،
+     `inquiry.identity.merge`.
+   - اعلان: `notification.emit`.
+   - مدیریت: `admin.user.status`، `admin.user.delete`، `admin.business.delete`.
+
+## حذف و ماندگاری
+
+- **حذف کاربر:** ادمین کاربر را به‌صورت فیزیکی حذف می‌کند و تمام رکوردهای
+  وابسته (کیف پول، تراکنش‌ها، استعلام‌ها، اعلان‌ها، کسب‌وکارها، …) پاک
+  می‌شوند؛ اما رکورد `admin.user.delete` در `audit_logs` باقی می‌ماند چون FK
+  ندارد.
+- **پاک‌سازی خودکار:** `AuditLogService.onModuleInit` هنگام بالا آمدن و سپس هر
+  ۶ ساعت (تایمر unref) رکوردهای قدیمی‌تر از `retentionMonths` را در دسته‌های
+  ۱۰۰۰تایی حذف می‌کند. ادمین می‌تواند همین پاک‌سازی را دستی هم اجرا کند.
+- **حجم:** متن‌ها کوتاه‌سازی می‌شوند و `metadata` فشرده ذخیره می‌شود تا جدول
+  کم‌حجم بماند. متادیتا نباید شامل رمز، کد OTP یا توکن باشد.
+
+## API ادمین
+
+همهٔ مسیرها محافظت‌شده با `JwtAuthGuard + RolesGuard` و نقش `ADMIN` هستند:
+
+| متد | مسیر | توضیح |
+| --- | --- | --- |
+| `GET` | `/api/admin/audit-log` | فهرست صفحه‌بندی‌شده با فیلتر |
+| `GET` | `/api/admin/audit-log/export` | خروجی CSV (UTF-8 با BOM، تا ۵۰۰۰۰ ردیف) |
+| `GET` | `/api/admin/audit-log/settings` | خواندن تنظیمات نگهداری |
+| `PATCH` | `/api/admin/audit-log/settings` | تغییر `retentionMonths` |
+| `POST` | `/api/admin/audit-log/cleanup` | اجرای فوری پاک‌سازی رکوردهای قدیمی |
+
+پارامترهای فیلتر (هم برای فهرست و هم خروجی):
+`search` (جستجو در متن/اقدام/کاربر/هدف/مسیر/IP)، `actorId`، `category`،
+`action`، `from`، `to` (تاریخ `YYYY-MM-DD` به وقت تهران یا ISO کامل)، `page`،
+`pageSize` (حداکثر ۱۰۰).
+
+خروجی CSV ستون‌های زمان (ISO)، دسته، اقدام، خلاصه، کاربر، شناسه کاربر، نقش،
+هدف، شناسه هدف، متد، مسیر، کد وضعیت، مدت و IP را دارد و در برابر تزریق فرمول
+اکسل (سلول‌های شروع‌شده با `= + - @`) ایمن‌سازی می‌شود.
+
+## پنل ادمین
+
+صفحهٔ `/admin/audit-log` (لینک «تاریخچه سیستم» در ناوبری پنل ادمین) دو تب دارد:
+
+- **تاریخچه:** فیلتر متن/دسته/شناسه کاربر/بازهٔ تاریخ، جدول با جزئیات بازشو
+  (metadata، User-Agent، IP)، صفحه‌بندی و دکمهٔ «خروجی CSV».
+- **تنظیمات نگهداری:** تعیین `retentionMonths` و دکمهٔ «پاک‌سازی فوری».
+
+## قوانین به‌روزرسانی
+
+هر تغییر در دسته‌ها، رویدادهای ثبت‌شده، تنظیمات نگهداری یا مسیرهای API باید
+**در همین فایل** به‌روزرسانی شود. تغییرات مرتبط با احراز هویت/حذف کاربر در
+`docs/auth-security.md` و `docs/inquiry-user-flow.md` هم ثبت می‌شوند.

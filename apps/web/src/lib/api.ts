@@ -1645,6 +1645,53 @@ export interface AdminWalletListData {
   pageSize: number;
 }
 
+export type AuditLogCategory =
+  | "AUTH"
+  | "USER"
+  | "WALLET"
+  | "PAYMENT"
+  | "INQUIRY"
+  | "BUSINESS"
+  | "NOTIFICATION"
+  | "ADMIN"
+  | "REQUEST"
+  | "SYSTEM";
+
+export interface AuditLogData {
+  id: string;
+  createdAt: string;
+  category: AuditLogCategory;
+  action: string;
+  summary: string;
+  actorId?: string | null;
+  actorRole?: string | null;
+  actorLabel?: string | null;
+  targetType?: string | null;
+  targetId?: string | null;
+  targetLabel?: string | null;
+  method?: string | null;
+  path?: string | null;
+  statusCode?: number | null;
+  durationMs?: number | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  metadata?: unknown;
+}
+
+export interface PaginatedAuditLogs {
+  items: AuditLogData[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AuditLogSettingsData {
+  id: string;
+  retentionMonths: number;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
 export interface AuthUser {
   id: string;
   fullName: string;

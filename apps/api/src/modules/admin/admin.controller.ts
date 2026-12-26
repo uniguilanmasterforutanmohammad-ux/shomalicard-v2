@@ -74,8 +74,12 @@ export class AdminController {
   }
 
   @Patch("users/:id/status")
-  updateUserStatus(@Param("id") id: string, @Body() dto: UpdateUserStatusDto) {
-    return this.admin.updateUserStatus(id, dto);
+  updateUserStatus(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateUserStatusDto,
+  ) {
+    return this.admin.updateUserStatus(id, dto, user.sub);
   }
 
   @Delete("users/:id")
@@ -117,8 +121,8 @@ export class AdminController {
   }
 
   @Delete("businesses/:id")
-  deleteBusiness(@Param("id") id: string) {
-    return this.admin.deleteBusiness(id);
+  deleteBusiness(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.admin.deleteBusiness(id, user.sub);
   }
 
   @Get("reports")

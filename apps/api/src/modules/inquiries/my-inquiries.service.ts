@@ -7,13 +7,19 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import {
+  AuditLogCategory,
   Prisma,
   WalletTransactionStatus,
   WalletTransactionType,
 } from "../../generated/prisma/client";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { PaypingService } from "../payments/payping.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { BusinessAccessService } from "../business-access/business-access.service";
+import {
+  purgeUser,
+  reassignUserReferences,
+} from "../users/user-purge.helper";
 import { WalletService } from "../wallet/wallet.service";
 import { InquiryProviderService } from "./inquiry-provider.service";
 
@@ -74,6 +80,7 @@ export class MyInquiriesService {
     private readonly notifications: NotificationsService,
     private readonly businessAccess: BusinessAccessService,
     private readonly wallet: WalletService,
+    private readonly auditLog: AuditLogService,
     config: ConfigService,
   ) {
     this.webBaseUrl = (
@@ -337,6 +344,7 @@ export class MyInquiriesService {
 
     if (amount <= 0) {
       const result = await this.runOrder(order.id, userId);
+      await this.recordOrderPaid(order, userId, "free");
       return { mode: "free" as const, ...result };
     }
 
@@ -379,6 +387,7 @@ export class MyInquiriesService {
         }),
       ]);
       const result = await this.runOrder(order.id, userId);
+      await this.recordOrderPaid(order, userId, "wallet");
       return { mode: "wallet" as const, ...result };
     }
 
@@ -459,8 +468,26 @@ export class MyInquiriesService {
       where: { orderId: order.id, status: "PENDING" },
       data: { status: "PAID" },
     });
+    await this.recordOrderPaid(order, order.userId, "gateway");
     const result = await this.runOrder(order.id, order.userId);
     return { redirectUrl: successUrl, mergedUserId: result.mergedUserId };
+  }
+
+  private async recordOrderPaid(
+    order: { id: string; reference: string; amount: number },
+    userId: string,
+    method: string,
+  ) {
+    await this.auditLog.record({
+      category: AuditLogCategory.INQUIRY,
+      action: "inquiry.order.paid",
+      summary: `پرداخت سفارش استعلام ${order.reference} به مبلغ ${order.amount} تومان (${method})`,
+      actorId: userId,
+      targetType: "inquiryOrder",
+      targetId: order.id,
+      targetLabel: order.reference,
+      metadata: { method, amount: order.amount },
+    });
   }
 
   private async runOrder(orderId: string, userId: string) {
@@ -516,6 +543,37 @@ export class MyInquiriesService {
           link: "/dashboard/inquiries",
           inquiryType: request.type,
           serviceSlug: request.serviceSlug,
+        });
+      }
+      await this.auditLog.record({
+        category: AuditLogCategory.INQUIRY,
+        action: `inquiry.${request.type.toLowerCase()}.${outcome.status.toLowerCase()}`,
+        summary: `استعلام ${request.type}: ${outcome.message}`,
+        actorId: effectiveUserId,
+        targetType: "inquiryRequest",
+        targetId: request.id,
+        targetLabel: request.type,
+        metadata: {
+          status: outcome.status,
+          message: outcome.message,
+          sourceUserId: userId,
+          mergedUserId: outcome.mergedUserId ?? null,
+        },
+      });
+      if (outcome.mergedUserId) {
+        await this.auditLog.record({
+          category: AuditLogCategory.INQUIRY,
+          action: "inquiry.identity.merge",
+          summary:
+            "ادغام شماره جدید با حساب موجودِ همان کد ملی (بدون ساخت کاربر جدید)",
+          actorId: outcome.mergedUserId,
+          targetType: "user",
+          targetId: outcome.mergedUserId,
+          targetLabel: outcome.mergedUserId,
+          metadata: {
+            mergedFromUserId: userId,
+            inquiryRequestId: request.id,
+          },
         });
       }
       results.push({
@@ -920,16 +978,6 @@ export class MyInquiriesService {
     orderId: string;
   }): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const current = await tx.user.findUnique({
-        where: { id: input.currentUserId },
-        select: { phone: true },
-      });
-      if (current && (current.phone === input.phone || !current.phone)) {
-        await tx.user.update({
-          where: { id: input.currentUserId },
-          data: { phone: null, deletedAt: new Date() },
-        });
-      }
       const existing = await tx.user.findUnique({
         where: { id: input.existingUserId },
         select: {
@@ -996,6 +1044,14 @@ export class MyInquiriesService {
         input.currentUserId,
         input.existingUserId,
       );
+      await reassignUserReferences(
+        tx,
+        input.currentUserId,
+        input.existingUserId,
+      );
+      // The temporary account must not linger: hard-delete it and everything
+      // left so its unique email/phone/national ID are freed for reuse.
+      await purgeUser(tx, input.currentUserId);
     });
   }
 
