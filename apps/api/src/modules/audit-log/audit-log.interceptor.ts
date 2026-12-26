@@ -9,6 +9,7 @@ import type { Request, Response } from "express";
 import { Observable, tap } from "rxjs";
 import type { AuthUser } from "../../common/decorators/current-user.decorator";
 import { AuditLogCategory } from "../../generated/prisma/client";
+import { describeHttpRequest } from "./audit-log.catalog";
 import { AuditLogService } from "./audit-log.service";
 
 type AuditRequest = Request & { user?: AuthUser };
@@ -50,7 +51,7 @@ export class AuditLogInterceptor implements NestInterceptor {
       void this.auditLog.record({
         category: AuditLogCategory.REQUEST,
         action: `${method} ${path}`,
-        summary: `${method} ${path} → ${statusCode} (${durationMs}ms)`,
+        summary: describeHttpRequest(method, path, statusCode),
         actorId: req.user?.sub ?? null,
         actorRole: req.user?.role ?? null,
         actorLabel: req.user?.name || req.user?.email || req.user?.sub || null,

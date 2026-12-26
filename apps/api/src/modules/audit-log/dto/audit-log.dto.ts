@@ -1,5 +1,6 @@
 import { Type } from "class-transformer";
 import {
+  IsArray,
   IsDateString,
   IsIn,
   IsInt,
@@ -9,19 +10,11 @@ import {
   MaxLength,
   Min,
 } from "class-validator";
+import { AUDIT_LOG_CATEGORIES } from "../audit-log.catalog";
 
-export const AUDIT_LOG_CATEGORIES = [
-  "AUTH",
-  "USER",
-  "WALLET",
-  "PAYMENT",
-  "INQUIRY",
-  "BUSINESS",
-  "NOTIFICATION",
-  "ADMIN",
-  "REQUEST",
-  "SYSTEM",
-] as const;
+export const AUDIT_LOG_CATEGORY_KEYS = AUDIT_LOG_CATEGORIES.map(
+  (item) => item.key,
+);
 
 export class QueryAuditLogDto {
   @IsOptional()
@@ -35,7 +28,7 @@ export class QueryAuditLogDto {
   actorId?: string;
 
   @IsOptional()
-  @IsIn(AUDIT_LOG_CATEGORIES)
+  @IsIn(AUDIT_LOG_CATEGORY_KEYS)
   category?: string;
 
   @IsOptional()
@@ -66,9 +59,24 @@ export class QueryAuditLogDto {
 }
 
 export class UpdateAuditLogSettingsDto {
+  @IsOptional()
   @Type(() => Number)
   @IsInt({ message: "مدت نگهداری باید عدد صحیح باشد" })
   @Min(1, { message: "مدت نگهداری باید حداقل ۱ ماه باشد" })
   @Max(120, { message: "مدت نگهداری نمی‌تواند بیشتر از ۱۲۰ ماه باشد" })
-  retentionMonths!: number;
+  retentionMonths?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsIn(AUDIT_LOG_CATEGORY_KEYS, {
+    each: true,
+    message: "دستهٔ نامعتبر است",
+  })
+  disabledCategories?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  disabledActions?: string[];
 }

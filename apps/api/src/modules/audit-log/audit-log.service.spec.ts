@@ -13,6 +13,7 @@ jest.mock("../../common/prisma/prisma.service", () => ({
 }));
 
 import type { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditLogCategory } from "../../generated/prisma/client";
 import { AuditLogService } from "./audit-log.service";
 
 function createService() {
@@ -63,6 +64,57 @@ describe("AuditLogService", () => {
     await expect(
       service.record({ action: "x", summary: "y" }),
     ).resolves.toBeUndefined();
+  });
+
+  it("skips disabled categories and disabled actions", async () => {
+    const { service, prisma } = createService();
+    prisma.auditLogSetting.findUnique.mockResolvedValue({
+      retentionMonths: 6,
+      disabledCategories: ["WALLET"],
+      disabledActions: ["inquiry.identity"],
+    });
+
+    await service.record({
+      category: AuditLogCategory.WALLET,
+      action: "wallet.transfer",
+      summary: "x",
+    });
+    await service.record({
+      category: AuditLogCategory.INQUIRY,
+      action: "inquiry.identity.success",
+      summary: "x",
+    });
+
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("records disabled entries when forced", async () => {
+    const { service, prisma } = createService();
+    prisma.auditLogSetting.findUnique.mockResolvedValue({
+      retentionMonths: 6,
+      disabledCategories: ["ADMIN"],
+      disabledActions: [],
+    });
+
+    await service.record({
+      force: true,
+      category: AuditLogCategory.ADMIN,
+      action: "admin.audit-log.settings",
+      summary: "تنظیمات",
+    });
+
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("exposes the catalog of categories and actions", () => {
+    const { service } = createService();
+    const catalog = service.getCatalog();
+    expect(catalog.categories.length).toBeGreaterThan(0);
+    expect(catalog.actions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: "auth.login", category: "AUTH" }),
+      ]),
+    );
   });
 
   it("filters by search, category and date range", async () => {

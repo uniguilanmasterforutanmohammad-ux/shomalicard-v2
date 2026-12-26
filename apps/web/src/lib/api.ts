@@ -1688,8 +1688,28 @@ export interface PaginatedAuditLogs {
 export interface AuditLogSettingsData {
   id: string;
   retentionMonths: number;
+  disabledCategories: string[];
+  disabledActions: string[];
   updatedBy?: string | null;
   updatedAt?: string | null;
+}
+
+export interface AuditLogCategoryDefinition {
+  key: AuditLogCategory;
+  label: string;
+  description: string;
+}
+
+export interface AuditLogActionDefinition {
+  key: string;
+  category: AuditLogCategory;
+  label: string;
+  description: string;
+}
+
+export interface AuditLogCatalogData {
+  categories: AuditLogCategoryDefinition[];
+  actions: AuditLogActionDefinition[];
 }
 
 export interface AuthUser {

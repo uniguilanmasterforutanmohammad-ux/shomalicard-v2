@@ -1771,11 +1771,14 @@ model AuditLog {
 
 // Single-row global audit-log configuration (id = "default").
 model AuditLogSetting {
-  id              String   @id @default("default")
+  id               String   @id @default("default")
   // How many months of history to keep; older rows are purged automatically.
-  retentionMonths Int      @default(6)
-  updatedBy       String?
-  updatedAt       DateTime @updatedAt
+  retentionMonths  Int      @default(6)
+  // Categories/actions the admin turned off. Empty = everything is recorded.
+  disabledCategories String[] @default([])
+  disabledActions    String[] @default([])
+  updatedBy        String?
+  updatedAt        DateTime @updatedAt
 
   @@map("audit_log_settings")
 }

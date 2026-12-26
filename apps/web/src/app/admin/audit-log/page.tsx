@@ -23,6 +23,7 @@ import { Pagination } from "@/components/ui/pagination";
 import {
   apiRequest,
   refreshSession,
+  type AuditLogCatalogData,
   type AuditLogCategory,
   type AuditLogData,
   type AuditLogSettingsData,
@@ -149,7 +150,10 @@ function AdminAuditLog() {
   const [notice, setNotice] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [settings, setSettings] = useState<AuditLogSettingsData | null>(null);
+  const [catalog, setCatalog] = useState<AuditLogCatalogData | null>(null);
   const [retentionMonths, setRetentionMonths] = useState("6");
+  const [disabledCategories, setDisabledCategories] = useState<string[]>([]);
+  const [disabledActions, setDisabledActions] = useState<string[]>([]);
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -171,17 +175,64 @@ function AdminAuditLog() {
     setLoading(true);
     setError("");
     try {
-      const result = await apiRequest<AuditLogSettingsData>(
-        "/admin/audit-log/settings",
-      );
-      setSettings(result);
-      setRetentionMonths(String(result.retentionMonths));
+      const [settingsResult, catalogResult] = await Promise.all([
+        apiRequest<AuditLogSettingsData>("/admin/audit-log/settings"),
+        apiRequest<AuditLogCatalogData>("/admin/audit-log/catalog"),
+      ]);
+      setSettings(settingsResult);
+      setCatalog(catalogResult);
+      setRetentionMonths(String(settingsResult.retentionMonths));
+      setDisabledCategories(settingsResult.disabledCategories ?? []);
+      setDisabledActions(settingsResult.disabledActions ?? []);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  function toggleAction(key: string) {
+    setDisabledActions((current) =>
+      current.includes(key)
+        ? current.filter((item) => item !== key)
+        : [...current, key],
+    );
+  }
+
+  function setCategoryEnabled(key: string, enabled: boolean) {
+    setDisabledCategories((current) =>
+      enabled ? current.filter((item) => item !== key) : [...current, key],
+    );
+  }
+
+  function setCategoryActionsEnabled(
+    keys: string[],
+    enabled: boolean,
+  ) {
+    setDisabledActions((current) =>
+      enabled
+        ? current.filter((item) => !keys.includes(item))
+        : Array.from(new Set([...current, ...keys])),
+    );
+  }
+
+  function actionEnabled(key: string): boolean {
+    return !disabledActions.includes(key);
+  }
+
+  function actionLabel(action: string): string | null {
+    if (!catalog) {
+      return null;
+    }
+    const exact = catalog.actions.find((item) => item.key === action);
+    if (exact) {
+      return exact.label;
+    }
+    const group = catalog.actions.find((item) =>
+      action.startsWith(`${item.key}.`),
+    );
+    return group?.label ?? null;
+  }
 
   useEffect(() => {
     if (tab === "logs") {
@@ -249,11 +300,18 @@ function AdminAuditLog() {
         "/admin/audit-log/settings",
         {
           method: "PATCH",
-          body: JSON.stringify({ retentionMonths: months }),
+          body: JSON.stringify({
+            retentionMonths: months,
+            disabledCategories,
+            disabledActions,
+          }),
         },
       );
       setSettings(result);
-      setNotice("مدت نگهداری ذخیره شد.");
+      setRetentionMonths(String(result.retentionMonths));
+      setDisabledCategories(result.disabledCategories ?? []);
+      setDisabledActions(result.disabledActions ?? []);
+      setNotice("تنظیمات تاریخچه ذخیره شد.");
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -525,6 +583,7 @@ function AdminAuditLog() {
                       <FragmentRow
                         key={row.id}
                         row={row}
+                        actionLabel={actionLabel(row.action)}
                         expanded={expanded === row.id}
                         onToggle={() =>
                           setExpanded((current) =>
@@ -548,60 +607,166 @@ function AdminAuditLog() {
           )}
         </Card>
       ) : (
-        <Card className="max-w-xl p-5">
-          <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-            <Settings2 className="size-4 text-brand" />
-            مدت نگهداری تاریخچه
-          </h3>
-          <p className="mb-4 text-xs text-muted-foreground">
-            رکوردهای قدیمی‌تر از این مدت به‌صورت خودکار پاک می‌شوند. این تنظیم روی
-            همه دسته‌ها اعمال می‌شود.
-          </p>
-          {loading ? (
-            <div className="flex justify-center py-8 text-muted-foreground">
-              <Loader2 className="size-6 animate-spin" />
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="retention-months" className="mb-1 block">
-                  مدت نگهداری (ماه)
-                </Label>
-                <Input
-                  id="retention-months"
-                  dir="ltr"
-                  inputMode="numeric"
-                  value={retentionMonths}
-                  onChange={(event) => setRetentionMonths(event.target.value)}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  بازه مجاز: ۱ تا ۱۲۰ ماه
-                  {settings?.updatedAt
-                    ? ` · آخرین به‌روزرسانی: ${formatDate(settings.updatedAt)}`
-                    : ""}
-                </p>
+        <div className="space-y-4">
+          <Card className="max-w-xl p-5">
+            <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+              <Settings2 className="size-4 text-brand" />
+              مدت نگهداری تاریخچه
+            </h3>
+            <p className="mb-4 text-xs text-muted-foreground">
+              رکوردهای قدیمی‌تر از این مدت به‌صورت خودکار پاک می‌شوند. این تنظیم
+              روی همه دسته‌ها اعمال می‌شود.
+            </p>
+            {loading ? (
+              <div className="flex justify-center py-8 text-muted-foreground">
+                <Loader2 className="size-6 animate-spin" />
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button disabled={busy} onClick={() => void saveSettings()}>
-                  {busy ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <History className="size-4" />
-                  )}
-                  ذخیره تنظیمات
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void runCleanup()}
-                >
-                  <Trash2 className="size-4" />
-                  پاک‌سازی فوری رکوردهای قدیمی
-                </Button>
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="retention-months" className="mb-1 block">
+                    مدت نگهداری (ماه)
+                  </Label>
+                  <Input
+                    id="retention-months"
+                    dir="ltr"
+                    inputMode="numeric"
+                    value={retentionMonths}
+                    onChange={(event) => setRetentionMonths(event.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    بازه مجاز: ۱ تا ۱۲۰ ماه
+                    {settings?.updatedAt
+                      ? ` · آخرین به‌روزرسانی: ${formatDate(settings.updatedAt)}`
+                      : ""}
+                  </p>
+                </div>
               </div>
+            )}
+          </Card>
+
+          <Card className="p-5">
+            <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+              <History className="size-4 text-brand" />
+              مواردی که ثبت می‌شوند
+            </h3>
+            <p className="mb-4 text-xs text-muted-foreground">
+              هر مورد یک خط جزییات فارسی در تاریخچه ثبت می‌کند. تیک هر مورد را
+              بردارید تا دیگر ثبت نشود؛ دسته‌ها را می‌توانید یک‌جا روشن/خاموش
+              کنید.
+            </p>
+            {loading ? (
+              <div className="flex justify-center py-8 text-muted-foreground">
+                <Loader2 className="size-6 animate-spin" />
+              </div>
+            ) : !catalog ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                فهرست موارد ثبت در دسترس نیست.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {catalog.categories.map((category) => {
+                  const actions = catalog.actions.filter(
+                    (item) => item.category === category.key,
+                  );
+                  const categoryEnabled = !disabledCategories.includes(
+                    category.key,
+                  );
+                  return (
+                    <div
+                      key={category.key}
+                      className="rounded-xl border border-border p-3"
+                    >
+                      <label className="flex cursor-pointer items-start gap-2">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={categoryEnabled}
+                          onChange={(event) => {
+                            const enabled = event.target.checked;
+                            setCategoryEnabled(category.key, enabled);
+                            if (actions.length > 0) {
+                              setCategoryActionsEnabled(
+                                actions.map((item) => item.key),
+                                enabled,
+                              );
+                            }
+                          }}
+                        />
+                        <span>
+                          <span className="block text-sm font-semibold">
+                            {category.label}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {category.description}
+                          </span>
+                        </span>
+                      </label>
+
+                      {actions.length > 0 ? (
+                        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-border/60 pt-3 sm:grid-cols-2">
+                          {actions.map((action) => {
+                            const enabled =
+                              categoryEnabled &&
+                              actionEnabled(action.key);
+                            return (
+                              <label
+                                key={action.key}
+                                className={
+                                  categoryEnabled
+                                    ? "flex cursor-pointer items-start gap-2"
+                                    : "flex cursor-not-allowed items-start gap-2 opacity-50"
+                                }
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="mt-0.5"
+                                  checked={enabled}
+                                  disabled={!categoryEnabled}
+                                  onChange={() => toggleAction(action.key)}
+                                />
+                                <span>
+                                  <span className="block text-xs font-medium">
+                                    {action.label}
+                                  </span>
+                                  <span className="block text-[11px] text-muted-foreground">
+                                    {action.description}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button
+                disabled={busy || loading}
+                onClick={() => void saveSettings()}
+              >
+                {busy ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <History className="size-4" />
+                )}
+                ذخیره تنظیمات
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy || loading}
+                onClick={() => void runCleanup()}
+              >
+                <Trash2 className="size-4" />
+                پاک‌سازی فوری رکوردهای قدیمی
+              </Button>
             </div>
-          )}
-        </Card>
+          </Card>
+        </div>
       )}
     </PanelLayout>
   );
@@ -609,11 +774,13 @@ function AdminAuditLog() {
 
 function FragmentRow({
   row,
+  actionLabel,
   expanded,
   onToggle,
   details,
 }: {
   row: AuditLogData;
+  actionLabel: string | null;
   expanded: boolean;
   onToggle: () => void;
   details: React.ReactNode;
@@ -630,7 +797,10 @@ function FragmentRow({
           </Badge>
         </td>
         <td className="p-2">
-          <code dir="ltr" className="text-xs text-muted-foreground">
+          {actionLabel ? (
+            <p className="text-xs font-medium">{actionLabel}</p>
+          ) : null}
+          <code dir="ltr" className="text-[11px] text-muted-foreground">
             {row.action}
           </code>
         </td>

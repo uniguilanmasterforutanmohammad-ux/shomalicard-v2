@@ -2,6 +2,11 @@ import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuditLogCategory, Prisma } from "../../generated/prisma/client";
 import {
+  AUDIT_LOG_ACTIONS,
+  AUDIT_LOG_CATEGORIES,
+  isActionDisabled,
+} from "./audit-log.catalog";
+import {
   QueryAuditLogDto,
   UpdateAuditLogSettingsDto,
 } from "./dto/audit-log.dto";
@@ -12,11 +17,14 @@ const MAX_METADATA = 2000;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const EXPORT_LIMIT = 50000;
 const TEHRAN_OFFSET = "+03:30";
+const SETTINGS_TTL_MS = 30_000;
 
 export interface AuditLogEntry {
   category?: AuditLogCategory;
   action: string;
   summary: string;
+  /** Always store this entry, even if its category/action is switched off. */
+  force?: boolean;
   actorId?: string | null;
   actorRole?: string | null;
   actorLabel?: string | null;
@@ -30,6 +38,12 @@ export interface AuditLogEntry {
   ip?: string | null;
   userAgent?: string | null;
   metadata?: unknown;
+}
+
+interface AuditLogSettingsShape {
+  retentionMonths: number;
+  disabledCategories: string[];
+  disabledActions: string[];
 }
 
 function truncate(value: string, max: number): string {
@@ -74,6 +88,10 @@ function csvCell(value: string): string {
 @Injectable()
 export class AuditLogService implements OnModuleInit {
   private readonly logger = new Logger(AuditLogService.name);
+  private settingsCache: {
+    value: AuditLogSettingsShape;
+    expiresAt: number;
+  } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -81,6 +99,7 @@ export class AuditLogService implements OnModuleInit {
     if (process.env.NODE_ENV === "test") {
       return;
     }
+    void this.loadSettingsCached().catch(() => undefined);
     void this.cleanupExpired().catch((error: unknown) => {
       this.logger.warn(`Audit log cleanup failed: ${String(error)}`);
     });
@@ -98,6 +117,13 @@ export class AuditLogService implements OnModuleInit {
    */
   async record(entry: AuditLogEntry): Promise<void> {
     try {
+      if (!entry.force) {
+        const category = entry.category ?? AuditLogCategory.SYSTEM;
+        const enabled = await this.shouldRecord(category, entry.action);
+        if (!enabled) {
+          return;
+        }
+      }
       await this.prisma.auditLog.create({
         data: {
           category: entry.category ?? AuditLogCategory.SYSTEM,
@@ -216,11 +242,90 @@ export class AuditLogService implements OnModuleInit {
   }
 
   async updateSettings(dto: UpdateAuditLogSettingsDto, adminId: string) {
-    await this.getSettings();
-    return this.prisma.auditLogSetting.update({
+    const current = await this.getSettings();
+    const updated = await this.prisma.auditLogSetting.update({
       where: { id: SETTING_ID },
-      data: { retentionMonths: dto.retentionMonths, updatedBy: adminId },
+      data: {
+        retentionMonths: dto.retentionMonths ?? current.retentionMonths,
+        disabledCategories:
+          dto.disabledCategories ?? current.disabledCategories,
+        disabledActions: dto.disabledActions ?? current.disabledActions,
+        updatedBy: adminId,
+      },
     });
+    this.settingsCache = {
+      value: this.normalizeSettings(updated),
+      expiresAt: Date.now() + SETTINGS_TTL_MS,
+    };
+    await this.record({
+      force: true,
+      category: AuditLogCategory.ADMIN,
+      action: "admin.audit-log.settings",
+      summary: `تنظیمات تاریخچهٔ سیستم به‌روزرسانی شد (نگهداری ${updated.retentionMonths} ماه، ${updated.disabledActions.length} اقدام غیرفعال)`,
+      actorId: adminId,
+      actorRole: "ADMIN",
+      targetType: "audit-log",
+      metadata: {
+        retentionMonths: updated.retentionMonths,
+        disabledCategories: updated.disabledCategories,
+        disabledActions: updated.disabledActions,
+      },
+    });
+    return updated;
+  }
+
+  /** Catalog of everything that can be recorded, for the admin settings UI. */
+  getCatalog() {
+    return {
+      categories: AUDIT_LOG_CATEGORIES,
+      actions: AUDIT_LOG_ACTIONS,
+    };
+  }
+
+  private normalizeSettings(row: {
+    retentionMonths: number;
+    disabledCategories: string[] | null;
+    disabledActions: string[] | null;
+  }): AuditLogSettingsShape {
+    return {
+      retentionMonths: row.retentionMonths,
+      disabledCategories: row.disabledCategories ?? [],
+      disabledActions: row.disabledActions ?? [],
+    };
+  }
+
+  private async loadSettingsCached(): Promise<AuditLogSettingsShape> {
+    const now = Date.now();
+    if (this.settingsCache && this.settingsCache.expiresAt > now) {
+      return this.settingsCache.value;
+    }
+    const row = await this.getSettings();
+    const value = this.normalizeSettings(row);
+    this.settingsCache = { value, expiresAt: now + SETTINGS_TTL_MS };
+    return value;
+  }
+
+  private async shouldRecord(
+    category: AuditLogCategory,
+    action: string,
+  ): Promise<boolean> {
+    try {
+      const settings = await this.loadSettingsCached();
+      if (settings.disabledCategories.includes(category)) {
+        return false;
+      }
+      // Requests are controlled at the category level only.
+      if (category === AuditLogCategory.REQUEST) {
+        return true;
+      }
+      if (isActionDisabled(settings.disabledActions, action)) {
+        return false;
+      }
+      return true;
+    } catch {
+      // Never let a settings lookup break logging; default to recording.
+      return true;
+    }
   }
 
   async cleanupExpired() {

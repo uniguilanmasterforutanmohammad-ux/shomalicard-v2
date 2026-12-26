@@ -16,6 +16,7 @@ import {
 import { Roles } from "../../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
+import { AuditLogCategory } from "../../generated/prisma/client";
 import { AuditLogService } from "./audit-log.service";
 import {
   QueryAuditLogDto,
@@ -53,6 +54,11 @@ export class AuditLogAdminController {
     return this.auditLog.getSettings();
   }
 
+  @Get("catalog")
+  catalog() {
+    return this.auditLog.getCatalog();
+  }
+
   @Patch("settings")
   updateSettings(
     @CurrentUser() user: AuthUser,
@@ -62,7 +68,21 @@ export class AuditLogAdminController {
   }
 
   @Post("cleanup")
-  cleanup() {
-    return this.auditLog.cleanupExpired();
+  async cleanup(@CurrentUser() user: AuthUser) {
+    const result = await this.auditLog.cleanupExpired();
+    await this.auditLog.record({
+      force: true,
+      category: AuditLogCategory.ADMIN,
+      action: "admin.audit-log.cleanup",
+      summary: `پاک‌سازی دستی تاریخچهٔ سیستم (${result.removed} رکورد قدیمی‌تر از ${result.retentionMonths} ماه)`,
+      actorId: user.sub,
+      actorRole: "ADMIN",
+      targetType: "audit-log",
+      metadata: {
+        removed: result.removed,
+        retentionMonths: result.retentionMonths,
+      },
+    });
+    return result;
   }
 }
