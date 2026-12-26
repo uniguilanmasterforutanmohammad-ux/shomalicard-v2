@@ -46,7 +46,6 @@ interface FormState {
   managerName: string;
   cityId: string;
   categoryId: string;
-  phone: string;
   description: string;
   coverUrl: string;
   logoUrl: string;
@@ -59,7 +58,6 @@ const EMPTY: FormState = {
   managerName: "",
   cityId: "",
   categoryId: "",
-  phone: "",
   description: "",
   coverUrl: "",
   logoUrl: "",
@@ -161,7 +159,6 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
           managerName: business.managerName ?? "",
           cityId: business.city?.id ?? "",
           categoryId: business.category?.id ?? "",
-          phone: business.phone ?? "",
           description: business.description ?? "",
           coverUrl: business.coverUrl ?? "",
           logoUrl: business.logoUrl ?? "",
@@ -297,9 +294,12 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
       if (form.managerName.trim().length < 2) return "نام مدیر (به مدیریت) الزامی است";
       if (!form.cityId) return "انتخاب شهر الزامی است";
       if (!form.categoryId) return "انتخاب دسته‌بندی الزامی است";
+      if (selectedPhones.length === 0) {
+        return "حداقل یک شماره موبایل تاییدشده را انتخاب کنید";
+      }
     }
     return "";
-  }, [step, form]);
+  }, [step, form, selectedPhones]);
 
   function next() {
     if (stepError) {
@@ -321,11 +321,7 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
     const socialLinks = Object.fromEntries(
       Object.entries(form.socialLinks).filter(([, value]) => value.trim()),
     );
-    const phones = selectedPhones.length
-      ? selectedPhones
-      : form.phone.trim()
-        ? [form.phone.trim()]
-        : [];
+    const phones = selectedPhones;
     const payload = {
       name: form.name.trim(),
       managerName: form.managerName.trim(),
@@ -445,7 +441,13 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
           </div>
           <div className="sm:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor="phone">شماره تماس</Label>
+              <div>
+                <Label>شماره تماس *</Label>
+                <p className="text-xs text-muted-foreground">
+                  فقط شماره‌های استعلام‌شده قابل انتخاب هستند؛ برای افزودن یا
+                  حذف، روی شماره کلیک کنید.
+                </p>
+              </div>
               <Button
                 type="button"
                 size="sm"
@@ -460,7 +462,7 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
               </Button>
             </div>
             {overview?.contacts.length ? (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {overview.contacts.map((contact) => {
                   const selected = selectedPhones.includes(contact.phone);
                   return (
@@ -468,39 +470,35 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
                       key={contact.id}
                       type="button"
                       onClick={() => togglePhone(contact.phone)}
+                      aria-pressed={selected}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs",
+                        "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-sm transition-colors",
                         selected
-                          ? "border-brand bg-accent text-accent-foreground"
-                          : "border-border text-muted-foreground hover:border-brand",
+                          ? "border-brand bg-accent font-medium text-accent-foreground"
+                          : "border-border bg-card text-foreground hover:border-brand hover:bg-accent/40",
                       )}
                     >
-                      {selected ? <Check className="size-3.5" /> : null}
+                      {selected ? (
+                        <Check className="size-4 text-brand" />
+                      ) : (
+                        <Plus className="size-4 text-muted-foreground" />
+                      )}
                       <span dir="ltr">{contact.phone}</span>
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-3 rounded-xl border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
                 هنوز شماره تاییدشده‌ای ندارید. با دکمهٔ «افزودن شماره» استعلام
-                شاهکار را انجام دهید.
+                شاهکار را انجام دهید تا شماره در این فهرست قابل انتخاب شود.
               </p>
             )}
-            <Input
-              id="phone"
-              dir="ltr"
-              inputMode="tel"
-              value={form.phone}
-              onChange={(event) => update("phone", event.target.value)}
-              placeholder="یا شماره دلخواه: 09123456789"
-              className="mt-2"
-            />
-            {selectedPhones.length ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {fa(selectedPhones.length)} شماره انتخاب شده است.
-              </p>
-            ) : null}
+            <p className="mt-2 text-xs text-muted-foreground">
+              {selectedPhones.length
+                ? `${fa(selectedPhones.length)} شماره انتخاب شده است.`
+                : "برای ادامه، حداقل یک شماره موبایل تاییدشده را انتخاب کنید."}
+            </p>
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="description">توضیحات</Label>

@@ -1095,6 +1095,7 @@ export class BusinessesService implements OnModuleInit {
   async create(ownerId: string, dto: CreateBusinessDto) {
     await this.assertRefs(dto.cityId, dto.categoryId);
     const phones = this.normalizePhones(dto.phones, dto.phone);
+    await this.assertVerifiedPhones(ownerId, phones);
     const licenseVerifiedAt = await this.resolveLicense(
       ownerId,
       dto.attachLicense,
@@ -1303,6 +1304,27 @@ export class BusinessesService implements OnModuleInit {
       list.push(phone.trim());
     }
     return Array.from(new Set(list)).slice(0, 10);
+  }
+
+  private async assertVerifiedPhones(
+    ownerId: string,
+    phones: string[],
+  ): Promise<void> {
+    if (phones.length === 0) {
+      throw new BadRequestException(
+        "حداقل یک شماره موبایل تاییدشده را انتخاب کنید",
+      );
+    }
+    const verified = await this.prisma.verifiedContact.findMany({
+      where: { userId: ownerId, phone: { in: phones } },
+      select: { phone: true },
+    });
+    const verifiedSet = new Set(verified.map((row) => row.phone));
+    if (phones.some((phone) => !verifiedSet.has(phone))) {
+      throw new BadRequestException(
+        "فقط شماره‌های تاییدشده قابل انتخاب هستند",
+      );
+    }
   }
 
   private async resolveLicense(
