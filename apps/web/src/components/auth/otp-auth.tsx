@@ -336,6 +336,11 @@ export function OtpAuth({
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
+                <p className="mt-2 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+                  ورود با ایمیل فقط برای کاربرانی فعال است که قبلاً ایمیل خود را
+                  در پروفایل ثبت کرده‌اند. اگر کاربر جدید هستید، ابتدا با شماره
+                  موبایل ثبت‌نام کنید.
+                </p>
               </div>
             )}
 

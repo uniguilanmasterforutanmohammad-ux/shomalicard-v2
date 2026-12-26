@@ -24,7 +24,7 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="ورود / ثبت‌نام"
-      subtitle="با شماره موبایل یا ایمیل و کد تأیید وارد شوید"
+      subtitle="با شماره موبایل ثبت‌نام و وارد شوید؛ ورود با ایمیل پس از ثبت ایمیل در پروفایل فعال می‌شود"
     >
       <OtpAuth defaultRole="USER" />
     </AuthShell>

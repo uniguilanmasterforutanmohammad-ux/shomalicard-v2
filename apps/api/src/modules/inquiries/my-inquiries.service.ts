@@ -6,7 +6,11 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { Prisma, WalletTransactionType } from "../../generated/prisma/client";
+import {
+  Prisma,
+  WalletTransactionStatus,
+  WalletTransactionType,
+} from "../../generated/prisma/client";
 import { PaypingService } from "../payments/payping.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { BusinessAccessService } from "../business-access/business-access.service";
@@ -341,6 +345,12 @@ export class MyInquiriesService {
       if (!settings.isEnabled) {
         await this.releaseOrder(order.id);
         throw new ForbiddenException("کیف پول در حال حاضر غیرفعال است");
+      }
+      if (!user.identityVerifiedAt || !user.nationalId) {
+        await this.releaseOrder(order.id);
+        throw new ForbiddenException(
+          "کیف پول پس از تایید کد ملی فعال می‌شود؛ ابتدا احراز هویت را تکمیل کنید",
+        );
       }
       const wallet = await this.wallet.getOrCreateWallet(userId);
       if (!wallet.isActive) {
@@ -981,6 +991,77 @@ export class MyInquiriesService {
         where: { orderId: input.orderId },
         data: { userId: input.existingUserId },
       });
+      await this.mergeWalletBalance(
+        tx,
+        input.currentUserId,
+        input.existingUserId,
+      );
+    });
+  }
+
+  private async mergeWalletBalance(
+    tx: Prisma.TransactionClient,
+    fromUserId: string,
+    toUserId: string,
+  ): Promise<void> {
+    const source = await tx.wallet.findUnique({
+      where: { userId: fromUserId },
+    });
+    if (!source || source.balance === 0) {
+      return;
+    }
+    const target =
+      (await tx.wallet.findUnique({ where: { userId: toUserId } })) ??
+      (await tx.wallet.create({ data: { userId: toUserId } }));
+    const amount = source.balance;
+    const now = new Date();
+    await tx.walletTransaction.create({
+      data: {
+        walletId: source.id,
+        userId: fromUserId,
+        type: WalletTransactionType.TRANSFER_OUT,
+        status: WalletTransactionStatus.COMPLETED,
+        amount: -amount,
+        balanceBefore: amount,
+        balanceAfter: 0,
+        reference: `MERGE-${fromUserId}-OUT`,
+        description: "انتقال موجودی کیف پول پس از ادغام حساب",
+        gateway: "WALLET",
+        metadata: {
+          merge: true,
+          direction: "out",
+          counterpartUserId: toUserId,
+        },
+        completedAt: now,
+      },
+    });
+    await tx.walletTransaction.create({
+      data: {
+        walletId: target.id,
+        userId: toUserId,
+        type: WalletTransactionType.TRANSFER_IN,
+        status: WalletTransactionStatus.COMPLETED,
+        amount,
+        balanceBefore: target.balance,
+        balanceAfter: target.balance + amount,
+        reference: `MERGE-${fromUserId}-IN`,
+        description: "انتقال موجودی کیف پول پس از ادغام حساب",
+        gateway: "WALLET",
+        metadata: {
+          merge: true,
+          direction: "in",
+          counterpartUserId: fromUserId,
+        },
+        completedAt: now,
+      },
+    });
+    await tx.wallet.update({
+      where: { id: source.id },
+      data: { balance: 0, version: { increment: 1 } },
+    });
+    await tx.wallet.update({
+      where: { id: target.id },
+      data: { balance: target.balance + amount, version: { increment: 1 } },
     });
   }
 

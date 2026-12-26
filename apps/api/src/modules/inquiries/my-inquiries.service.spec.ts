@@ -98,6 +98,8 @@ function createService() {
     id: "user-1",
     phone: "09120000000",
     fullName: "کاربر نمونه",
+    nationalId: "0012345678",
+    identityVerifiedAt: new Date("2026-01-01T00:00:00Z"),
   });
   prisma.inquiryRequest.findMany.mockResolvedValue(pendingRequests);
   prisma.inquiryOrder.findMany.mockResolvedValue([]);
@@ -170,6 +172,24 @@ describe("MyInquiriesService.startPayment", () => {
       "کیف پول در حال حاضر غیرفعال است",
     );
     expect(wallet.applyEntry).not.toHaveBeenCalled();
+  });
+
+  it("rejects wallet payment until the national ID is verified", async () => {
+    const { service, prisma, wallet, runOrder } = createService();
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      phone: "09120000000",
+      fullName: "کاربر نمونه",
+      nationalId: null,
+      identityVerifiedAt: null,
+    });
+    wallet.getSettings.mockResolvedValue({ isEnabled: true });
+
+    await expect(service.startPayment("user-1", "wallet")).rejects.toThrow(
+      "کیف پول پس از تایید کد ملی فعال می‌شود",
+    );
+    expect(wallet.applyEntry).not.toHaveBeenCalled();
+    expect(runOrder).not.toHaveBeenCalled();
   });
 });
 

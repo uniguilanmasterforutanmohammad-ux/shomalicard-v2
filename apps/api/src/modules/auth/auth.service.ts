@@ -28,6 +28,8 @@ import { OtpChannel, OtpDeliveryService } from "./otp-delivery.service";
 
 const OTP_TTL_SECONDS = 120;
 const OTP_MAX_ATTEMPTS = 5;
+const EMAIL_LOGIN_REQUIRES_PROFILE =
+  "ورود با ایمیل فقط برای کاربرانی ممکن است که ایمیل خود را در پروفایل ثبت کرده‌اند؛ ابتدا با شماره موبایل وارد شوید";
 
 export interface TokenUser {
   id: string;
@@ -232,6 +234,20 @@ export class AuthService {
       this.otpRequestIpLimit,
       this.otpRateWindowSeconds,
     );
+
+    // Email login is only available for accounts that already registered an
+    // email in their profile; first-time registration must use a phone number.
+    const existing = await this.prisma.user.findFirst({
+      where: { email: dto.email, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new UnauthorizedException(
+        dto.role === "ADMIN"
+          ? "ورود ادمین با این ایمیل مجاز نیست"
+          : EMAIL_LOGIN_REQUIRES_PROFILE,
+      );
+    }
 
     const channels: OtpChannel[] = [];
     const code = String(randomInt(10000, 100000));
@@ -461,8 +477,10 @@ export class AuthService {
   }
 
   /**
-   * Finds the account for a verified identifier (creating it on first login)
-   * and enforces the admin-role and suspension rules.
+   * Finds the account for a verified identifier (creating phone accounts on
+   * first login) and enforces the admin-role and suspension rules. Email login
+   * never creates an account: the email must already be registered in a
+   * profile via the authenticated email-change flow.
    */
   private async resolveAccount(
     role: string,
@@ -492,27 +510,23 @@ export class AuthService {
       throw new UnauthorizedException(adminError);
     }
 
-    const account =
-      user ??
-      (await this.prisma.user.create({
-        data:
-          identifier.field === "phone"
-            ? {
-                phone: identifier.value,
-                fullName: identifier.value,
-                role: "USER",
-                status: "ACTIVE",
-                phones: {
-                  create: { phone: identifier.value, isPrimary: true },
-                },
-              }
-            : {
-                email: identifier.value,
-                fullName: identifier.value,
-                role: "USER",
-                status: "ACTIVE",
-              },
-      }));
+    let account = user;
+    if (!account) {
+      if (identifier.field === "email") {
+        throw new UnauthorizedException(EMAIL_LOGIN_REQUIRES_PROFILE);
+      }
+      account = await this.prisma.user.create({
+        data: {
+          phone: identifier.value,
+          fullName: identifier.value,
+          role: "USER",
+          status: "ACTIVE",
+          phones: {
+            create: { phone: identifier.value, isPrimary: true },
+          },
+        },
+      });
+    }
 
     if (account.status === "SUSPENDED") {
       throw new UnauthorizedException("حساب کاربری شما مسدود شده است");
