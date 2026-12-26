@@ -126,14 +126,19 @@ export class MyInquiriesService {
 
   async addIdentity(
     userId: string,
-    input: { nationalCode: string; birthDate: string },
+    input: { nationalCode: string; birthDate: string; phone?: string },
   ) {
     const user = await this.requireUser(userId);
     if (user.identityVerifiedAt) {
       throw new BadRequestException("هویت شما قبلاً تایید شده است");
     }
-    if (!user.phone) {
-      throw new BadRequestException("شماره موبایل حساب یافت نشد");
+    // Email-registered users have no phone yet; collect one here (no OTP) so
+    // Shahkar can match it against the national ID.
+    const mobile = user.phone ?? input.phone ?? null;
+    if (!mobile) {
+      throw new BadRequestException(
+        "شماره موبایل برای استعلام شاهکار الزامی است",
+      );
     }
     const birthDate = input.birthDate.replace(/-/g, "/");
     const prices = await this.getPrices();
@@ -155,6 +160,7 @@ export class MyInquiriesService {
           input: {
             nationalCode: input.nationalCode,
             birthDate,
+            mobile,
           } as unknown as Prisma.InputJsonValue,
           price: prices.identity,
         },
@@ -166,7 +172,7 @@ export class MyInquiriesService {
           nationalId: input.nationalCode,
           input: {
             nationalCode: input.nationalCode,
-            mobile: user.phone,
+            mobile,
           } as unknown as Prisma.InputJsonValue,
           price: prices.shahkar,
         },
@@ -652,6 +658,7 @@ export class MyInquiriesService {
     const input = request.input as {
       nationalCode: string;
       birthDate: string;
+      mobile?: string;
     };
     const res = await this.provider.runIdentity(
       input.nationalCode,
@@ -677,7 +684,8 @@ export class MyInquiriesService {
           result: res.raw,
         };
       }
-      if (!user.phone) {
+      const mergePhone = user.phone ?? input.mobile ?? null;
+      if (!mergePhone) {
         return {
           status: "FAILED",
           message: "شماره موبایل برای افزودن به حساب یافت نشد",
@@ -687,7 +695,7 @@ export class MyInquiriesService {
       await this.mergeIntoExisting({
         currentUserId: effectiveUserId,
         existingUserId: existing.id,
-        phone: user.phone,
+        phone: mergePhone,
         nationalCode: input.nationalCode,
         birthDate: input.birthDate,
         identity: res,
@@ -733,6 +741,7 @@ export class MyInquiriesService {
   private async executeShahkar(
     request: { id: string; input: unknown },
     user: {
+      phone: string | null;
       nationalId: string | null;
       identityVerifiedAt: Date | null;
     },
@@ -770,6 +779,24 @@ export class MyInquiriesService {
       update: { userId: effectiveUserId },
       create: { userId: effectiveUserId, phone: input.mobile },
     });
+    // Email-registered users start without a primary phone; promote the
+    // Shahkar-verified number once it is confirmed to belong to the national ID.
+    if (!user.phone) {
+      const taken = await this.prisma.user.findFirst({
+        where: {
+          phone: input.mobile,
+          NOT: { id: effectiveUserId },
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!taken) {
+        await this.prisma.user.update({
+          where: { id: effectiveUserId },
+          data: { phone: input.mobile },
+        });
+      }
+    }
     return { status: "SUCCESS", message: res.message, result: res.raw };
   }
 
@@ -887,7 +914,7 @@ export class MyInquiriesService {
         where: { id: input.currentUserId },
         select: { phone: true },
       });
-      if (current?.phone === input.phone) {
+      if (current && (current.phone === input.phone || !current.phone)) {
         await tx.user.update({
           where: { id: input.currentUserId },
           data: { phone: null, deletedAt: new Date() },

@@ -55,7 +55,13 @@ const pendingRequests = [
 function createService() {
   const prisma = {
     user: { findFirst: jest.fn() },
-    inquiryRequest: { findMany: jest.fn(), updateMany: jest.fn() },
+    inquiryRequest: {
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      createMany: jest.fn().mockResolvedValue({ count: 2 }),
+    },
+    inquiryService: { findMany: jest.fn().mockResolvedValue([]) },
     inquiryOrder: {
       findMany: jest.fn(),
       create: jest.fn(),
@@ -164,5 +170,83 @@ describe("MyInquiriesService.startPayment", () => {
       "کیف پول در حال حاضر غیرفعال است",
     );
     expect(wallet.applyEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe("MyInquiriesService.addIdentity", () => {
+  function createIdentityService(user: {
+    phone: string | null;
+    identityVerifiedAt: Date | null;
+  }) {
+    const { service, prisma } = createService();
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      phone: user.phone,
+      nationalId: null,
+      identityVerifiedAt: user.identityVerifiedAt,
+    });
+    const getOverview = jest.fn().mockResolvedValue({ identityVerified: false });
+    (service as unknown as { getOverview: typeof getOverview }).getOverview =
+      getOverview;
+    return { service, prisma, getOverview };
+  }
+
+  it("collects a mobile for email-only users and uses it for Shahkar", async () => {
+    const { service, prisma } = createIdentityService({
+      phone: null,
+      identityVerifiedAt: null,
+    });
+
+    await service.addIdentity("user-1", {
+      nationalCode: "0012345678",
+      birthDate: "1370/01/01",
+      phone: "09123456789",
+    });
+
+    expect(prisma.inquiryRequest.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          type: "SHAHKAR",
+          input: expect.objectContaining({ mobile: "09123456789" }),
+        }),
+      ]),
+    });
+  });
+
+  it("rejects email-only users without a mobile", async () => {
+    const { service, prisma } = createIdentityService({
+      phone: null,
+      identityVerifiedAt: null,
+    });
+
+    await expect(
+      service.addIdentity("user-1", {
+        nationalCode: "0012345678",
+        birthDate: "1370/01/01",
+      }),
+    ).rejects.toThrow("شماره موبایل برای استعلام شاهکار الزامی است");
+    expect(prisma.inquiryRequest.createMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the account phone for users who already have one", async () => {
+    const { service, prisma } = createIdentityService({
+      phone: "09120000000",
+      identityVerifiedAt: null,
+    });
+
+    await service.addIdentity("user-1", {
+      nationalCode: "0012345678",
+      birthDate: "1370/01/01",
+      phone: "09199999999",
+    });
+
+    expect(prisma.inquiryRequest.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          type: "SHAHKAR",
+          input: expect.objectContaining({ mobile: "09120000000" }),
+        }),
+      ]),
+    });
   });
 });

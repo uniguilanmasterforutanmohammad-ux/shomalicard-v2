@@ -41,6 +41,7 @@ import {
 } from "@/lib/api";
 import { useCurrentUser } from "@/lib/use-session";
 import { isValidCardNumber } from "@/lib/card-number";
+import { normalizeIranMobile } from "@/lib/phone";
 import { fa, formatToman } from "@/lib/utils";
 
 type ModalKind = "identity" | "phone" | "card" | "license" | null;
@@ -149,6 +150,8 @@ function MyInquiries() {
     [overview],
   );
 
+  const hasPhone = Boolean(overview?.user.phone);
+
   const walletBalance = wallet?.wallet.balance ?? 0;
   const walletUsable = Boolean(wallet?.effectiveActive);
 
@@ -201,11 +204,16 @@ function MyInquiries() {
     setNotice("");
     try {
       if (modal === "identity") {
+        const payload: { nationalCode: string; birthDate: string; phone?: string } =
+          { nationalCode, birthDate };
+        if (!hasPhone) {
+          payload.phone = phone;
+        }
         const data = await apiRequest<MyInquiriesOverview>(
           "/me/inquiries/identity",
           {
             method: "POST",
-            body: JSON.stringify({ nationalCode, birthDate }),
+            body: JSON.stringify(payload),
           },
         );
         setOverview(data);
@@ -312,7 +320,9 @@ function MyInquiries() {
 
   const canSubmit =
     modal === "identity"
-      ? nationalCode.trim().length > 0 && Boolean(birthDate)
+      ? nationalCode.trim().length > 0 &&
+        Boolean(birthDate) &&
+        (hasPhone || normalizeIranMobile(phone) !== null)
       : modal === "phone"
         ? phone.trim().length > 0
         : modal === "card"
@@ -405,8 +415,9 @@ function MyInquiries() {
                     </div>
                   ) : (
                     <p className="mt-1 text-sm text-muted-foreground">
-                      برای استفاده از امکانات، ابتدا کد ملی و تاریخ تولد خود را
-                      ثبت و استعلام کنید.
+                      {hasPhone
+                        ? "برای استفاده از امکانات، ابتدا کد ملی و تاریخ تولد خود را ثبت و استعلام کنید."
+                        : "برای استفاده از امکانات، ابتدا کد ملی، تاریخ تولد و شماره موبایل خود را ثبت و استعلام کنید."}
                     </p>
                   )}
                 </div>
@@ -822,9 +833,26 @@ function MyInquiries() {
                       onChange={setBirthDate}
                     />
                   </div>
+                  {!hasPhone ? (
+                    <div>
+                      <Label htmlFor="inq-identity-phone">شماره موبایل</Label>
+                      <Input
+                        id="inq-identity-phone"
+                        dir="ltr"
+                        inputMode="tel"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                        placeholder="09123456789"
+                      />
+                      <p className="mt-2 rounded-lg bg-warning/10 px-2 py-1.5 text-xs text-warning">
+                        شماره موبایل باید متعلق به کد ملی باشد.
+                      </p>
+                    </div>
+                  ) : null}
                   <p className="text-xs text-muted-foreground">
-                    با ثبت این مورد، استعلام هویتی و شاهکار برای شماره فعلی شما
-                    به لیست پرداخت اضافه می‌شود.
+                    {hasPhone
+                      ? "با ثبت این مورد، استعلام هویتی و شاهکار برای شماره فعلی شما به لیست پرداخت اضافه می‌شود."
+                      : "با ثبت این مورد، استعلام هویتی و شاهکار برای شماره موبایلی که وارد می‌کنید به لیست پرداخت اضافه می‌شود."}
                   </p>
                 </>
               ) : modal === "phone" ? (
