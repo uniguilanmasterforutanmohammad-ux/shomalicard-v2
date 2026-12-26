@@ -87,7 +87,7 @@ export function UserActivity({ currentUserId }: { currentUserId: string }) {
   const activeTab = tabs.find((item) => item.key === tab)!;
 
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader>
         <CardTitle>فعالیت‌های من</CardTitle>
       </CardHeader>
@@ -135,7 +135,7 @@ export function UserActivity({ currentUserId }: { currentUserId: string }) {
               موردی ثبت نشده است.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3">
               {businesses.map((business) => (
                 <Link
                   key={business.id}
@@ -172,7 +172,7 @@ export function UserActivity({ currentUserId }: { currentUserId: string }) {
             موردی ثبت نشده است.
           </p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4">
             {posts.map((post) => (
               <PostCard
                 key={post.id}

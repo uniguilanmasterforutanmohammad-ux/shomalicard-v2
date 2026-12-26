@@ -8,19 +8,21 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Plus,
   Store,
   Wallet,
   X,
 } from "lucide-react";
 import { logout } from "@/lib/api";
 import { displayNameForUser, useSession } from "@/lib/use-session";
-import { formatToman } from "@/lib/utils";
+import { cn, formatToman } from "@/lib/utils";
 import { NotificationBell } from "../notifications/notification-bell";
 import { Avatar } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { SiteAnnouncementBanner } from "./site-announcement-banner";
 import { PublicBottomNav } from "./public-bottom-nav";
+import { WalletChip } from "./wallet-chip";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -77,14 +79,15 @@ export function SiteHeader() {
             <>
               {!isAdmin ? (
                 <Link
-                  href="/dashboard/wallet"
-                  aria-label="کیف پول"
-                  title="کیف پول"
+                  href="/business/new"
+                  aria-label="ساخت کسب‌وکار جدید"
+                  title="ساخت کسب‌وکار جدید"
                   className="hidden size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
                 >
-                  <Wallet className="size-4" strokeWidth={1.75} />
+                  <Plus className="size-4" strokeWidth={1.75} />
                 </Link>
               ) : null}
+              <WalletChip balance={user.wallet?.balance} />
               {isAdmin ? (
                 <Link href="/admin" className="hidden sm:block">
                   <Button size="sm" variant="outline">
@@ -129,7 +132,7 @@ export function SiteHeader() {
                 disabled={loggingOut}
                 title="خروج"
                 aria-label="خروج"
-                className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+                className="hidden size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60 sm:inline-flex"
               >
                 <LogOut className="size-4" strokeWidth={1.75} />
               </button>
@@ -179,6 +182,14 @@ export function SiteHeader() {
                 ) : (
                   <>
                     <Link
+                      href="/business/new"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted"
+                    >
+                      <Plus className="size-4" strokeWidth={1.75} />
+                      ساخت کسب‌وکار جدید
+                    </Link>
+                    <Link
                       href="/dashboard"
                       onClick={() => setOpen(false)}
                       className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted"
@@ -194,23 +205,31 @@ export function SiteHeader() {
                       <Store className="size-4" strokeWidth={1.75} />
                       ورود به پنل کسب‌وکار
                     </Link>
-                    <Link
-                      href="/dashboard/wallet"
-                      onClick={() => setOpen(false)}
-                      className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Wallet className="size-4" strokeWidth={1.75} />
-                        کیف پول
-                      </span>
-                      {user.wallet ? (
-                        <span className="text-xs text-muted-foreground">
-                          {formatToman(user.wallet.balance)}
-                        </span>
-                      ) : null}
-                    </Link>
                   </>
                 )}
+                <Link
+                  href="/dashboard/wallet"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted"
+                >
+                  <span className="flex items-center gap-2">
+                    <Wallet className="size-4" strokeWidth={1.75} />
+                    کیف پول
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-semibold",
+                      (user.wallet?.balance ?? 0) > 0
+                        ? "text-success"
+                        : (user.wallet?.balance ?? 0) < 0
+                          ? "text-destructive"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {(user.wallet?.balance ?? 0) > 0 ? "+" : ""}
+                    {formatToman(user.wallet?.balance ?? 0)}
+                  </span>
+                </Link>
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
                   <Link
                     href={avatarHref}

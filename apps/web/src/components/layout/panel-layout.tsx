@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Briefcase } from "lucide-react";
+import { Briefcase, Plus } from "lucide-react";
 import { Avatar } from "../ui/avatar";
 import { NotificationBell } from "../notifications/notification-bell";
 import { ThemeToggle } from "../ui/theme-toggle";
@@ -9,7 +9,9 @@ import { LogoutButton } from "./logout-button";
 import { PanelNav } from "./panel-nav";
 import { PanelSwitch } from "./panel-switch";
 import { SiteAnnouncementBanner } from "./site-announcement-banner";
+import { WalletChip } from "./wallet-chip";
 import { useBusinessAccess } from "@/lib/business-access";
+import { useSession } from "@/lib/use-session";
 
 export function PanelLayout({
   variant,
@@ -31,6 +33,7 @@ export function PanelLayout({
   const access = useBusinessAccess(
     variant === "business" ? businessId : undefined,
   );
+  const { user } = useSession();
 
   return (
     <div className="min-h-dvh bg-background">
@@ -56,6 +59,17 @@ export function PanelLayout({
             ) : null}
             <NotificationBell />
             <ThemeToggle />
+            {variant !== "admin" ? (
+              <Link
+                href="/business/new"
+                aria-label="ساخت کسب‌وکار جدید"
+                title="ساخت کسب‌وکار جدید"
+                className="hidden size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+              >
+                <Plus className="size-4" strokeWidth={1.75} />
+              </Link>
+            ) : null}
+            <WalletChip balance={user?.wallet?.balance} />
             <LogoutButton />
             <div className="hidden items-center gap-2 sm:flex">
               <Avatar name={userName} className="size-9" />
