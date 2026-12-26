@@ -311,6 +311,7 @@ const PATH_AREAS: Array<[RegExp, string]> = [
   [/^\/api\/me\/wallet/, "کیف پول کاربر"],
   [/^\/api\/me\/messages/, "پیام‌های کاربر"],
   [/^\/api\/me/, "اطلاعات کاربر"],
+  [/^\/api\/users\/me/, "پروفایل کاربر"],
   [/^\/api\/admin\/audit-log/, "تاریخچهٔ سیستم"],
   [/^\/api\/admin/, "پنل مدیریت"],
   [/^\/api\/business/, "کسب‌وکار"],
