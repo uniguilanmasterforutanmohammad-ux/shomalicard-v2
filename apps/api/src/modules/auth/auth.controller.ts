@@ -24,6 +24,11 @@ import { VerifyOtpDto } from "./dto/verify-otp.dto";
 
 type CsrfRequest = Request & { csrfToken?: string };
 
+function readUserAgent(req: Request): string | null {
+  const value = req.headers["user-agent"];
+  return typeof value === "string" ? value : null;
+}
+
 @Controller("auth")
 export class AuthController {
   constructor(
@@ -47,7 +52,11 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.verifyOtp(dto, req.ip ?? "unknown");
+    const result = await this.auth.verifyOtp(
+      dto,
+      req.ip ?? "unknown",
+      readUserAgent(req),
+    );
     this.cookies.setAuthCookies(res, result.tokens);
     return { user: result.user };
   }
@@ -63,7 +72,11 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.verifyEmailOtp(dto, req.ip ?? "unknown");
+    const result = await this.auth.verifyEmailOtp(
+      dto,
+      req.ip ?? "unknown",
+      readUserAgent(req),
+    );
     this.cookies.setAuthCookies(res, result.tokens);
     return { user: result.user };
   }
@@ -73,7 +86,11 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.refresh(readCookie(req, REFRESH_COOKIE));
+    const result = await this.auth.refresh(
+      readCookie(req, REFRESH_COOKIE),
+      req.ip ?? null,
+      readUserAgent(req),
+    );
     this.cookies.setAuthCookies(res, result.tokens);
     return { user: result.user };
   }

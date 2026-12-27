@@ -78,17 +78,27 @@ function createService() {
     sendEmailOtp: jest.fn().mockResolvedValue(undefined),
   };
   const auditLog = { record: jest.fn().mockResolvedValue(undefined) };
+  const sessions = {
+    listSessions: jest.fn().mockResolvedValue([]),
+    revokeSession: jest.fn().mockResolvedValue(true),
+    revokeAll: jest.fn().mockResolvedValue(undefined),
+    saveRefresh: jest.fn().mockResolvedValue(undefined),
+    getRefresh: jest.fn(),
+    removeRefresh: jest.fn().mockResolvedValue(undefined),
+    isBlocked: jest.fn().mockResolvedValue(false),
+    hasSession: jest.fn().mockResolvedValue(true),
+  };
   const config = { get: () => undefined } as unknown as ConfigService;
   const service = new AuthService(
     prisma as unknown as PrismaService,
     {} as JwtService,
     redis as unknown as RedisService,
-    {} as SessionStore,
+    sessions as unknown as SessionStore,
     otpDelivery as unknown as OtpDeliveryService,
     auditLog as never,
     config,
   );
-  return { service, prisma, redis, otpDelivery, auditLog };
+  return { service, prisma, redis, otpDelivery, auditLog, sessions };
 }
 
 describe("AuthService email login", () => {
@@ -127,6 +137,56 @@ describe("AuthService email login", () => {
     expect(otpDelivery.sendEmailOtp).toHaveBeenCalledWith(
       "known@example.com",
       expect.any(String),
+    );
+  });
+});
+
+describe("AuthService sessions", () => {
+  it("marks the current session when listing sessions", async () => {
+    const { service, sessions } = createService();
+    sessions.listSessions.mockResolvedValue([
+      {
+        sid: "sid-1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        lastUsedAt: "2026-01-01T00:00:00.000Z",
+        ip: "1.1.1.1",
+        userAgent: "UA-1",
+      },
+      {
+        sid: "sid-2",
+        createdAt: "2026-01-02T00:00:00.000Z",
+        lastUsedAt: "2026-01-02T00:00:00.000Z",
+        ip: "2.2.2.2",
+        userAgent: "UA-2",
+      },
+    ]);
+
+    const result = await service.listSessions("user-1", "sid-2");
+
+    expect(result.find((item) => item.sid === "sid-2")?.isCurrent).toBe(true);
+    expect(result.find((item) => item.sid === "sid-1")?.isCurrent).toBe(false);
+  });
+
+  it("revokes a single session and records an audit entry", async () => {
+    const { service, sessions, auditLog } = createService();
+    sessions.revokeSession.mockResolvedValue(true);
+
+    await service.revokeSession("user-1", "sid-1");
+
+    expect(sessions.revokeSession).toHaveBeenCalledWith("user-1", "sid-1");
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "auth.session.revoke" }),
+    );
+  });
+
+  it("revokes every session for the user", async () => {
+    const { service, sessions, auditLog } = createService();
+
+    await service.revokeAllSessions("user-1");
+
+    expect(sessions.revokeAll).toHaveBeenCalledWith("user-1");
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "auth.session.revoke_all" }),
     );
   });
 });

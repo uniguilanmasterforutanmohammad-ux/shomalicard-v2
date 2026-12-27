@@ -13,6 +13,7 @@ interface JwtPayload {
   email: string;
   role: string;
   name?: string;
+  sid?: string;
   typ?: string;
 }
 
@@ -48,11 +49,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (await this.sessions.isBlocked(payload.sub)) {
       throw new UnauthorizedException("حساب کاربری شما مسدود شده است");
     }
+    // Access tokens issued after session tracking carry a session id; if that
+    // session was revoked (logout / "log out of all"), reject immediately
+    // instead of waiting for the access token to expire.
+    if (payload.sid && !(await this.sessions.hasSession(payload.sub, payload.sid))) {
+      throw new UnauthorizedException("نشست شما پایان یافته است");
+    }
     return {
       sub: payload.sub,
       email: payload.email,
       role: payload.role,
       name: payload.name,
+      sid: payload.sid,
     };
   }
 }

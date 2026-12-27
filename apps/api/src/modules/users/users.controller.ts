@@ -1,18 +1,22 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
   Patch,
   Post,
   Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import {
   CurrentUser,
   type AuthUser,
 } from "../../common/decorators/current-user.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { AuthCookiesService } from "../auth/auth-cookies.service";
 import { AuthService } from "../auth/auth.service";
 import { RequestEmailChangeOtpDto } from "./dto/request-email-change-otp.dto";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
@@ -25,6 +29,7 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly auth: AuthService,
+    private readonly cookies: AuthCookiesService,
   ) {}
 
   @Get("me")
@@ -63,5 +68,33 @@ export class UsersController {
       req.ip ?? "unknown",
     );
     return this.users.getProfile(user.sub);
+  }
+
+  @Get("me/sessions")
+  sessions(@CurrentUser() user: AuthUser) {
+    return this.auth.listSessions(user.sub, user.sid);
+  }
+
+  @Delete("me/sessions/:sid")
+  async revokeSession(
+    @CurrentUser() user: AuthUser,
+    @Param("sid") sid: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.auth.revokeSession(user.sub, sid);
+    if (user.sid && sid === user.sid) {
+      this.cookies.clearAuthCookies(res);
+    }
+    return { success: true };
+  }
+
+  @Delete("me/sessions")
+  async revokeAllSessions(
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.auth.revokeAllSessions(user.sub);
+    this.cookies.clearAuthCookies(res);
+    return { success: true };
   }
 }

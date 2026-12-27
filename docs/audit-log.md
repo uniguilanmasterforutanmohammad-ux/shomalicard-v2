@@ -42,7 +42,7 @@
    هم ثبت می‌شوند. مسیر `/api/health*` برای جلوگیری از نویز مستثنی است.
 2. **رویدادهای دامنه** (با `AuditLogService.record`):
    - احراز هویت: `auth.register`، `auth.login`، `auth.logout`،
-     `auth.email.register`.
+     `auth.email.register`، `auth.session.revoke`، `auth.session.revoke_all`.
    - کاربر: `user.profile.update`.
    - کیف پول: `wallet.topup.request`، `wallet.topup.complete`،
      `wallet.transfer`، `wallet.settings.update`، `wallet.admin.status` و

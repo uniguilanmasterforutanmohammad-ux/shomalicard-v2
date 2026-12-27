@@ -21,7 +21,7 @@ export const AUDIT_LOG_CATEGORIES: AuditLogCategoryDefinition[] = [
   {
     key: AuditLogCategory.AUTH,
     label: "ورود و ثبت‌نام",
-    description: "ثبت‌نام، ورود، خروج و ثبت ایمیل در پروفایل",
+    description: "ثبت‌نام، ورود، خروج، نشست‌ها و ثبت ایمیل در پروفایل",
   },
   {
     key: AuditLogCategory.USER,
@@ -101,6 +101,18 @@ export const AUDIT_LOG_ACTIONS: AuditLogActionDefinition[] = [
     category: AuditLogCategory.AUTH,
     label: "ثبت ایمیل در پروفایل",
     description: "تأیید و ذخیرهٔ ایمیل برای ورود با ایمیل",
+  },
+  {
+    key: "auth.session.revoke",
+    category: AuditLogCategory.AUTH,
+    label: "خروج از یک نشست",
+    description: "پایان دادن به یک نشست فعال کاربر از صفحهٔ نشست‌های من",
+  },
+  {
+    key: "auth.session.revoke_all",
+    category: AuditLogCategory.AUTH,
+    label: "خروج از همهٔ نشست‌ها",
+    description: "پایان دادن به تمام نشست‌های فعال کاربر",
   },
 
   // USER

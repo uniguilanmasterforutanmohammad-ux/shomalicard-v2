@@ -177,17 +177,33 @@
 | `sc_csrf` | توکن CSRF (64 hex) | `/` | ❌ (JS باید بخواند) | در پروداکشن | `lax` | ۲۴ ساعت |
 
 - در صورت تنظیم `AUTH_COOKIE_DOMAIN`، به همهٔ کوکی‌ها اضافه می‌شود.
-- **اکسس‌توکن:** HS256، payload `{ sub, email, role, typ:"access", jti }`.
+- **اکسس‌توکن:** HS256، payload
+  `{ sub, email, role, typ:"access", jti, sid }`.
 - **رفرش‌توکن:** کلید جدا (`JWT_REFRESH_SECRET`)، payload
-  `{ sub, role, typ:"refresh", jti }`.
-- رکورد رفرش در Redis: `refresh:{jti}` = `{ userId, hash(refreshToken) }`،
+  `{ sub, role, typ:"refresh", jti, sid }`.
+- `sid` شناسهٔ پایدار یک **نشست** (دستگاه/مرورگر) است؛ در چرخش توکن ثابت
+  می‌ماند تا نشست‌ها قابل فهرست‌شدن و ابطال جداگانه باشند.
+- رکورد رفرش در Redis: `refresh:{jti}` =
+  `{ userId, hash(refreshToken), sid, createdAt, lastUsedAt, ip, userAgent }`،
   و مجموعه `refresh:user:{userId}` شامل jtiها.
+- **ابطال فوری نشست:** `JwtStrategy` در هر درخواست بررسی می‌کند که `sid`
+  اکسس‌توکن هنوز در `refresh:user:{userId}` باشد؛ اگر نشست باطل شده باشد
+  پاسخ `401` برمی‌گردد (بدون نیاز به انتظار برای انقضای اکسس‌توکن).
 - **چرخش (Rotation):** در هر `POST /api/auth/refresh` توکن قدیمی حذف و جفت
   جدید صادر می‌شود. اگر توکنی که قبلاً استفاده شده دوباره بیاید →
   `revokeAll(userId)` همهٔ نشست‌ها باطل می‌شود.
 - `POST /api/auth/logout` توکن رفرش را باطل و کوکی‌ها را پاک می‌کند.
 - مسیرهای نشست: `GET /api/auth/me`، `POST /api/auth/refresh`،
   `POST /api/auth/logout`، `GET /api/auth/csrf`.
+- **نشست‌های من (کاربر):**
+  - `GET /api/users/me/sessions` فهرست نشست‌های فعال کاربر را با
+    `createdAt`، `lastUsedAt`، `ip`، `userAgent` و نشان `isCurrent` برمی‌گرداند.
+  - `DELETE /api/users/me/sessions/:sid` یک نشست را باطل می‌کند؛ اگر نشست
+    فعلی باشد کوکی‌های احراز هویت هم پاک می‌شوند.
+  - `DELETE /api/users/me/sessions` همهٔ نشست‌های کاربر را باطل و کوکی‌ها را
+    پاک می‌کند.
+  - ابطال‌ها با رویدادهای `auth.session.revoke` و `auth.session.revoke_all`
+    در تاریخچهٔ سیستم ثبت می‌شوند.
 
 ---
 

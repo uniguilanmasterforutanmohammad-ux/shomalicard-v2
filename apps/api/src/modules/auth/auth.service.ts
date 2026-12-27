@@ -16,7 +16,11 @@ import {
   randomUUID,
   timingSafeEqual,
 } from "node:crypto";
-import { SessionStore } from "../../common/auth/session.store";
+import {
+  SessionContext,
+  SessionInfo,
+  SessionStore,
+} from "../../common/auth/session.store";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { RedisService } from "../../common/redis/redis.service";
 import { AuditLogCategory, Prisma } from "../../generated/prisma/client";
@@ -47,6 +51,10 @@ export interface AuthTokens {
 export interface AuthResult {
   user: TokenUser;
   tokens: AuthTokens;
+}
+
+export interface UserSession extends SessionInfo {
+  isCurrent: boolean;
 }
 
 export interface RequestOtpResult {
@@ -183,7 +191,11 @@ export class AuthService {
     };
   }
 
-  async verifyOtp(dto: VerifyOtpDto, ip: string): Promise<AuthResult> {
+  async verifyOtp(
+    dto: VerifyOtpDto,
+    ip: string,
+    userAgent?: string | null,
+  ): Promise<AuthResult> {
     await this.enforceRateLimit(
       `otp:verify:ip:${ip}`,
       this.otpVerifyIpLimit,
@@ -198,7 +210,7 @@ export class AuthService {
       "ورود ادمین با این شماره مجاز نیست",
     );
 
-    return this.finalizeLogin(account);
+    return this.finalizeLogin(account, { ip, userAgent });
   }
 
   /**
@@ -209,6 +221,7 @@ export class AuthService {
     dto: VerifyOtpDto,
     ip: string,
     profile: JoinProfile,
+    userAgent?: string | null,
   ): Promise<AuthResult> {
     await this.enforceRateLimit(
       `otp:verify:ip:${ip}`,
@@ -219,7 +232,7 @@ export class AuthService {
     await this.consumeOtp(dto.role, dto.phone, dto.code);
 
     const account = await this.resolveAccountByNationalId(profile);
-    return this.finalizeLogin(account);
+    return this.finalizeLogin(account, { ip, userAgent });
   }
 
   async requestEmailOtp(
@@ -283,6 +296,7 @@ export class AuthService {
   async verifyEmailOtp(
     dto: VerifyEmailOtpDto,
     ip: string,
+    userAgent?: string | null,
   ): Promise<AuthResult> {
     await this.enforceRateLimit(
       `otp:verify:ip:${ip}`,
@@ -298,7 +312,7 @@ export class AuthService {
       "ورود ادمین با این ایمیل مجاز نیست",
     );
 
-    return this.finalizeLogin(account);
+    return this.finalizeLogin(account, { ip, userAgent });
   }
 
   /**
@@ -659,7 +673,7 @@ export class AuthService {
     email: string | null;
     fullName: string;
     role: string;
-  }): Promise<AuthResult> {
+  }, context?: SessionContext): Promise<AuthResult> {
     await this.prisma.user.update({
       where: { id: account.id },
       data: { lastLoginAt: new Date() },
@@ -678,14 +692,17 @@ export class AuthService {
       email: account.email ?? "",
       fullName: account.fullName,
       role: account.role,
-    });
+    }, context);
   }
 
   /**
    * Issues a fresh session for an existing user. Used when a national-ID
    * inquiry merges a new phone into an already-existing account.
    */
-  async issueSessionForUser(userId: string): Promise<AuthResult> {
+  async issueSessionForUser(
+    userId: string,
+    context?: SessionContext,
+  ): Promise<AuthResult> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
       select: {
@@ -702,10 +719,14 @@ export class AuthService {
     if (user.status === "SUSPENDED") {
       throw new UnauthorizedException("حساب کاربری شما مسدود شده است");
     }
-    return this.finalizeLogin(user);
+    return this.finalizeLogin(user, context);
   }
 
-  async refresh(refreshToken: string | undefined): Promise<AuthResult> {
+  async refresh(
+    refreshToken: string | undefined,
+    ip?: string | null,
+    userAgent?: string | null,
+  ): Promise<AuthResult> {
     if (!refreshToken) {
       throw new UnauthorizedException("نشست منقضی شده است");
     }
@@ -749,6 +770,11 @@ export class AuthService {
       email: user.email ?? "",
       fullName: user.fullName,
       role: user.role,
+    }, {
+      sid: record.sid ?? payload.jti,
+      createdAt: record.createdAt,
+      ip: ip ?? record.ip ?? null,
+      userAgent: userAgent ?? record.userAgent ?? null,
     });
   }
 
@@ -774,9 +800,49 @@ export class AuthService {
     }
   }
 
-  private async issueSession(user: TokenUser): Promise<AuthResult> {
+  async listSessions(
+    userId: string,
+    currentSid?: string,
+  ): Promise<UserSession[]> {
+    const sessions = await this.sessions.listSessions(userId);
+    return sessions.map((session) => ({
+      ...session,
+      isCurrent: Boolean(currentSid) && session.sid === currentSid,
+    }));
+  }
+
+  async revokeSession(userId: string, sid: string): Promise<boolean> {
+    const removed = await this.sessions.revokeSession(userId, sid);
+    if (removed) {
+      await this.auditLog.record({
+        category: AuditLogCategory.AUTH,
+        action: "auth.session.revoke",
+        summary: "خروج از یک نشست (دستگاه)",
+        actorId: userId,
+        targetType: "session",
+        targetId: sid,
+      });
+    }
+    return removed;
+  }
+
+  async revokeAllSessions(userId: string): Promise<void> {
+    await this.sessions.revokeAll(userId);
+    await this.auditLog.record({
+      category: AuditLogCategory.AUTH,
+      action: "auth.session.revoke_all",
+      summary: "خروج از همهٔ نشست‌ها",
+      actorId: userId,
+    });
+  }
+
+  private async issueSession(
+    user: TokenUser,
+    context: SessionContext = {},
+  ): Promise<AuthResult> {
     const accessJti = randomUUID();
     const refreshJti = randomUUID();
+    const sid = context.sid ?? randomUUID();
 
     const accessToken = this.jwt.sign(
       {
@@ -784,6 +850,7 @@ export class AuthService {
         email: user.email,
         name: user.fullName,
         role: user.role,
+        sid,
         typ: "access",
         jti: accessJti,
       },
@@ -794,6 +861,7 @@ export class AuthService {
       {
         sub: user.id,
         role: user.role,
+        sid,
         typ: "refresh",
         jti: refreshJti,
       },
@@ -805,6 +873,12 @@ export class AuthService {
       refreshJti,
       this.hashRefresh(refreshToken),
       this.refreshTtlSeconds,
+      {
+        sid,
+        createdAt: context.createdAt,
+        ip: context.ip ?? null,
+        userAgent: context.userAgent ?? null,
+      },
     );
 
     return { user, tokens: { accessToken, refreshToken } };
