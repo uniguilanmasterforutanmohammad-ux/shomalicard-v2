@@ -238,6 +238,21 @@ OWASP توصیه‌شده در انتهای سند است و یافته‌ها �
 هر اصلاح در یک کامیت مستقل و با به‌روزرسانی `docs/auth-security.md` و
 `docs/auth-changelog.md` (در صورت دست‌زدن به هدر/CSRF/نرخ/سکرت) انجام می‌شود.
 
+### وضعیت اجرای اصلاحات
+
+| یافته | شدت | وضعیت | کامیت |
+|---|---|---|---|
+| SEC-01 (XSS JSON-LD) | بالا | ✅ اصلاح شد | `fix(web): escape JSON-LD to prevent stored XSS` |
+| SEC-02 (نبود محدودیت نرخ) | متوسط | ✅ اصلاح شد | `fix(security): add nginx edge rate limiting and sitemap cache` |
+| SEC-03 (نبود CSP) | متوسط | ✅ اصلاح شد | `fix(security): add Content-Security-Policy for HTML at nginx` |
+| SEC-04 (پیش‌فرض سکرت ناامن) | متوسط | ✅ اصلاح شد | `fix(security): fail-fast on missing prod secrets` |
+| SEC-05 (simulate استعلام) | متوسط | ✅ اصلاح شد | `fix(security): fail-fast on simulate inquiry mode` |
+| SEC-06 (`OTP_DEV_MODE`) | پایین | ✅ اصلاح شد | همان کامیت SEC-05 |
+| SEC-07 (`$executeRawUnsafe`) | پایین | ✅ اصلاح شد | `fix(api): replace $executeRawUnsafe with parameterized $executeRaw` |
+| SEC-08 (سبد عمومی MinIO) | پایین | ⏸ باقی‌مانده (تصمیم محصولی) | — |
+| SEC-09 (`SECRETS_KEY` fallback) | پایین | ✅ در production اجباری شد | همان کامیت SEC-04 |
+| SEC-10 (HSTS) | اطلاعی | بدون اقدام (طبق راهنمای اسکیل) | — |
+
 ---
 
 ## ۴) منابع مرجع (استاندارد و معتبر)
