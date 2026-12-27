@@ -1,0 +1,43 @@
+
+                     __     _
+   ____  __  _______/ /__  (_)
+  / __ \/ / / / ___/ / _ \/ /
+ / / / / /_/ / /__/ /  __/ /
+/_/ /_/\__,_/\___/_/\___/_/   v3.11.1
+
+		projectdiscovery.io
+
+[[33mWRN[0m] Found 1 templates loaded with deprecated protocol syntax, update before v3 for continued support.
+[[34mINF[0m] Current nuclei version: v3.11.1 ([92mlatest[0m)
+[[34mINF[0m] Current nuclei-templates version: v10.5.5 ([92mlatest[0m)
+[[34mINF[0m] New templates added in latest release: 302
+[[34mINF[0m] Templates loaded for current scan: 3918
+[[34mINF[0m] Executing 3918 signed templates from projectdiscovery/nuclei-templates
+[[34mINF[0m] Targets loaded for current scan: 1
+[[34mINF[0m] Templates clustered: 210 (Reduced 173 Requests)
+[[34mINF[0m] Using Interactsh Server: oast.pro
+[0:00:30] | Templates: 3918 | Hosts: 1 | RPS: 5 | Matched: 0 | Errors: 2 | Requests: 172/10042 (1%)
+[0:01:00] | Templates: 3918 | Hosts: 1 | RPS: 6 | Matched: 0 | Errors: 8 | Requests: 408/10042 (4%)
+[0:01:30] | Templates: 3918 | Hosts: 1 | RPS: 12 | Matched: 0 | Errors: 18 | Requests: 1089/10042 (10%)
+[0:02:00] | Templates: 3918 | Hosts: 1 | RPS: 11 | Matched: 0 | Errors: 18 | Requests: 1349/10042 (13%)
+[0:02:30] | Templates: 3918 | Hosts: 1 | RPS: 12 | Matched: 0 | Errors: 20 | Requests: 1842/10042 (18%)
+[0:03:00] | Templates: 3918 | Hosts: 1 | RPS: 13 | Matched: 0 | Errors: 20 | Requests: 2493/10042 (24%)
+[0:03:30] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 21 | Requests: 3095/10042 (30%)
+[0:04:00] | Templates: 3918 | Hosts: 1 | RPS: 13 | Matched: 0 | Errors: 26 | Requests: 3332/10042 (33%)
+[0:04:30] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 28 | Requests: 3942/10042 (39%)
+[0:05:00] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 28 | Requests: 4404/10042 (43%)
+[0:05:30] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 30 | Requests: 4871/10042 (48%)
+[0:06:00] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 30 | Requests: 5195/10042 (51%)
+[0:06:30] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 32 | Requests: 5543/10042 (55%)
+[0:07:00] | Templates: 3918 | Hosts: 1 | RPS: 13 | Matched: 0 | Errors: 34 | Requests: 5755/10042 (57%)
+[0:07:30] | Templates: 3918 | Hosts: 1 | RPS: 13 | Matched: 0 | Errors: 34 | Requests: 6255/10042 (62%)
+[0:08:00] | Templates: 3918 | Hosts: 1 | RPS: 13 | Matched: 0 | Errors: 34 | Requests: 6677/10042 (66%)
+[0:08:30] | Templates: 3918 | Hosts: 1 | RPS: 13 | Matched: 0 | Errors: 41 | Requests: 7123/10042 (70%)
+[0:09:00] | Templates: 3918 | Hosts: 1 | RPS: 14 | Matched: 0 | Errors: 41 | Requests: 7771/10042 (77%)
+[0:09:30] | Templates: 3918 | Hosts: 1 | RPS: 15 | Matched: 0 | Errors: 41 | Requests: 8621/10042 (85%)
+[0:10:00] | Templates: 3918 | Hosts: 1 | RPS: 15 | Matched: 0 | Errors: 55 | Requests: 9072/10042 (90%)
+[0:10:30] | Templates: 3918 | Hosts: 1 | RPS: 15 | Matched: 0 | Errors: 55 | Requests: 9662/10042 (96%)
+[0:10:57] | Templates: 3918 | Hosts: 1 | RPS: 15 | Matched: 0 | Errors: 55 | Requests: 10068/10042 (100%)
+[[34mINF[0m] Scan completed in 10m. 0 matches found.
+[[34mINF[0m] HTTP connections: 5099 total, 803 new, 4296 reused (84.3%)
+[0:10:57] | Templates: 3918 | Hosts: 1 | RPS: 15 | Matched: 0 | Errors: 55 | Requests: 10068/10042 (100%)

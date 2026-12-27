@@ -12,9 +12,9 @@
 | فایل | ابزار | هدف | نتیجهٔ کلیدی |
 | --- | --- | --- | --- |
 | `2026-12-27-zap-active-scan.json` | OWASP ZAP 2.17.1 (spider+passive+active، ۱۰m24s) | سایت زنده | ۰ High، ۳ Medium (CSP)، چند Low/Info؛ تنها مورد قابل‌اقدام SEC-22 (اصلاح شد) |
-| `2026-12-27-testssl-cdn-edge.json` / `.log` | testssl.sh 3.2 | لبهٔ CDN آروان (`shomalicard.ir:443`) | TLS1.2/1.3، HSTS، HTTP/2؛ ۱ Medium (BREACH) و چند Low (سیفر CBC سمت CDN) |
-| `2026-12-27-testssl-origin.json` / `.log` | testssl.sh 3.2 | اوریجین `95.38.186.227:443` | TLS1.2/1.3، بدون پروتکل منسوخ؛ پس از SEC-21 سیفرهای CBC بسته شدند |
-| `2026-12-27-nuclei.log` | nuclei 3.11.1 (۳۹۱۸ تمپلیت) | سایت زنده | **۰ یافته** در ۱۰٬۰۶۸ درخواست؛ ۵۵ خطا همه ۴۲۹ (محدودیت نرخ خودمان) |
+| `2026-12-27-testssl-cdn-edge.json` / `.txt` | testssl.sh 3.2 | لبهٔ CDN آروان (`shomalicard.ir:443`) | TLS1.2/1.3، HSTS، HTTP/2؛ ۱ Medium (BREACH) و چند Low (سیفر CBC سمت CDN) |
+| `2026-12-27-testssl-origin.json` / `.txt` | testssl.sh 3.2 | اوریجین `95.38.186.227:443` | TLS1.2/1.3، بدون پروتکل منسوخ؛ پس از SEC-21 سیفرهای CBC بسته شدند |
+| `2026-12-27-nuclei.txt` | nuclei 3.11.1 (۳۹۱۸ تمپلیت) | سایت زنده | **۰ یافته** در ۱۰٬۰۶۸ درخواست؛ ۵۵ خطا همه ۴۲۹ (محدودیت نرخ خودمان) |
 | `2026-12-27-nuclei-findings.txt` | nuclei | سایت زنده | خالی (۰ یافته) |
 
 ## بازتولید
