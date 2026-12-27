@@ -194,6 +194,12 @@ modules/<domain>/
 - Origin allowlist: اگر `Origin` ارسال شد و در `APP_ORIGIN` نبود → `403`.
 - معافیت CSRF فقط برای مسیرهایی که با **امضای HMAC** احراز هویت می‌شوند
   (`/api/store/delivery/webhook/`) — هرگز برای مسیرهای نشست‌دار.
+- CSP برای HTML در لبه (`Content-Security-Policy` با `object-src 'none'` /
+  `base-uri 'self'` / `frame-ancestors 'none'`).
+- محدودیت نرخ لبه (`limit_req`) برای `/api/**` و `/api/auth/**`.
+- آبجکت‌استوری عمومی (MinIO): چون شیءها بدون امضا سرو می‌شوند، در لبه فقط
+  مسیرهای تصویری allowlist شوند، متد غیر `GET/HEAD` مسدود و `nosniff` +
+  `Content-Security-Policy: default-src 'none'; sandbox` روی پاسخ شیء ست شود.
 - کوکی‌ها: `HttpOnly` + `Secure` (در پروداکشن) + `SameSite=Lax`؛ هیچ توکنی در
   `localStorage` نباشد.
 - `trust proxy` + `set_real_ip_from` در Nginx تا rate limit روی IP واقعی کار

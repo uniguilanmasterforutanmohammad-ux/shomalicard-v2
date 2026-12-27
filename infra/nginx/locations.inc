@@ -17,6 +17,27 @@ location ^~ /api/auth/ {
 }
 
 location /minio/ {
+    # SEC-08: the uploads bucket is anonymously readable (objects are served
+    # without signed URLs). Harden the public edge so a stored object can never
+    # be abused: allow only image object shapes under the two known prefixes
+    # (`businesses/<userId>/<uuid>.<raster-ext>`, `ai-ads/<userId>/<uuid>.<raster-ext>`;
+    # raster ext allowlist keeps legacy `.png` uploads working), block non-read
+    # methods, and forbid content sniffing / active content.
+    limit_except GET HEAD {
+        deny all;
+    }
+    if ($uri !~* "^/minio/[A-Za-z0-9._-]+/(businesses|ai-ads)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.(webp|png|jpe?g|gif)$") {
+        return 404;
+    }
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    # Avoid duplicate Cache-Control / framework fingerprint from MinIO.
+    proxy_hide_header Cache-Control;
+    proxy_hide_header Server;
+    # MinIO may set this itself; hide it so exactly one header is emitted.
+    proxy_hide_header X-Content-Type-Options;
+    add_header Cache-Control "public, max-age=604800, immutable" always;
     proxy_pass http://minio_upstream/;
 }
 

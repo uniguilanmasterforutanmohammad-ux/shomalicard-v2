@@ -201,7 +201,15 @@ OWASP توصیه‌شده در انتهای سند است و یافته‌ها �
 - **شواهد**: همهٔ اشیای سبد بدون احراز هویت قابل دانلودند.
 - **اثر**: امروز فقط تصاویر بازرمزگذاری‌شدهٔ WebP آپلود می‌شود (ریسک محتوا پایین)،
   اما هر شیء آیندهٔ این سبد عمومی می‌شود.
-- **اصلاح**: محدودکردن به مسیرهای تصویر یا سیاست دسترسی محدودتر.
+- **اصلاح (انجام‌شده)**: چون MinIO برای سرو بدون امضا نیاز به policy ناشناس دارد،
+  سخت‌سازی در لبه انجام شد (`infra/nginx/locations.inc`، `location /minio/`):
+  allowlist دقیق مسیر برای دو پیشوند شناخته‌شده (`businesses/<userId>/<uuid>` و
+  `ai-ads/<userId>/<uuid>` با پسوندهای تصویری `webp|png|jpg|jpeg|gif` — تا
+  آپلودهای قدیمی `.png` هم کار کنند)، مسدودکردن هر متد غیر `GET/HEAD`
+  (`limit_except`)، افزودن `X-Content-Type-Options: nosniff` و
+  `Content-Security-Policy: default-src 'none'; sandbox` و
+  `Cross-Origin-Resource-Policy: same-origin` روی پاسخ‌های شیء، و
+  پنهان‌کردن `Server`/`Cache-Control` مینیو.
 - **نکتهٔ مثبت کاذب**: چون آپلود فقط WebP بازتولیدشده است، XSS فایل وجود ندارد.
 
 ---
@@ -249,7 +257,7 @@ OWASP توصیه‌شده در انتهای سند است و یافته‌ها �
 | SEC-05 (simulate استعلام) | متوسط | ✅ اصلاح شد | `fix(security): fail-fast on simulate inquiry mode` |
 | SEC-06 (`OTP_DEV_MODE`) | پایین | ✅ اصلاح شد | همان کامیت SEC-05 |
 | SEC-07 (`$executeRawUnsafe`) | پایین | ✅ اصلاح شد | `fix(api): replace $executeRawUnsafe with parameterized $executeRaw` |
-| SEC-08 (سبد عمومی MinIO) | پایین | ⏸ باقی‌مانده (تصمیم محصولی) | — |
+| SEC-08 (سبد عمومی MinIO) | پایین | ✅ هاردنینگ لبه انجام شد (allowlist تصویر + منع متد/اسنیف) | `fix(security): harden public MinIO object serving` |
 | SEC-09 (`SECRETS_KEY` fallback) | پایین | ✅ در production اجباری شد | همان کامیت SEC-04 |
 | SEC-10 (HSTS) | اطلاعی | بدون اقدام (طبق راهنمای اسکیل) | — |
 
