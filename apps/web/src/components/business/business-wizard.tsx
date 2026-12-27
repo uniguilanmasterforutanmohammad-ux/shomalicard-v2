@@ -17,12 +17,14 @@ import {
   type BusinessDetailData,
   type CategoryData,
   type CityData,
+  type GeocodeData,
   type MyInquiriesOverview,
   type PayInquiriesResponse,
   type ReverseGeocodeData,
   type SocialLinks,
 } from "@/lib/api";
 import { LocationPicker } from "../map/location-picker";
+import type { MapPoint } from "../map/neshan-map";
 import { Button } from "../ui/button";
 import { ImageUpload } from "../ui/image-upload";
 import { Input, Label, Select, Textarea } from "../ui/input";
@@ -34,6 +36,10 @@ const STEPS = ["کسب‌وکار", "کارت ویزیت", "بیولینک"] as 
 // Sentinel values for the "request a new city/category" option in the selects.
 const REQUEST_CITY = "__request_city__";
 const REQUEST_CATEGORY = "__request_category__";
+
+// When a user asks for a city that isn't listed yet, center the map on Tonekabon
+// (the platform's home town) so they can still pick an exact address.
+const TONEKABON_CENTER: MapPoint = { lat: 36.816807, lng: 50.87362 };
 
 const SOCIAL_FIELDS: Array<{ key: keyof SocialLinks; label: string; placeholder: string }> = [
   { key: "instagram", label: "اینستاگرام", placeholder: "https://instagram.com/..." },
@@ -95,6 +101,7 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
   const [newPhone, setNewPhone] = useState("");
   const [phoneBusy, setPhoneBusy] = useState(false);
   const [phoneNotice, setPhoneNotice] = useState("");
+  const [cityCenter, setCityCenter] = useState<MapPoint | null>(null);
   const pollRef = useRef<number | null>(null);
 
   const editing = Boolean(businessId);
@@ -156,6 +163,42 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
       cancelled = true;
     };
   }, []);
+
+  // Center the location picker on the chosen city so the next step opens on it
+  // instead of the default (Rasht).
+  useEffect(() => {
+    if (form.cityId === REQUEST_CITY) {
+      setCityCenter(TONEKABON_CENTER);
+      return;
+    }
+    const city = cities.find((entry) => entry.id === form.cityId);
+    if (!city) {
+      setCityCenter(null);
+      return;
+    }
+    let cancelled = false;
+    apiRequest<GeocodeData | null>(
+      `/geo/geocode?address=${encodeURIComponent(city.name)}`,
+    )
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        setCityCenter(
+          result && Number.isFinite(result.lat) && Number.isFinite(result.lng)
+            ? { lat: result.lat, lng: result.lng }
+            : null,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCityCenter(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.cityId, cities]);
 
   useEffect(() => {
     if (!businessId) {
@@ -634,6 +677,11 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
           <div className="rounded-xl border border-border p-4 sm:col-span-2">
             <LocationPicker
               value={{ lat: form.latitude, lng: form.longitude }}
+              center={
+                form.latitude === null || form.longitude === null
+                  ? cityCenter
+                  : null
+              }
               onChange={(point) =>
                 setForm((current) => ({
                   ...current,

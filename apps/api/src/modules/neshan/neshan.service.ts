@@ -11,6 +11,11 @@ export interface ReverseGeocodeResult {
   inOddEvenZone: boolean;
 }
 
+export interface GeocodeResult {
+  lat: number;
+  lng: number;
+}
+
 interface NeshanReverseResponse {
   status?: string;
   formatted_address?: string;
@@ -22,14 +27,23 @@ interface NeshanReverseResponse {
   in_odd_even_zone?: boolean;
 }
 
+interface NeshanGeocodeResponse {
+  status?: string;
+  location?: { x?: number; y?: number };
+}
+
 /**
  * Thin server-side proxy over the Neshan web services so the API key never
- * reaches the browser. Currently only Reverse Geocoding (`/v5/reverse`); add
- * more endpoints here as needed (see `docs/neshan-platform-guide.md`).
+ * reaches the browser. Currently Reverse Geocoding (`/v5/reverse`) and
+ * Geocoding (`/v6/geocoding`); add more endpoints here as needed (see
+ * `docs/neshan-platform-guide.md`).
  */
 @Injectable()
 export class NeshanService {
   private readonly logger = new Logger(NeshanService.name);
+  // City/address lookups are stable, so cache them to save Neshan quota.
+  private readonly geocodeCache = new Map<string, GeocodeResult | null>();
+  private static readonly GEOCODE_CACHE_LIMIT = 500;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -78,5 +92,65 @@ export class NeshanService {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  async geocode(address: string): Promise<GeocodeResult | null> {
+    const query = address.trim();
+    if (!query) {
+      return null;
+    }
+    const cacheKey = query.toLowerCase();
+    if (this.geocodeCache.has(cacheKey)) {
+      return this.geocodeCache.get(cacheKey) ?? null;
+    }
+    const key = this.config.get<string>("neshan.apiKey");
+    if (!key) {
+      throw new BadRequestException("سرویس نقشهٔ نشان تنظیم نشده است");
+    }
+    const base = this.config.get<string>("neshan.baseUrl") ??
+      "https://api.neshan.org";
+    const timeout = this.config.get<number>("neshan.timeoutMs") ?? 8000;
+    const url = `${base}/v6/geocoding?address=${encodeURIComponent(query)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, {
+        headers: { "Api-Key": key },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        this.logger.warn(`Neshan geocode failed: ${response.status}`);
+        throw new BadRequestException(
+          `سرویس نشان پاسخ نداد (${response.status})`,
+        );
+      }
+      const data = (await response.json()) as NeshanGeocodeResponse;
+      const lng = Number(data.location?.x);
+      const lat = Number(data.location?.y);
+      const result =
+        data.status === "OK" && Number.isFinite(lat) && Number.isFinite(lng)
+          ? { lat, lng }
+          : null;
+      this.rememberGeocode(cacheKey, result);
+      return result;
+    } catch (caught) {
+      if (caught instanceof BadRequestException) {
+        throw caught;
+      }
+      this.logger.warn(`Neshan geocode error: ${String(caught)}`);
+      throw new BadRequestException("ارتباط با سرویس نشان برقرار نشد");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private rememberGeocode(key: string, result: GeocodeResult | null): void {
+    if (this.geocodeCache.size >= NeshanService.GEOCODE_CACHE_LIMIT) {
+      const oldest = this.geocodeCache.keys().next().value;
+      if (oldest !== undefined) {
+        this.geocodeCache.delete(oldest);
+      }
+    }
+    this.geocodeCache.set(key, result);
   }
 }

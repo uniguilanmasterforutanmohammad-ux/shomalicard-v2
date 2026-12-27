@@ -34,4 +34,14 @@ export class NeshanController {
     }
     return this.neshan.reverse(latitude, longitude);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("geocode")
+  geocode(@Query("address") address?: string) {
+    const query = address?.trim() ?? "";
+    if (query.length < 2) {
+      throw new BadRequestException("نام شهر نامعتبر است");
+    }
+    return this.neshan.geocode(query);
+  }
 }

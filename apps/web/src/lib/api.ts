@@ -1775,6 +1775,11 @@ export interface ReverseGeocodeData {
   inOddEvenZone: boolean;
 }
 
+export interface GeocodeData {
+  lat: number;
+  lng: number;
+}
+
 export type PlatformAccountKind =
   | "APARAT"
   | "INSTAGRAM"

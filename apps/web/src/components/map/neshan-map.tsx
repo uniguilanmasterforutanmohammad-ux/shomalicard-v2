@@ -84,6 +84,8 @@ export function NeshanMap({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const configured = isNeshanConfigured();
+  const centerLat = center?.[0] ?? null;
+  const centerLng = center?.[1] ?? null;
 
   useEffect(() => {
     pickRef.current = onPick;
@@ -241,6 +243,17 @@ export function NeshanMap({
       marker.setZIndexOffset(active ? 1000 : 0);
     }
   }, [activeMarkerId, ready]);
+
+  // Re-center when the requested center changes (e.g. the wizard's selected city
+  // resolves after the map has mounted). Keyed on the coordinates, not the array
+  // identity, so unrelated re-renders don't yank the map back.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || centerLat === null || centerLng === null) {
+      return;
+    }
+    map.setView([centerLat, centerLng], map.getZoom());
+  }, [centerLat, centerLng, ready]);
 
   useEffect(() => {
     const map = mapRef.current;

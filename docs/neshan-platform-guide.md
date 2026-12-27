@@ -105,7 +105,7 @@ map.setMapType("standard-night"); // تغییر استایل در زمان اج�
 | سرویس | کاربرد | نقطهٔ پایانی (نمونه) |
 | --- | --- | --- |
 | Reverse Geocoding | تبدیل مختصات به آدرس | `GET /v5/reverse?lat=&lng=` ✅ استفاده‌شده |
-| Geocoding | تبدیل آدرس به مختصات | `GET /v6/geocoding?address=` |
+| Geocoding | تبدیل آدرس به مختصات | `GET /v6/geocoding?address=` ✅ استفاده‌شده |
 | Search | جست‌وجوی مکان/کسب‌وکار | `GET /v1/search?term=` |
 | Nearby | اماکن نزدیک یک نقطه | `GET /v1/nearby?lat=&lng=` |
 | POI Details | جزئیات یک مکان | `GET /v5/place?place_id=` |
@@ -134,9 +134,11 @@ map.setMapType("standard-night"); // تغییر استایل در زمان اج�
 ### پیاده‌سازی ما
 
 - `apps/api/src/modules/neshan/neshan.service.ts` — پروکسی سرور برای Reverse
-  Geocoding با `fetch` + `AbortController` و مهلت `NESHAN_TIMEOUT_MS`.
+  Geocoding و Geocoding با `fetch` + `AbortController` و مهلت
+  `NESHAN_TIMEOUT_MS`؛ نتیجهٔ Geocoding (نام شهر ← مختصات) در حافظه کش می‌شود
+  تا سهمیهٔ نشان هدر نرود.
 - `apps/api/src/modules/neshan/neshan.controller.ts` — `GET /geo/status`
-  (عمومی) و `GET /geo/reverse` (نیازمند ورود).
+  (عمومی)، `GET /geo/reverse` و `GET /geo/geocode?address=` (نیازمند ورود).
 - افزودن سرویس جدید: یک متد در سرویس با همان الگو (`fetch`، هدر `Api-Key`،
   مهلت، نگاشت خطا) بسازید و نقطهٔ پایانی را در کنترلر اضافه کنید تا کلید سرور
   هرگز به مرورگر نرسد.
@@ -147,7 +149,9 @@ map.setMapType("standard-night"); // تغییر استایل در زمان اج�
 
 1. **ثبت موقعیت کسب‌وکار** — در گام «کارت ویزیت» ویزارد ساخت کسب‌وکار، کاربر
    موقعیت را روی نقشه انتخاب می‌کند؛ Reverse Geocoding فیلد آدرس را خودکار
-   پر می‌کند. `latitude`/`longitude` روی مدل `Business` ذخیره می‌شود.
+   جایگزین می‌کند. نقشه با تغییر شهرِ انتخاب‌شده در گام «کسب‌وکار» روی مرکز همان
+   شهر (`GET /geo/geocode`) قرار می‌گیرد؛ برای «درخواست افزودن شهر» پیش‌فرض
+   تنکابن است. `latitude`/`longitude` روی مدل `Business` ذخیره می‌شود.
 2. **صفحهٔ نقشهٔ کسب‌وکارها** — `/businesses/map`؛ فهرست فعال
    (`GET /businesses/map`) را روی نقشه با فیلتر شهر/دسته‌بندی/نام نشان می‌دهد.
 3. **(آمادهٔ توسعه) مسافت ارسال** — برای رهیاب می‌توان از Direction API نشان

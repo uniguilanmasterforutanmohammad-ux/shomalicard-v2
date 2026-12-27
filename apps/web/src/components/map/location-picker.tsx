@@ -41,12 +41,15 @@ export function LocationPicker({
   value,
   onChange,
   onReverse,
+  center,
   className,
 }: {
   value: Point;
   onChange: (point: Point) => void;
   /** Called with the reverse-geocoded address once coordinates settle. */
   onReverse?: (result: ReverseGeocodeData, point: MapPoint) => void;
+  /** Map center used while no point is picked yet (e.g. the selected city). */
+  center?: MapPoint | null;
   className?: string;
 }) {
   const [geoBusy, setGeoBusy] = useState(false);
@@ -209,6 +212,7 @@ export function LocationPicker({
       <NeshanMap
         className="h-64 w-full"
         selected={selected}
+        center={center ? [center.lat, center.lng] : undefined}
         onPick={(nextLat, nextLng) => {
           userPickedRef.current = true;
           setNotice("");
