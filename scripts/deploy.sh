@@ -65,7 +65,9 @@ if [[ "$BUILD" == "1" ]]; then
   DOCKER_BUILDKIT=1 docker build -t "${API_IMAGE}:latest" apps/api
   DOCKER_BUILDKIT=1 docker build \
     -t "${WEB_IMAGE}:latest" --build-arg API_URL=http://api:4000 \
-    --build-arg NEXT_PUBLIC_SITE_URL=https://shomalicard.ir apps/web
+    --build-arg NEXT_PUBLIC_SITE_URL=https://shomalicard.ir \
+    --build-arg NEXT_PUBLIC_NESHAN_MAP_KEY="${NEXT_PUBLIC_NESHAN_MAP_KEY:-}" \
+    apps/web
 fi
 
 echo "==> syncing compose and nginx config"

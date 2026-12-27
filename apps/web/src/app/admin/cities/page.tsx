@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Inbox, Loader2, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 import { AdminGate } from "@/components/admin/admin-gate";
+import { TaxonomyRequests } from "@/components/admin/taxonomy-requests";
 import { PanelLayout } from "@/components/layout/panel-layout";
+import { PanelTabs } from "@/components/layout/panel-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,7 +28,15 @@ const EMPTY: FormState = {
   sortOrder: "0",
 };
 
+type Tab = "cities" | "requests";
+
+const tabs: Array<{ key: Tab; label: string; icon: typeof MapPin }> = [
+  { key: "cities", label: "شهرها", icon: MapPin },
+  { key: "requests", label: "درخواست‌های افزودن", icon: Inbox },
+];
+
 function AdminCities() {
+  const [tab, setTab] = useState<Tab>("cities");
   const [items, setItems] = useState<CityData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -128,6 +138,10 @@ function AdminCities() {
       userName="مدیر سامانه"
       roleLabel="ادمین"
     >
+      <PanelTabs tabs={tabs} value={tab} onChange={setTab} />
+      {tab === "requests" ? (
+        <TaxonomyRequests type="CITY" />
+      ) : (
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-1">
           <h3 className="mb-4 text-sm font-semibold">
@@ -279,6 +293,7 @@ function AdminCities() {
           )}
         </Card>
       </div>
+      )}
       <ConfirmDeleteDialog
         open={deleteTarget !== null}
         busy={busy}

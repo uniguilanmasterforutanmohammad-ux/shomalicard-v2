@@ -19,8 +19,10 @@ import {
   type CityData,
   type MyInquiriesOverview,
   type PayInquiriesResponse,
+  type ReverseGeocodeData,
   type SocialLinks,
 } from "@/lib/api";
+import { LocationPicker } from "../map/location-picker";
 import { Button } from "../ui/button";
 import { ImageUpload } from "../ui/image-upload";
 import { Input, Label, Select, Textarea } from "../ui/input";
@@ -28,6 +30,10 @@ import { SocialIcon } from "../ui/social-icon";
 import { cn, fa } from "@/lib/utils";
 
 const STEPS = ["کسب‌وکار", "کارت ویزیت", "بیولینک"] as const;
+
+// Sentinel values for the "request a new city/category" option in the selects.
+const REQUEST_CITY = "__request_city__";
+const REQUEST_CATEGORY = "__request_category__";
 
 const SOCIAL_FIELDS: Array<{ key: keyof SocialLinks; label: string; placeholder: string }> = [
   { key: "instagram", label: "اینستاگرام", placeholder: "https://instagram.com/..." },
@@ -46,10 +52,14 @@ interface FormState {
   managerName: string;
   cityId: string;
   categoryId: string;
+  requestedCityName: string;
+  requestedCategoryName: string;
   description: string;
   coverUrl: string;
   logoUrl: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   socialLinks: Record<string, string>;
 }
 
@@ -58,10 +68,14 @@ const EMPTY: FormState = {
   managerName: "",
   cityId: "",
   categoryId: "",
+  requestedCityName: "",
+  requestedCategoryName: "",
   description: "",
   coverUrl: "",
   logoUrl: "",
   address: "",
+  latitude: null,
+  longitude: null,
   socialLinks: {},
 };
 
@@ -154,15 +168,23 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
           return;
         }
         const links = (business.socialLinks ?? {}) as Record<string, string>;
+        const requestedCityName = business.requestedCityName ?? "";
+        const requestedCategoryName = business.requestedCategoryName ?? "";
         setForm({
           name: business.name,
           managerName: business.managerName ?? "",
-          cityId: business.city?.id ?? "",
-          categoryId: business.category?.id ?? "",
+          cityId: business.city?.id ?? (requestedCityName ? REQUEST_CITY : ""),
+          categoryId:
+            business.category?.id ??
+            (requestedCategoryName ? REQUEST_CATEGORY : ""),
+          requestedCityName,
+          requestedCategoryName,
           description: business.description ?? "",
           coverUrl: business.coverUrl ?? "",
           logoUrl: business.logoUrl ?? "",
           address: business.address ?? "",
+          latitude: business.latitude ?? null,
+          longitude: business.longitude ?? null,
           socialLinks: links,
         });
         const phones = Array.isArray(business.phones)
@@ -293,7 +315,16 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
       if (form.name.trim().length < 2) return "نام کسب‌وکار الزامی است";
       if (form.managerName.trim().length < 2) return "نام مدیر (به مدیریت) الزامی است";
       if (!form.cityId) return "انتخاب شهر الزامی است";
+      if (form.cityId === REQUEST_CITY && form.requestedCityName.trim().length < 2) {
+        return "نام شهر درخواستی را وارد کنید";
+      }
       if (!form.categoryId) return "انتخاب دسته‌بندی الزامی است";
+      if (
+        form.categoryId === REQUEST_CATEGORY &&
+        form.requestedCategoryName.trim().length < 2
+      ) {
+        return "نام دسته‌بندی درخواستی را وارد کنید";
+      }
       if (selectedPhones.length === 0) {
         return "حداقل یک شماره موبایل تاییدشده را انتخاب کنید";
       }
@@ -322,11 +353,23 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
       Object.entries(form.socialLinks).filter(([, value]) => value.trim()),
     );
     const phones = selectedPhones;
+    const requestCity = form.cityId === REQUEST_CITY;
+    const requestCategory = form.categoryId === REQUEST_CATEGORY;
+    const requestedCityName = requestCity ? form.requestedCityName.trim() : "";
+    const requestedCategoryName = requestCategory
+      ? form.requestedCategoryName.trim()
+      : "";
+    const hasLocation = form.latitude !== null && form.longitude !== null;
     const payload = {
       name: form.name.trim(),
       managerName: form.managerName.trim(),
-      cityId: form.cityId,
-      categoryId: form.categoryId,
+      ...(requestCity ? {} : { cityId: form.cityId }),
+      ...(requestCategory ? {} : { categoryId: form.categoryId }),
+      ...(requestedCityName ? { requestedCityName } : {}),
+      ...(requestedCategoryName ? { requestedCategoryName } : {}),
+      ...(hasLocation
+        ? { latitude: form.latitude, longitude: form.longitude }
+        : {}),
       ...(phones.length ? { phone: phones[0], phones } : {}),
       ...(attachLicense ? { attachLicense: true } : {}),
       ...(form.description.trim() ? { description: form.description.trim() } : {}),
@@ -417,12 +460,29 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
               onChange={(event) => update("cityId", event.target.value)}
             >
               <option value="">انتخاب شهر</option>
+              <option value={REQUEST_CITY}>درخواست افزودن شهر</option>
               {cities.map((city) => (
                 <option key={city.id} value={city.id}>
                   {city.name}
                 </option>
               ))}
             </Select>
+            {form.cityId === REQUEST_CITY ? (
+              <div className="mt-2">
+                <Input
+                  value={form.requestedCityName}
+                  onChange={(event) =>
+                    update("requestedCityName", event.target.value)
+                  }
+                  placeholder="نام شهر مورد نظر را تایپ کنید"
+                  aria-label="نام شهر درخواستی"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  کسب‌وکار با همین نام ثبت می‌شود و پس از تأیید ادمین به فهرست
+                  شهرها اضافه می‌گردد.
+                </p>
+              </div>
+            ) : null}
           </div>
           <div>
             <Label htmlFor="category">دسته‌بندی *</Label>
@@ -432,20 +492,38 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
               onChange={(event) => update("categoryId", event.target.value)}
             >
               <option value="">انتخاب دسته‌بندی</option>
+              <option value={REQUEST_CATEGORY}>درخواست افزودن دسته‌بندی</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
             </Select>
+            {form.categoryId === REQUEST_CATEGORY ? (
+              <div className="mt-2">
+                <Input
+                  value={form.requestedCategoryName}
+                  onChange={(event) =>
+                    update("requestedCategoryName", event.target.value)
+                  }
+                  placeholder="نام دسته‌بندی مورد نظر را تایپ کنید"
+                  aria-label="نام دسته‌بندی درخواستی"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  کسب‌وکار با همین دسته ثبت می‌شود و پس از تأیید ادمین به فهرست
+                  دسته‌بندی‌ها اضافه می‌گردد.
+                </p>
+              </div>
+            ) : null}
           </div>
           <div className="sm:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Label>شماره تماس *</Label>
                 <p className="text-xs text-muted-foreground">
-                  فقط شماره‌های استعلام‌شده قابل انتخاب هستند؛ برای افزودن یا
-                  حذف، روی شماره کلیک کنید.
+                  برای افزودن، روی شماره مورد نظر کلیک کنید (رنگ کارت تغییر
+                  می‌کند)؛ کلیک دوباره آن را حذف می‌کند. فقط شماره‌های
+                  استعلام‌شده قابل انتخاب هستند.
                 </p>
               </div>
               <Button
@@ -553,6 +631,29 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
 
       {step === 1 ? (
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-xl border border-border p-4 sm:col-span-2">
+            <LocationPicker
+              value={{ lat: form.latitude, lng: form.longitude }}
+              onChange={(point) =>
+                setForm((current) => ({
+                  ...current,
+                  latitude: point.lat,
+                  longitude: point.lng,
+                }))
+              }
+              onReverse={(result: ReverseGeocodeData) => {
+                const next = result.address?.trim();
+                if (!next) {
+                  return;
+                }
+                setForm((current) =>
+                  current.address.trim()
+                    ? current
+                    : { ...current, address: next },
+                );
+              }}
+            />
+          </div>
           <ImageUpload
             label="لوگوی کارت ویزیت"
             value={form.logoUrl || null}

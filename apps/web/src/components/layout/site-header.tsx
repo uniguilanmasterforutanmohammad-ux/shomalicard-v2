@@ -37,7 +37,7 @@ export function SiteHeader() {
     { href: "/", label: "صفحه اصلی" },
     { href: "/feed", label: "پست" },
     { href: "/businesses", label: "کسب‌وکارها" },
-    { href: "/business-cards", label: "کارت ویزیت‌ها" },
+    { href: "/businesses/map", label: "نقشه" },
   ];
 
   async function handleLogout() {

@@ -10,6 +10,7 @@ import {
   FileText,
   Flag,
   History,
+  KeyRound,
   LifeBuoy,
   LayoutDashboard,
   LayoutGrid,
@@ -213,6 +214,12 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
           href: "/admin/inquiries",
           label: "سرویس‌های استعلام",
           icon: Search,
+          matchPrefix: true,
+        },
+        {
+          href: "/admin/platform-accounts",
+          label: "حساب‌های پلتفرم",
+          icon: KeyRound,
           matchPrefix: true,
         },
         {

@@ -3,10 +3,10 @@
 import { usePathname } from "next/navigation";
 import {
   Building2,
-  CreditCard,
   Home,
   LayoutDashboard,
   LogIn,
+  Map,
   Newspaper,
 } from "lucide-react";
 import { BottomNav, type BottomNavItem } from "@/components/ui/bottom-nav";
@@ -34,10 +34,10 @@ export function PublicBottomNav() {
       href: "/businesses",
     },
     {
-      value: "/business-cards",
-      label: "کارت ویزیت",
-      icon: CreditCard,
-      href: "/business-cards",
+      value: "/businesses/map",
+      label: "نقشه",
+      icon: Map,
+      href: "/businesses/map",
     },
     user
       ? {

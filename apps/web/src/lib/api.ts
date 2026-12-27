@@ -194,6 +194,10 @@ export interface BusinessCardData {
   phone?: string | null;
   phones?: string[] | null;
   address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  requestedCityName?: string | null;
+  requestedCategoryName?: string | null;
   status: BusinessStatus;
   isVerified: boolean;
   licenseVerifiedAt?: string | null;
@@ -1719,6 +1723,86 @@ export interface SessionData {
   ip: string | null;
   userAgent: string | null;
   isCurrent: boolean;
+}
+
+export interface TaxonomyRequestData {
+  id: string;
+  type: "CITY" | "CATEGORY";
+  name: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  note?: string | null;
+  businessId?: string | null;
+  userId?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  business?: { id: string; name: string; status: string } | null;
+}
+
+export interface MapBusinessData {
+  id: string;
+  slug: string;
+  publicCode?: string | null;
+  name: string;
+  logoUrl?: string | null;
+  coverUrl?: string | null;
+  latitude: number;
+  longitude: number;
+  address?: string | null;
+  phone?: string | null;
+  ratingAverage?: number;
+  reviewCount?: number;
+  category?: {
+    id: string;
+    name: string;
+    slug: string;
+    icon?: string | null;
+  } | null;
+  city?: { id: string; name: string; slug: string } | null;
+}
+
+export interface ReverseGeocodeData {
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  neighbourhood: string | null;
+  municipalityZone: string | null;
+  inTrafficZone: boolean;
+  inOddEvenZone: boolean;
+}
+
+export type PlatformAccountKind =
+  | "APARAT"
+  | "INSTAGRAM"
+  | "TELEGRAM"
+  | "WHATSAPP"
+  | "EITAA"
+  | "BALE"
+  | "YOUTUBE"
+  | "LINKEDIN"
+  | "TWITTER"
+  | "TIKTOK"
+  | "SOCIAL"
+  | "EMAIL"
+  | "PHONE"
+  | "WEBSITE"
+  | "OTHER";
+
+export interface PlatformAccountData {
+  id: string;
+  title: string;
+  kind: PlatformAccountKind;
+  username?: string | null;
+  phone?: string | null;
+  url?: string | null;
+  loginUrl?: string | null;
+  usernameField?: string | null;
+  passwordField?: string | null;
+  notes?: string | null;
+  isActive: boolean;
+  hasSecret: boolean;
+  lastViewedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AuthUser {

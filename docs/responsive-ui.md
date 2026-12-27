@@ -457,6 +457,29 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
   شمارندهٔ «صفحه X از Y»). در موبایل کنترل‌ها با `flex-wrap` زیر جدول قرار
   می‌گیرند و از صفحه بیرون نمی‌زنند.
 
+### نقشه و موقعیت مکانی (نشان)
+
+- کامپوننت‌های نقشه در `components/map/` هستند: `neshan-loader.ts`،
+  `neshan-map.tsx`، `location-picker.tsx`.
+- `NeshanMap` همیشه `overflow-hidden rounded-2xl` و ارتفاع کنترل‌شده دارد؛
+  در انتخابگر موقعیت `h-64` و در صفحهٔ نقشه `min-h-[22rem] w-full flex-1` تا
+  بیشترِ فضا را بگیرد و اسکرول افقی ایجاد نکند.
+- `.leaflet-container` با `z-index: 0` تعریف شده تا روی هدر چسبان و منوها نریزد.
+- فیلترهای صفحهٔ نقشه (`/businesses/map`) در یک نوار `grid gap-2 sm:grid-cols-2
+  lg:grid-cols-[1fr_1fr_1.4fr]` می‌نشینند (تک‌ستونی در موبایل) و از
+  `panel-tabs`/`responsive-table` تبعیت می‌کنند.
+- بدون کلید نقشه، `NeshanMap` به‌جای نقشه یک placeholder نشان می‌دهد، پس
+  چیدمان در هیچ عرضی نمی‌شکند.
+
+### تب‌های ادمین
+
+- صفحات `admin/cities` و `admin/categories` هر کدام دو تب دارند («فهرست» و
+  «درخواست‌های افزودن») که با `components/layout/panel-tabs.tsx` ساخته
+  می‌شوند و در موبایل با `flex-wrap` می‌پیچند.
+- گاوصندوق حساب‌های پلتفرم (`admin/platform-accounts`) از گرید
+  `lg:grid-cols-3` استفاده می‌کند: فرم در یک ستون و لیست در دو ستون؛ در موبایل
+  تک‌ستونی و بدون سرریز.
+
 ### اعلان‌ها و منوها
 
 - دراپ‌داون اعلان در موبایل `fixed inset-x-2 top-16` (تمام‌عرض با حاشیه)،
@@ -508,6 +531,8 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 - `apps/web/src/components/layout/public-bottom-nav.tsx` — نوبار پایین سایت عمومی.
 - `apps/web/src/components/layout/site-footer.tsx` / `directory-footer.tsx` — فوتر دسکتاپ + فاصله‌گذار موبایل.
 - `apps/web/src/components/ui/bottom-nav.tsx` — نوار ناوبری پایین موبایل/تبلت.
+- `apps/web/src/components/map/neshan-map.tsx` / `location-picker.tsx` — نقشه و انتخاب موقعیت.
+- `apps/web/src/components/business/business-map-explorer.tsx` — صفحهٔ نقشهٔ کسب‌وکارها.
 - `apps/web/src/components/ui/payment-methods.tsx` — انتخاب روش پرداخت.
 - `apps/web/src/components/ui/birthday-picker.tsx` — انتخاب تاریخ تولد شمسی.
 - `apps/web/src/components/ui/sidebar.tsx` — نوار کناری.

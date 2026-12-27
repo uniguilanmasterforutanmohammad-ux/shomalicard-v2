@@ -1,9 +1,11 @@
 "use client";
 
 import { createElement, useCallback, useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Inbox, Loader2, Pencil, Plus, Tags, Trash2, X } from "lucide-react";
 import { AdminGate } from "@/components/admin/admin-gate";
+import { TaxonomyRequests } from "@/components/admin/taxonomy-requests";
 import { PanelLayout } from "@/components/layout/panel-layout";
+import { PanelTabs } from "@/components/layout/panel-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +23,15 @@ interface FormState {
 
 const EMPTY: FormState = { name: "", icon: "", sortOrder: "0" };
 
+type Tab = "categories" | "requests";
+
+const tabs: Array<{ key: Tab; label: string; icon: typeof Tags }> = [
+  { key: "categories", label: "دسته‌بندی‌ها", icon: Tags },
+  { key: "requests", label: "درخواست‌های افزودن", icon: Inbox },
+];
+
 function AdminCategories() {
+  const [tab, setTab] = useState<Tab>("categories");
   const [items, setItems] = useState<CategoryData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -122,6 +132,10 @@ function AdminCategories() {
       userName="مدیر سامانه"
       roleLabel="ادمین"
     >
+      <PanelTabs tabs={tabs} value={tab} onChange={setTab} />
+      {tab === "requests" ? (
+        <TaxonomyRequests type="CATEGORY" />
+      ) : (
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-1">
           <h3 className="mb-4 text-sm font-semibold">
@@ -268,6 +282,7 @@ function AdminCategories() {
           )}
         </Card>
       </div>
+      )}
       <ConfirmDeleteDialog
         open={deleteTarget !== null}
         busy={busy}

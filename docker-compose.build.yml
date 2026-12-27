@@ -8,3 +8,4 @@ services:
       context: ./apps/web
       args:
         API_URL: http://api:4000
+        NEXT_PUBLIC_NESHAN_MAP_KEY: ${NEXT_PUBLIC_NESHAN_MAP_KEY:-}

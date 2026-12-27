@@ -117,6 +117,28 @@
   }
 }
 
+/* Neshan / Leaflet map integration */
+.sc-map-pin {
+  border: 0;
+  background: transparent;
+}
+
+.leaflet-container {
+  z-index: 0;
+  font-family: var(--font-sans);
+  background: var(--muted);
+}
+
+.leaflet-container a {
+  color: var(--brand);
+}
+
+.leaflet-tooltip {
+  direction: rtl;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+}
+
 @supports (-webkit-touch-callout: none) {
   input,
   textarea,
