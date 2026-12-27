@@ -47,6 +47,8 @@ export function NeshanMap({
   zoom = 13,
   markers = [],
   selected = null,
+  activeMarkerId = null,
+  focus = null,
   onPick,
   onMarkerClick,
   autoFit = false,
@@ -57,6 +59,10 @@ export function NeshanMap({
   zoom?: number;
   markers?: MapMarker[];
   selected?: MapPoint | null;
+  /** Highlights one marker (larger pin) without making it draggable. */
+  activeMarkerId?: string | null;
+  /** Pans the map to this point whenever it changes. */
+  focus?: MapPoint | null;
   onPick?: (lat: number, lng: number) => void;
   onMarkerClick?: (id: string) => void;
   autoFit?: boolean;
@@ -68,6 +74,9 @@ export function NeshanMap({
   const apiRef = useRef<NeshanApi | null>(null);
   const layerRef = useRef<LayerGroup | null>(null);
   const selectedRef = useRef<Marker | null>(null);
+  const markerRefs = useRef<Map<string, Marker>>(new Map());
+  const markerAccentRef = useRef<Map<string, boolean>>(new Map());
+  const activeMarkerRef = useRef<string | null>(null);
   const pickRef = useRef(onPick);
   const markerClickRef = useRef(onMarkerClick);
   const centerRef = useRef(center);
@@ -93,6 +102,8 @@ export function NeshanMap({
     if (!configured) {
       return;
     }
+    const markerMap = markerRefs.current;
+    const accentMap = markerAccentRef.current;
     const element = containerRef.current;
     if (!element) {
       return;
@@ -140,6 +151,9 @@ export function NeshanMap({
       apiRef.current = null;
       layerRef.current = null;
       selectedRef.current = null;
+      markerMap.clear();
+      accentMap.clear();
+      activeMarkerRef.current = null;
       setReady(false);
     };
   }, [configured]);
@@ -170,15 +184,20 @@ export function NeshanMap({
       return;
     }
     layer.clearLayers();
+    markerRefs.current.clear();
+    markerAccentRef.current.clear();
     for (const item of markers) {
+      const active = activeMarkerRef.current === item.id;
+      const size = active ? 26 : 20;
       const marker = api.marker([item.lat, item.lng], {
         icon: api.divIcon({
           className: "sc-map-pin",
-          html: pinHtml(Boolean(item.accent)),
-          iconSize: [20, 20],
-          iconAnchor: [10, 10],
+          html: pinHtml(Boolean(item.accent) || active, active),
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
         }),
         title: item.title,
+        zIndexOffset: active ? 1000 : 0,
       });
       if (item.title) {
         marker.bindTooltip(item.title, {
@@ -188,8 +207,48 @@ export function NeshanMap({
       }
       marker.on("click", () => markerClickRef.current?.(item.id));
       layer.addLayer(marker);
+      markerRefs.current.set(item.id, marker);
+      markerAccentRef.current.set(item.id, Boolean(item.accent));
     }
   }, [markers, ready]);
+
+  // Update only the affected pins when the active marker changes, so selecting a
+  // business on a map with many markers stays snappy.
+  useEffect(() => {
+    const api = apiRef.current;
+    if (!ready || !api) {
+      return;
+    }
+    const previous = activeMarkerRef.current;
+    const next = activeMarkerId ?? null;
+    activeMarkerRef.current = next;
+    for (const id of new Set([previous, next].filter(Boolean) as string[])) {
+      const marker = markerRefs.current.get(id);
+      if (!marker) {
+        continue;
+      }
+      const active = id === next;
+      const accent = markerAccentRef.current.get(id) ?? false;
+      const size = active ? 26 : 20;
+      marker.setIcon(
+        api.divIcon({
+          className: "sc-map-pin",
+          html: pinHtml(accent || active, active),
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+        }),
+      );
+      marker.setZIndexOffset(active ? 1000 : 0);
+    }
+  }, [activeMarkerId, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !focus) {
+      return;
+    }
+    map.setView([focus.lat, focus.lng], Math.max(map.getZoom(), 14));
+  }, [focus, ready]);
 
   useEffect(() => {
     const api = apiRef.current;

@@ -1743,12 +1743,17 @@ export interface MapBusinessData {
   slug: string;
   publicCode?: string | null;
   name: string;
+  description?: string | null;
   logoUrl?: string | null;
   coverUrl?: string | null;
   latitude: number;
   longitude: number;
   address?: string | null;
   phone?: string | null;
+  phones?: string[] | null;
+  website?: string | null;
+  isVerified?: boolean;
+  licenseVerifiedAt?: string | null;
   ratingAverage?: number;
   reviewCount?: number;
   category?: {

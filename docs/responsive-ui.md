@@ -468,6 +468,15 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 - فیلترهای صفحهٔ نقشه (`/businesses/map`) در یک نوار `grid gap-2 sm:grid-cols-2
   lg:grid-cols-[1fr_1fr_1.4fr]` می‌نشینند (تک‌ستونی در موبایل) و از
   `panel-tabs`/`responsive-table` تبعیت می‌کنند.
+- صفحهٔ نقشهٔ کسب‌وکارها (`/businesses/map`) در `lg+` دو ستون است
+  (`lg:grid-cols-[minmax(0,1fr)_22rem]`): نقشه در ستون اصلی (با `min-h-0` و
+  `overflow` داخلی) و کنار آن پنل جزئیات/فهرست نتایج در ستون کناری
+  (`22rem`, اسکرول داخلی). در موبایل تک‌ستونی می‌شود و پنل جزئیات زیر نقشه
+  قرار می‌گیرد و با اسکرول صفحه دیده می‌شود.
+- با کلیک روی هر نشانگر، جزئیات همان کسب‌وکار در پنل کناری باز می‌شود
+  (`BusinessMapDetails`) و نشانگر فعال بزرگ‌تر و پن/فوکوس می‌شود
+  (`activeMarkerId` + `focus` در `NeshanMap`)؛ پیش از انتخاب، پنل کناری
+  فهرست اسکرول‌شوندهٔ نتایج (`MapResultsList`) را نشان می‌دهد.
 - بدون کلید نقشه، `NeshanMap` به‌جای نقشه یک placeholder نشان می‌دهد، پس
   چیدمان در هیچ عرضی نمی‌شکند.
 
@@ -533,6 +542,7 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 - `apps/web/src/components/ui/bottom-nav.tsx` — نوار ناوبری پایین موبایل/تبلت.
 - `apps/web/src/components/map/neshan-map.tsx` / `location-picker.tsx` — نقشه و انتخاب موقعیت.
 - `apps/web/src/components/business/business-map-explorer.tsx` — صفحهٔ نقشهٔ کسب‌وکارها.
+- `apps/web/src/components/business/business-map-details.tsx` — پنل جزئیات کسب‌وکار انتخاب‌شده روی نقشه.
 - `apps/web/src/components/ui/payment-methods.tsx` — انتخاب روش پرداخت.
 - `apps/web/src/components/ui/birthday-picker.tsx` — انتخاب تاریخ تولد شمسی.
 - `apps/web/src/components/ui/sidebar.tsx` — نوار کناری.
