@@ -195,6 +195,11 @@ ssh root@95.38.186.227 'cd /var/www/v2.shomalicard.ir && \
   `real_ip_header X-Forwarded-For`.
 - `locations.inc`: `/api/` → api، `/` → web، `/minio/` → MinIO،
   `/netdata/` با Basic Auth، و `/.well-known/acme-challenge/` برای تمدید.
+- هدرهای امنیتی صفحه‌های HTML (HSTS، `X-Frame-Options`، `X-Content-Type-Options`،
+  `Referrer-Policy`، `Permissions-Policy` با `geolocation=(self)`) در بلوک
+  `location /` ست می‌شوند؛ `proxy_hide_header X-Powered-By` و
+  `server_tokens off` هم در `nginx.conf` هستند. اگر CDN هدرها را حذف/بازنویسی
+  کرد، همان‌ها را در پنل آروان هم ست کنید.
 - CDN:
   - کش نکنید: `/api/*`، `/netdata/*`، `/login`، صفحات پنل، `Set-Cookie`.
   - کش بلندمدت: `/_next/static/*` (نام فایل hash دارد).

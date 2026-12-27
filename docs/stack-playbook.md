@@ -183,6 +183,12 @@ modules/<domain>/
 - هدرها: `X-Content-Type-Options`, `X-Frame-Options: DENY`,
   `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
   `Cross-Origin-Resource-Policy`, `Cache-Control: no-store`.
+- صفحه‌های HTML (خارج از API) همین هدرها را در لبه (Nginx) می‌گیرند — با این
+  تفاوت که `Permissions-Policy` باید `geolocation=(self)` باشد اگر سایت از
+  موقعیت‌یابی مرورگر استفاده می‌کند. `X-Powered-By` را در Express
+  (`app.disable("x-powered-by")`) و Next.js (`poweredByHeader: false`) خاموش و
+  در Nginx با `proxy_hide_header X-Powered-By` هم پنهان کنید؛ `server_tokens off`
+  نسخهٔ Nginx را پنهان می‌کند.
 - CSRF double-submit: کوکی `sc_csrf` (غیر HttpOnly) + هدر `x-csrf-token` برای
   همهٔ متدهای تغییردهنده.
 - Origin allowlist: اگر `Origin` ارسال شد و در `APP_ORIGIN` نبود → `403`.

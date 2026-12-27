@@ -237,6 +237,29 @@
 - `Cross-Origin-Resource-Policy: same-origin`
 - `Cache-Control: no-store`
 
+**صفحه‌های HTML (Next.js):** چون `security.middleware.ts` فقط پاسخ‌های API را
+می‌بیند، محافظت صفحه‌های HTML در لبه (Nginx، بلوک `location /` در
+`infra/nginx/locations.inc`) اعمال می‌شود:
+
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`
+
+نکته: برای صفحه‌های HTML مقدار `geolocation=(self)` است (نه `()`)، چون
+انتخابگر موقعیت نقشه در ویزارد کسب‌وکار به موقعیت‌یابی نیاز دارد.
+`Cross-Origin-Opener-Policy` روی HTML ست نمی‌شود تا پنجرهٔ پرداخت (popup) نشست
+opener را از دست ندهد.
+
+**پنهان‌کردن فریم‌ورک (`X-Powered-By`):** در هر دو لایه غیرفعال است —
+`app.disable("x-powered-by")` در Express (`apps/api/src/main.ts`) و
+`poweredByHeader: false` در Next.js (`apps/web/next.config.ts`)؛ Nginx هم با
+`proxy_hide_header X-Powered-By` در لبه حذفش می‌کند و `server_tokens off` نسخهٔ
+Nginx را پنهان می‌کند. هدرهای منسوخ `X-XSS-Protection` و
+`Content-Security-Policy: upgrade-insecure-requests` که در پاسخ HTML دیده
+می‌شوند از CDN آروان می‌آیند، نه از origin.
+
 CORS (`main.ts`): `origin = auth.appOrigins`، `credentials: true`.
 
 پروکسی/IP واقعی: `app.set("trust proxy", 1)` و در Nginx

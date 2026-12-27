@@ -16,6 +16,7 @@ async function bootstrap(): Promise<void> {
   });
   const config = app.get(ConfigService);
 
+  app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.setGlobalPrefix("api");
   app.use(createAuditLogMiddleware(app.get(AuditLogService)));
