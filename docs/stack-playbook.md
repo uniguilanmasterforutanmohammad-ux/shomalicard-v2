@@ -208,6 +208,12 @@ modules/<domain>/
 جزئیات کامل جریان ورود: `docs/otp-auth-integration.md` و وضعیت as-built:
 `docs/auth-security.md`.
 
+مرز اعتماد `X-Forwarded-For` را دقیق تعیین کنید: پشت CDN فقط به شبکهٔ داخلی
+یا محدودهٔ رسمی تأییدشدهٔ CDN اعتماد کنید (یافتهٔ واقعی SEC-11 و روش اصلاح آن
+در `docs/security-hardening.md`). مرجع واحد امنیتی پلتفرم (فرانت، بک‌اند،
+لبه، داده، سرور، آزمون‌ها و ریسک‌های پذیرفته‌شده):
+**`docs/security-hardening.md`**.
+
 ---
 
 ## ۵) لایهٔ داده (Prisma 7)

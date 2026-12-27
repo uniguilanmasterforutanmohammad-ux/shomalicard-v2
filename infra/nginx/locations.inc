@@ -46,6 +46,14 @@ location /_next/static/ {
 }
 
 location / {
+    # SEC-12: `$forwarded_proto` is the CDN-supplied X-Forwarded-Proto inside the
+    # proxied chain and falls back to `$scheme` for direct hits. Serving the app
+    # over plaintext (origin port 80/8080/8092 hit directly, bypassing the CDN)
+    # is therefore refused and the client is sent to the canonical HTTPS origin.
+    if ($forwarded_proto != "https") {
+        return 301 https://shomalicard.ir$request_uri;
+    }
+
     proxy_pass http://web_upstream;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;

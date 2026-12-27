@@ -289,9 +289,31 @@ Nginx را پنهان می‌کند. هدرهای منسوخ `X-XSS-Protection` 
 
 CORS (`main.ts`): `origin = auth.appOrigins`، `credentials: true`.
 
-پروکسی/IP واقعی: `app.set("trust proxy", 1)` و در Nginx
-`set_real_ip_from` + `real_ip_header X-Forwarded-For` + `real_ip_recursive on`
-(پشت CDN آروان). بنابراین `req.ip` برای rate limit، IP واقعی کاربر است.
+پروکسی/IP واقعی (SEC-11، `docs/security-hardening.md`): `app.set("trust proxy", 1)`
+و در لبه‌ی اپ `set_real_ip_from 172.16.0.0/12` + `127.0.0.1/32` با
+`real_ip_header X-Forwarded-For` و `real_ip_recursive on`؛ لبه‌ی عمومی TLS
+(کانتینر `shomalicard-nginx-1`) زنجیره‌ی `X-Forwarded-For` رسیده از CDN را
+**دست‌نخورده** پاس می‌دهد (`$http_x_forwarded_for`) و IP نود CDN را تزریق
+نمی‌کند. اعتماد فقط به دامنه‌های خصوصی داکر است؛ بنابراین `req.ip` برای
+rate limit و جدول `audit_logs` همان IP واقعی کاربر است (پیش‌تر `172.22.0.1`
+ثبت می‌شد). دامنه‌های رسمی ArvanCloud پس از تأیید provider به همین اعتماد
+اضافه می‌شوند (بخش ریسک‌های پذیرفته‌شده در سند هاردنینگ).
+
+**منع سرو plaintext (SEC-12):** در `location /` نگینکس اپ، هر درخواست بدون
+`X-Forwarded-Proto: https` با `301` به `https://shomalicard.ir` هدایت می‌شود؛
+ضربه‌ی مستقیم به اوریجین روی `80/8080/8092` دیگر اپ را روی HTTP سرو نمی‌کند.
+
+**پورت اپ فقط داخلی (SEC-13):** پورت منتشرشده‌ی `8092` (که داکر آن را
+خارج از UFW باز می‌کرد) با زنجیره‌ی `SHOMALICARD-ORIGIN` در `DOCKER-USER` به
+`172.18.0.0/16` + `172.22.0.0/16` + `127.0.0.1` محدود شده و با یونیت
+`shomalicard-netrules.service` پایدار است؛ از اینترنت به timeout می‌خورد.
+
+**احراز هویت سرور (SEC-15/16):** `fail2ban 1.1.0` با jail `sshd`
+(findtime 10m، maxretry 5، bantime 6h) فعال است و یک drop-in اختصاصی
+(`/etc/ssh/sshd_config.d/01-arvan-root-login.conf`) `PermitRootLogin
+prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
+`MaxAuthTries 3` را اعمال می‌کند؛ پیش از این ورود ریشه با رمز باز بود و
+بروت‌فورس فعال. جزئیات و rollback در `docs/security-hardening.md` (بخش ۶).
 
 سراسری (`main.ts`): پیشوند `/api`، `ValidationPipe`
 (`whitelist`, `transform`, `forbidNonWhitelisted`)، فیلتر خطای یکسان

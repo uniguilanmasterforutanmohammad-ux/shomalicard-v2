@@ -191,10 +191,13 @@ ssh root@95.38.186.227 'cd /var/www/v2.shomalicard.ir && \
 ## ۷) Nginx و CDN
 
 - `infra/nginx/nginx.conf`: دو server (80 و 443)، gzip، `client_max_body_size
-  20m`، `set_real_ip_from 185.143.232.0/22` (محدودهٔ ابرآروان) و
-  `real_ip_header X-Forwarded-For`.
+  20m`، `set_real_ip_from 172.16.0.0/12` (شبکه‌های داخلی داکر؛ SEC-11) و
+  `real_ip_header X-Forwarded-For` + `real_ip_recursive on`.
 - `locations.inc`: `/api/` → api، `/` → web، `/minio/` → MinIO،
   `/netdata/` با Basic Auth، و `/.well-known/acme-challenge/` برای تمدید.
+  در `location /` هر درخواست بدون `X-Forwarded-Proto: https` با `301`
+  به دامنهٔ کانونیکال هدایت می‌شود (SEC-12) و `limit_req` روی `/api/**` و
+  `/api/auth/**` اعمال می‌شود.
 - هدرهای امنیتی صفحه‌های HTML (HSTS، `X-Frame-Options`، `X-Content-Type-Options`،
   `Referrer-Policy`، `Permissions-Policy` با `geolocation=(self)`) در بلوک
   `location /` ست می‌شوند؛ `proxy_hide_header X-Powered-By` و
@@ -207,6 +210,21 @@ ssh root@95.38.186.227 'cd /var/www/v2.shomalicard.ir && \
     درست کار کنند.
 - بعد از تغییر nginx: `docker compose -f docker-compose.prod.yml restart nginx`
   و `nginx -t` داخل کانتینر.
+
+**توپولوژی دو‌لایه‌ی واقعی:** TLS عمومی در کانتینر چند‌دامنه‌ای
+`shomalicard-nginx-1` (پورت‌های `80/443/8080`) خاتمه می‌یابد و کانفیگ آن در
+`/var/www/shomalicard.ir/infra/nginx/` زندگی می‌کند (**بیرون این مخزن**).
+`location /` آن به `172.18.0.1:8092` (لبهٔ اپ همین مخزن) فوروارد می‌کند و
+زنجیرهٔ `X-Forwarded-For` رسیده از CDN را دست‌نخورده پاس می‌دهد. اگر آن
+دایرکتوری بازنویسی شود، تغییرات `locations.inc` (پاس‌تروی XFF) و
+`zzz-security.conf` (`server_tokens off`) باید دوباره اعمال شوند؛ بهتر است
+به مخزن/اسکریپت استقرار منتقل شوند.
+
+**سخت‌سازی سرور (SEC-13/15/16):** پورت منتشرشدهٔ `8092` با زنجیرهٔ
+`SHOMALICARD-ORIGIN` در `DOCKER-USER` فقط برای شبکه‌های داخلی باز است
+(یونیت `shomalicard-netrules.service`)؛ `fail2ban` با jail `sshd` فعال است و
+`sshd` با drop-in اختصاصی سخت‌شده (`prohibit-password`، بدون احراز رمز).
+رویهٔ کامل، راستی‌آزمایی و بازگشت در `docs/security-hardening.md` (بخش ۶).
 
 ---
 
