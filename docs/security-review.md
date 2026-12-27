@@ -280,6 +280,10 @@ OWASP توصیه‌شده در انتهای سند است و یافته‌ها �
 | SEC-17 | پایین | ایمیج‌های بدون نسخه‌ی ثابت (`minio:latest`, `registry:2`) | ◻ ثبت‌شده؛ اصلاح با قفل digest |
 | SEC-09 | پایین | وابستگی‌های آسیب‌پذیر (npm audit) | ◑ ۲ مورد low رفع؛ باقی ریسک پذیرفته (بخش ۵ سند هاردنینگ) |
 | SEC-10 | پایین | JWTهای ابزار محلی `bench/results/*.json` | ◑ مستند و allowlist در `.gitleaks.toml` (هرگز commit نشده) |
+| SEC-18 | پایین | SPF نرم (`~all`) + DMARC مانیتور (`p=none`) → جعل ایمیل دامنه | ◻ پیشنهاد اصلاح DNS (`docs/security-testing.md`) |
+| SEC-19 | اطلاعی | نبود رکورد `CAA` | ◻ پیشنهاد افزودن |
+| SEC-20 | متوسط | BREACH (فشرده‌سازی) روی لبهٔ CDN | ◻ دامنهٔ ArvanCloud؛ مشاهده/تیکت |
+| SEC-21 | پایین | سیفرهای منسوخ CBC در TLS 1.2 لبه | ✅ اصلاح‌شده (AEAD-only) |
 
 **خلاصه‌ی ابزارهای اجراشده**: OWASP ZAP baseline، nuclei (+۷۳۴۵ تمپلیت)،
 testssl.sh (لبه و اوریجین)، `npm audit`، gitleaks، Trivy، Hadolint و retire.js؛

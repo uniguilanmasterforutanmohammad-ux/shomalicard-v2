@@ -239,6 +239,19 @@ model NotificationSetting { // id = "default"
 - بدون `SMS_SEND_URL` ارسال پیامک `FAILED` می‌شود ولی اعلان درون‌سایتی و
   ایمیل مستقل کار می‌کند.
 
+### ۸-۱) احراز هویت دامنه‌ی ایمیل (SPF/DKIM/DMARC)
+
+وضعیت فعلی DNS (بازبینی ۲۰۲۶-۱۲-۲۷، یافتهٔ SEC-18 در
+`docs/security-testing.md`): `SPF = "v=spf1 mx ~all"` و
+`DMARC = "v=DMARC1; p=none; rua=mailto:dmarc@shomalicard.ir"`؛ رکورد DKIM
+برای سلکتور پیش‌فرض دیده نشد. یعنی ایمیل‌های پلتفرم (اعلان‌ها/تأییدها) در
+معرض جعل (spoofing) هستند و گزارش‌های `rua` هنوز اجباری نشده‌اند.
+
+اقدام لازم (در پنل DNS، نه در کد): SPF با `-all` و فهرست دقیق فرستنده‌ها،
+روشن‌کردن DKIM نزد ارائه‌دهندهٔ ایمیل (Chabokan) و سپس ارتقای DMARC به
+`p=quarantine` و در نهایت `p=reject`. پس از آن، ارسال هر ایمیل جدید باید
+`dkim=pass` و `spf=pass` بدهد تا `MAIL_FROM` همچنان معتبر بماند.
+
 ## ۹) کارگر کسر هزینه
 
 - `NotificationsService` در `onModuleInit` یک تایمر ۶۰ ثانیه‌ای (unref) اجرا

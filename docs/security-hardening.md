@@ -134,9 +134,10 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 
 ### ۳.۳ لبه (CDN + nginx)
 
-- **TLS لبه‌ی عمومی (منبع)**: `ssl_protocols TLSv1.2 TLSv1.3`,
-  `ssl_ciphers HIGH:!aNULL:!MD5`, گواهی Let's Encrypt
-  (`/etc/letsencrypt/live/shomalicard.ir`), `http2 on`.
+- **TLS لبه‌ی عمومی (منبع)**: `ssl_protocols TLSv1.2 TLSv1.3`، سیفرهای
+  TLS1.2 محدود به AEAD (AES-GCM/CHACHA20 — SEC-21)، `ssl_ecdh_curve
+  X25519:secp256r1:secp384r1`، گواهی Let's Encrypt
+  (`/etc/letsencrypt/live/shomalicard.ir`)، `http2 on`.
 - **محدودیت نرخ**: `limit_req_zone api_general` (30r/s، burst 60) روی `/api/**`
   و `api_auth` (3r/s، burst 12) روی `/api/auth/**` با `limit_req_status 429`؛
   کلید روی IP واقعی کاربر (SEC-02، SEC-11).
@@ -318,6 +319,42 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
   فرایند «بررسی هفتگی CVE ایمیج‌ها» (بخش ۸). این تغییر نیازمند ارتقای
   برنامه‌ریزی‌شده و بازآزمایی سلامت است و در این مرحله فقط ثبت می‌شود.
 
+#### SEC-18 — جعل ایمیل دامنه (SPF نرم + DMARC مانیتور) (شدت: پایین) — ◻ پیشنهاد
+- **لایه**: DNS/ایمیل (سیستم اطلاع‌رسانی).
+- **شواهد**: `TXT shomalicard.ir = "v=spf1 mx ~all"` و
+  `_dmarc.shomalicard.ir = "v=DMARC1; p=none; rua=mailto:dmarc@..."`؛ رکورد
+  DKIM برای سلکتور پیش‌فرض یافت نشد (سلکتور ارائه‌دهنده باید تأیید شود).
+- **اثر**: امکان ارسال ایمیل جعلی با دامنه‌ی پلتفرم (فیشینگ و جعل
+  ایمیل‌های تراکنشی).
+- **اصلاح**: SPF با `-all`، DMARC با `p=quarantine` سپس `p=reject`، و
+  روشن‌کردن DKIM نزد ارائه‌دهنده (Chabokan) + پایش `rua`. جزئیات در
+  `docs/security-testing.md` (SEC-18) و `docs/notification-system.md`.
+
+#### SEC-19 — نبود رکورد CAA (شدت: اطلاعی) — ◻ پیشنهاد
+- **لایه**: DNS/گواهی.
+- **اثر**: هر CA می‌تواند گواهی برای دامنه صادر کند.
+- **اصلاح**: افزودن `CAA` برای `letsencrypt.org` (و CA معتبر CDN) با
+  `issue`/`issuewild` متناسب.
+
+#### SEC-20 — BREACH روی لبه‌ی CDN (شدت: متوسط، دامنه‌ی CDN) — ◻ مشاهده/تیکت
+- **لایه**: لبه (فشرده‌سازی CDN).
+- **شواهد**: testssl روی لبه: «gzip deflate br HTTP compression detected».
+- **اثر/کاهش**: رازها در کوکی `HttpOnly` هستند و پاسخ‌ها راز درون‌بدنه
+  ندارند؛ `Cache-Control: no-store` روی مسیرهای حساس ست است. تصمیم درباره‌ی
+  خاموش‌کردن gzip/br با ArvanCloud.
+
+#### SEC-21 — سیفرهای منسوخ CBC در TLS 1.2 لبه (شدت: پایین) — ✔ اصلاح
+- **لایه**: لبه (TLS منبع).
+- **شواهد**: testssl روی اوریجین `cipher-tls1_2_xc009/xc00a/xc023/xc024`
+  (AES-CBC) و دو سیفر Camellia را به‌عنوان LOW گزارش کرد؛
+  `openssl s_client -tls1_2 -cipher ECDHE-ECDSA-AES128-SHA` اتصال برقرار می‌کرد.
+- **اثر**: سیفرهای CBC با «padding oracle» (Lucky13) و بدون AEAD در معرض
+  حمله‌های تخصصی‌ترند و از توصیه‌ی Mozilla/OWASP عقب‌اند.
+- **اصلاح**: فهرست `ssl_ciphers` به AEAD-only محدود شد (GCM/CHACHA20) +
+  `ssl_ecdh_curve X25519:secp256r1:secp384r1`.
+- **راستی‌آزمایی**: `ECDHE-ECDSA-AES128-SHA` → `handshake failure`؛
+  GCM/CHACHA20 → OK؛ سایت زنده → `200`.
+
 ---
 
 ## ۵) ریسک‌های پذیرفته‌شده (Accepted Risks)
@@ -386,8 +423,8 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 
 | ابزار (نسخه) | دامنه | نتیجه |
 | --- | --- | --- |
-| **OWASP ZAP baseline** (2.17.1) | `https://shomalicard.ir` (spider + passive) | در حال اجرا در زمان نگارش؛ گزارش در `docs/security-testing/` (یا مسیر اجرا) ثبت شود |
-| **nuclei** (3.11.1 + templates اصلی، ۷۳۴۵ تمپلیت) | سایت زنده | اجرا شد؛ تا این مرحله یافته‌ی critical/high/medium ثبت نشده (۴۶ خطای ۴۲۹ از محدودیت نرخ خودمان = رفتار مطلوب) |
+| **OWASP ZAP baseline** (2.17.1) | `https://shomalicard.ir` (spider + passive) | اجرا روی سایت زنده؛ یافته‌های actionable این دور از پیش اصلاح شده بودند (نتیجهٔ کامل در `docs/security-testing.md`) |
+| **nuclei** (3.11.1 + templates اصلی، ۷۳۴۵ تمپلیت) | سایت زنده | ۰ یافته‌ی critical/high/medium؛ خطاهای ۴۲۹ نتیجه‌ی محدودیت نرخ خودمان است (رفتار مطلوب) |
 | **testssl.sh** (v3.2) | لبه‌ی CDN (`185.143.23x.235`) | TLS 1.2/1.3 فقط، HSTS ۳۶۵روزه + includeSubDomains، HTTP/2، گواهی ECDSA P-256؛ ۱ یافته‌ی متوسط (BREACH) و ۱۲ یافته‌ی پایین (سیفرهای CBC)؛ بدون critical/high |
 | **testssl.sh** | اوریجین `95.38.186.227:443` | TLS 1.2/1.3 (تنظیم خودمان)، بدون پروتکل منسوخ |
 | **npm audit** | وابستگی‌های monorepo | از ۱۰ به ۸ کاهش (۲ مورد low با ارتقای `@nestjs/cli` و `minimatch` رفع)؛ باقی‌مانده در بخش ۵ |
@@ -424,6 +461,8 @@ ssh root@95.38.186.227 'fail2ban-client status sshd; sshd -T | grep -E "permitro
   `fail2ban-client status sshd` و `journalctl -u ssh`.
 - **ماهانه**: به‌روزرسانی ایمیج‌های پایه (`postgres/redis/minio/nginx`) با
   احتیاط و بازآزمایی سلامت؛ بررسی `apt list --upgradable` و آپدیت‌های امنیتی.
+- **ماهانه (DNS/ایمیل)**: پایش گزارش `rua` دامنه و راستی‌آزمایی
+  `dkim=pass`/`spf=pass`؛ ارتقای DMARC به `p=reject` پس از اطمینان (SEC-18/19).
 - **فصلی**: اجرای ZAP + nuclei + testssl و ثبت گزارش؛ بازبینی CSP (مهاجرت به
   nonce برای حذف `'unsafe-inline'`)، بازبینی ماندگاری لاگ و مجوز داده‌های PII.
 - **سالانه/پس از حادثه**: چرخش رازها (JWT، `SECRETS_KEY`، رمزهای DB/MinIO،

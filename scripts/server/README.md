@@ -19,6 +19,7 @@ shomalicard). هیچ‌کدام از گام‌های این‌جا به پورت
 | `sshd-01-arvan-root-login.conf` | `/etc/ssh/sshd_config.d/01-arvan-root-login.conf` | سخت‌سازی sshd؛ جایگزین drop-in پیش‌فرض آروان که ورود ریشه با رمز را باز می‌گذاشت (SEC-16). |
 | `legacy-edge-security.conf` | `/var/www/shomalicard.ir/infra/nginx/zzz-security.conf` | `server_tokens off` روی لبهٔ عمومی TLS (SEC-14). |
 | `apply-legacy-edge-xff-passthrough.sh` | (از همین مخزن اجرا) | پچ idempotent روی `locations.inc` لبهٔ عمومی: پاس‌تروی `X-Forwarded-For` (SEC-11). |
+| `apply-legacy-edge-tls-hardening.sh` | (از همین مخزن اجرا) | پچ idempotent روی `nginx.conf` لبهٔ عمومی: محدودکردن سیفرهای TLS 1.2 به AEAD (SEC-21). |
 
 > ⚠️ کانفیگ لبهٔ عمومی (`/var/www/shomalicard.ir/infra/nginx/`) بخشی از این
 > مخزن نیست؛ اگر آن دایرکتوری از جای دیگری بازنویسی شود، باید
@@ -54,6 +55,7 @@ ssh "$SERVER" 'chmod 755 /usr/local/sbin/shomalicard-netrules.sh && \
 ssh "$SERVER" 'cd /var/www/shomalicard.ir/infra/nginx && cp --update=none locations.inc locations.inc.bak-sec-fix'
 scp legacy-edge-security.conf "$SERVER:/var/www/shomalicard.ir/infra/nginx/zzz-security.conf"
 ./apply-legacy-edge-xff-passthrough.sh "$SERVER"
+./apply-legacy-edge-tls-hardening.sh "$SERVER"
 ssh "$SERVER" 'docker exec shomalicard-nginx-1 nginx -t && docker exec shomalicard-nginx-1 nginx -s reload'
 ```
 
@@ -64,6 +66,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://shomalicard.ir/                
 curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -H "Host: shomalicard.ir" \
      http://95.38.186.227:8092/                                                       # timeout (بسته)
 curl -skI -H "Host: shomalicard.ir" https://95.38.186.227/ | grep -i "^server"        # nginx (بدون نسخه)
+echo | openssl s_client -connect 95.38.186.227:443 -servername shomalicard.ir -tls1_2 \
+     -cipher ECDHE-ECDSA-AES128-SHA 2>&1 | grep -E "handshake failure|Cipher is"      # CBC رد می‌شود
 ssh root@95.38.186.227 'fail2ban-client status sshd; \
   iptables -S SHOMALICARD-ORIGIN; \
   docker exec shomalicard-v2-postgres-1 psql -U shomalicard -d shomalicard -tAc \
