@@ -184,8 +184,8 @@ export default function TuitionMembersPage({
               هنوز شهریه‌پردازی اضافه نشده است.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-start text-xs text-muted-foreground">
                     <th className="px-3 py-2 text-start">نام</th>
@@ -204,21 +204,21 @@ export default function TuitionMembersPage({
                         key={member.id}
                         className="border-b border-border last:border-0"
                       >
-                        <td className="px-3 py-3 font-medium">
+                        <td data-label="نام" className="px-3 py-3 font-medium">
                           {member.user.fullName}
                         </td>
-                        <td className="px-3 py-3" dir="ltr">
+                        <td data-label="کد ملی" className="px-3 py-3" dir="ltr">
                           {member.user.nationalId ?? "—"}
                         </td>
-                        <td className="px-3 py-3" dir="ltr">
+                        <td data-label="موبایل" className="px-3 py-3" dir="ltr">
                           {member.user.phone ?? "—"}
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="آخرین پرداخت" className="px-3 py-3">
                           {last
                             ? `${formatToman(last.amount)} (${fa(last.periodYear)}/${fa(last.periodMonth)})`
                             : "—"}
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="وضعیت" className="px-3 py-3">
                           <Badge
                             variant={
                               member.status === "ACTIVE" ? "success" : "outline"
@@ -227,7 +227,7 @@ export default function TuitionMembersPage({
                             {member.status === "ACTIVE" ? "فعال" : "غیرفعال"}
                           </Badge>
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="عملیات" className="px-3 py-3">
                           <Button
                             size="sm"
                             variant="ghost"

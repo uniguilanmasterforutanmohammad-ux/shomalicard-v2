@@ -1712,6 +1712,15 @@ export interface AuditLogCatalogData {
   actions: AuditLogActionDefinition[];
 }
 
+export interface SessionData {
+  id: string;
+  createdAt: string;
+  lastUsedAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  isCurrent: boolean;
+}
+
 export interface AuthUser {
   id: string;
   fullName: string;

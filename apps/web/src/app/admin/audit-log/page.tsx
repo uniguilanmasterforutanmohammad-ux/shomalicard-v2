@@ -369,7 +369,7 @@ function AdminAuditLog() {
           {row.metadata != null ? (
             <pre
               dir="ltr"
-              className="mt-2 max-h-48 overflow-auto rounded-lg bg-background p-2 text-[11px] text-muted-foreground"
+              className="mt-2 max-h-48 overflow-x-hidden overflow-y-auto rounded-lg bg-background p-2 text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
             >
               {JSON.stringify(row.metadata, null, 2)}
             </pre>
@@ -565,8 +565,8 @@ function AdminAuditLog() {
             </p>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] text-sm">
+              <div className="responsive-table">
+                <table className="w-full text-sm">
                   <thead className="border-b border-border text-xs text-muted-foreground">
                     <tr>
                       <th className="p-2 text-start">زمان</th>
@@ -788,15 +788,18 @@ function FragmentRow({
   return (
     <>
       <tr className="border-b border-border/60 align-top">
-        <td className="whitespace-nowrap p-2 text-xs text-muted-foreground">
+        <td
+          data-label="زمان"
+          className="whitespace-nowrap p-2 text-xs text-muted-foreground"
+        >
           {formatDate(row.createdAt)}
         </td>
-        <td className="p-2">
+        <td data-label="دسته" className="p-2">
           <Badge variant={CATEGORY_VARIANTS[row.category]}>
             {CATEGORY_LABELS[row.category]}
           </Badge>
         </td>
-        <td className="p-2">
+        <td data-label="اقدام" className="p-2">
           {actionLabel ? (
             <p className="text-xs font-medium">{actionLabel}</p>
           ) : null}
@@ -804,16 +807,16 @@ function FragmentRow({
             {row.action}
           </code>
         </td>
-        <td className="p-2">
+        <td data-label="خلاصه" className="p-2">
           <p className="max-w-[320px] text-xs leading-5">{row.summary}</p>
         </td>
-        <td className="p-2 text-xs">
+        <td data-label="کاربر" className="p-2 text-xs">
           <p className="font-medium">{row.actorLabel ?? "—"}</p>
           {row.actorRole ? (
             <p className="text-[11px] text-muted-foreground">{row.actorRole}</p>
           ) : null}
         </td>
-        <td className="p-2 text-xs">
+        <td data-label="هدف" className="p-2 text-xs">
           <p>{row.targetLabel ?? "—"}</p>
           {row.targetType ? (
             <p className="text-[11px] text-muted-foreground">
@@ -821,7 +824,7 @@ function FragmentRow({
             </p>
           ) : null}
         </td>
-        <td className="p-2">
+        <td data-label="" className="p-2">
           <button
             type="button"
             onClick={onToggle}

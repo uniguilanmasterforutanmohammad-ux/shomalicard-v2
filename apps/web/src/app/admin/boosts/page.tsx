@@ -484,8 +484,8 @@ function AdminBoosts() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-start font-medium">کسب‌وکار</th>
@@ -503,7 +503,7 @@ function AdminBoosts() {
                     key={item.id}
                     className="border-b border-border last:border-0"
                   >
-                    <td className="px-4 py-3">
+                    <td data-label="کسب‌وکار" className="px-4 py-3">
                       <p className="font-medium">{item.business.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {item.business.owner?.fullName ?? "—"}
@@ -515,8 +515,10 @@ function AdminBoosts() {
                           : ""}
                       </p>
                     </td>
-                    <td className="px-4 py-3">{item.package.name}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="بسته" className="px-4 py-3">
+                      {item.package.name}
+                    </td>
+                    <td data-label="وضعیت" className="px-4 py-3">
                       <Badge
                         variant={
                           item.status === "ACTIVE"
@@ -531,14 +533,22 @@ function AdminBoosts() {
                         {statusLabels[item.status] ?? item.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="روش پرداخت" className="px-4 py-3">
                       {methodLabels[item.paymentMethod] ?? item.paymentMethod}
                     </td>
-                    <td className="px-4 py-3">{formatToman(item.amount)}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    <td data-label="مبلغ" className="px-4 py-3">
+                      {formatToman(item.amount)}
+                    </td>
+                    <td
+                      data-label="شروع"
+                      className="px-4 py-3 text-xs text-muted-foreground"
+                    >
                       {new Date(item.startedAt).toLocaleDateString("fa-IR")}
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    <td
+                      data-label="انقضا"
+                      className="px-4 py-3 text-xs text-muted-foreground"
+                    >
                       {item.expiresAt ? (
                         new Date(item.expiresAt).toLocaleDateString("fa-IR")
                       ) : item.package.isOneTime ? (

@@ -92,7 +92,7 @@ export function UserActivity({ currentUserId }: { currentUserId: string }) {
         <CardTitle>فعالیت‌های من</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mb-4 flex flex-wrap gap-1.5 pb-1">
           {tabs.map((item) => (
             <button
               key={item.key}

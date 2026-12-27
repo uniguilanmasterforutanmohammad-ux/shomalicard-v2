@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Carousel } from "@/components/ui/carousel";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Container } from "@/components/layout/container";
 import type { HomeSectionData } from "@/lib/api";
@@ -41,30 +40,14 @@ export function HomeBusinessSection({ section }: { section: HomeSectionData }) {
           ) : null}
         </div>
       ) : (
-        <>
-          <div className="sm:hidden">
-            <Carousel
-              slideWidth={0.86}
-              showDots={items.length > 1}
-              label={section.title}
-            >
-              {items.map((business) => (
-                <BusinessCard
-                  key={business.publicCode ?? business.slug}
-                  business={business}
-                />
-              ))}
-            </Carousel>
-          </div>
-          <div className="hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((business) => (
-              <BusinessCard
-                key={business.publicCode ?? business.slug}
-                business={business}
-              />
-            ))}
-          </div>
-        </>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((business) => (
+            <BusinessCard
+              key={business.publicCode ?? business.slug}
+              business={business}
+            />
+          ))}
+        </div>
       )}
     </Container>
   );

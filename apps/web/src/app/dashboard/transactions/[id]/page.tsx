@@ -195,8 +195,8 @@ export default function InvoicePage() {
         </div>
 
         <div className="px-6 py-5">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr>
                   <th className="py-2 text-start font-medium">شرح</th>
@@ -206,14 +206,16 @@ export default function InvoicePage() {
               </thead>
               <tbody>
                 <tr className="border-b border-border/60">
-                  <td className="py-3">
+                  <td data-label="شرح" className="py-3">
                     <p className="font-medium">{invoice.packageName}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       خرید/تمدید بسته مدیریت کسب‌وکار
                     </p>
                   </td>
-                  <td className="py-3">{fa(invoice.durationDays)} روز</td>
-                  <td className="py-3 font-medium">
+                  <td data-label="مدت" className="py-3">
+                    {fa(invoice.durationDays)} روز
+                  </td>
+                  <td data-label="مبلغ" className="py-3 font-medium">
                     {invoice.amount > 0
                       ? formatToman(invoice.amount)
                       : "رایگان"}

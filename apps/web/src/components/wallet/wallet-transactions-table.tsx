@@ -37,8 +37,8 @@ export function WalletTransactionsTable({
   showUser?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-sm">
+    <div className="responsive-table">
+      <table className="w-full text-sm">
         <thead className="border-b border-border text-xs text-muted-foreground">
           <tr>
             {showUser ? <th className="p-2 text-start">کاربر</th> : null}
@@ -52,9 +52,11 @@ export function WalletTransactionsTable({
           {items.map((item) => (
             <tr key={item.id} className="border-b border-border/60 last:border-0">
               {showUser ? (
-                <td className="p-2">{item.user?.fullName ?? "—"}</td>
+                <td data-label="کاربر" className="p-2">
+                  {item.user?.fullName ?? "—"}
+                </td>
               ) : null}
-              <td className="p-2">
+              <td data-label="نوع" className="p-2">
                 <p>{walletTransactionTypeLabels[item.type] ?? item.type}</p>
                 {item.description ? (
                   <p className="text-xs text-muted-foreground">
@@ -63,6 +65,7 @@ export function WalletTransactionsTable({
                 ) : null}
               </td>
               <td
+                data-label="مبلغ"
                 className={
                   item.amount > 0 ? "p-2 text-success" : "p-2 text-destructive"
                 }
@@ -70,8 +73,13 @@ export function WalletTransactionsTable({
                 {item.amount > 0 ? "+" : "−"}
                 {formatToman(Math.abs(item.amount))}
               </td>
-              <td className="p-2">{formatToman(item.balanceAfter)}</td>
-              <td className="p-2 text-xs text-muted-foreground">
+              <td data-label="مانده" className="p-2">
+                {formatToman(item.balanceAfter)}
+              </td>
+              <td
+                data-label="تاریخ"
+                className="p-2 text-xs text-muted-foreground"
+              >
                 {formatDateTime(item.createdAt)}
               </td>
             </tr>

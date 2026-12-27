@@ -463,8 +463,8 @@ function AdminManagementPackages() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-start font-medium">کسب‌وکار</th>
@@ -480,20 +480,22 @@ function AdminManagementPackages() {
                     key={sub.id}
                     className="border-b border-border last:border-0"
                   >
-                    <td className="px-4 py-3">
+                    <td data-label="کسب‌وکار" className="px-4 py-3">
                       <p className="font-medium">{sub.business.name}</p>
                       <p dir="ltr" className="text-xs text-muted-foreground">
                         {sub.business.slug}
                       </p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="مالک" className="px-4 py-3">
                       <p>{sub.business.owner.fullName}</p>
                       <p dir="ltr" className="text-xs text-muted-foreground">
                         {sub.business.owner.phone ?? "—"}
                       </p>
                     </td>
-                    <td className="px-4 py-3">{sub.package.name}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="بسته" className="px-4 py-3">
+                      {sub.package.name}
+                    </td>
+                    <td data-label="وضعیت" className="px-4 py-3">
                       <Badge
                         variant={
                           sub.status === "ACTIVE"
@@ -510,7 +512,10 @@ function AdminManagementPackages() {
                             : "لغوشده"}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    <td
+                      data-label="انقضا"
+                      className="px-4 py-3 text-xs text-muted-foreground"
+                    >
                       {sub.expiresAt
                         ? new Date(sub.expiresAt).toLocaleDateString("fa-IR")
                         : "—"}

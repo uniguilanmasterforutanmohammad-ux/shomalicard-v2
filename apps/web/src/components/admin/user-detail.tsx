@@ -581,8 +581,8 @@ export function UserDetail({ userId }: { userId: string }) {
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-sm">
+        <div className="mt-5">
+          <table className="w-full text-sm">
             <thead className="border-b border-border text-xs text-muted-foreground">
               <tr>
                 <th className="w-40 p-2 text-start font-medium">ویژگی</th>

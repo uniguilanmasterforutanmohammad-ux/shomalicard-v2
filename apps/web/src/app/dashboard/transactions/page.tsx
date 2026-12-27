@@ -103,8 +103,8 @@ export default function TransactionsPage() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-start font-medium">فاکتور</th>
@@ -122,29 +122,34 @@ export default function TransactionsPage() {
                     key={payment.id}
                     className="border-b border-border last:border-0"
                   >
-                    <td className="px-4 py-3">
+                    <td data-label="فاکتور" className="px-4 py-3">
                       <span dir="ltr" className="font-mono text-xs">
                         {payment.invoiceNumber}
                       </span>
                     </td>
-                    <td className="px-4 py-3">{payment.packageName}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="بسته" className="px-4 py-3">
+                      {payment.packageName}
+                    </td>
+                    <td data-label="کسب‌وکار" className="px-4 py-3">
                       {payment.business?.name ?? "—"}
                     </td>
-                    <td className="px-4 py-3 font-medium">
+                    <td data-label="مبلغ" className="px-4 py-3 font-medium">
                       {payment.amount > 0
                         ? formatToman(payment.amount)
                         : "رایگان"}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="وضعیت" className="px-4 py-3">
                       <Badge variant={statusVariants[payment.status]}>
                         {statusLabels[payment.status]}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    <td
+                      data-label="تاریخ"
+                      className="px-4 py-3 text-xs text-muted-foreground"
+                    >
                       {formatDate(payment.paidAt ?? payment.createdAt)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="" className="px-4 py-3">
                       <Link
                         href={`/dashboard/transactions/${payment.id}`}
                         className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"

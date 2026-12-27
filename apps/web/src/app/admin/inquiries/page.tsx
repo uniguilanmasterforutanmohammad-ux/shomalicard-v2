@@ -282,8 +282,8 @@ function AdminInquiries() {
                       </span>
                     </div>
                     <Card className="overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[820px] text-sm">
+                      <div className="responsive-table">
+                        <table className="w-full text-sm">
                           <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                             <tr>
                               <th className="px-4 py-3 text-start font-medium">
@@ -309,7 +309,7 @@ function AdminInquiries() {
                                 key={service.id}
                                 className="border-b border-border last:border-0"
                               >
-                                <td className="px-4 py-3">
+                                <td data-label="استعلام" className="px-4 py-3">
                                   <p className="font-medium">{service.name}</p>
                                   <p
                                     dir="ltr"
@@ -318,7 +318,7 @@ function AdminInquiries() {
                                     {service.method} {service.path}
                                   </p>
                                 </td>
-                                <td className="px-4 py-3">
+                                <td data-label="پارامترها" className="px-4 py-3">
                                   {service.fields.length === 0 ? (
                                     <span className="text-xs text-muted-foreground">
                                       —
@@ -338,14 +338,20 @@ function AdminInquiries() {
                                     </div>
                                   )}
                                 </td>
-                                <td className="px-4 py-3 text-xs text-muted-foreground">
+                                <td
+                                  data-label="هزینه سرویس‌دهنده"
+                                  className="px-4 py-3 text-xs text-muted-foreground"
+                                >
                                   {service.providerCost > 0
                                     ? formatToman(
                                         Math.round(service.providerCost / 10),
                                       )
                                     : "—"}
                                 </td>
-                                <td className="px-4 py-3">
+                                <td
+                                  data-label="قیمت کاربر (تومان)"
+                                  className="px-4 py-3"
+                                >
                                   <div className="flex items-center gap-1.5">
                                     <Input
                                       dir="ltr"
@@ -378,7 +384,7 @@ function AdminInquiries() {
                                     </Button>
                                   </div>
                                 </td>
-                                <td className="px-4 py-3">
+                                <td data-label="وضعیت" className="px-4 py-3">
                                   <button
                                     type="button"
                                     disabled={busyId === service.id}

@@ -79,8 +79,8 @@ function OrdersList() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-start font-medium">شماره سفارش</th>
@@ -99,23 +99,32 @@ function OrdersList() {
                       key={order.id}
                       className="border-b border-border last:border-0 hover:bg-muted/40"
                     >
-                      <td dir="ltr" className="px-4 py-3 text-xs">
+                      <td
+                        data-label="شماره سفارش"
+                        dir="ltr"
+                        className="px-4 py-3 text-xs"
+                      >
                         {order.orderNumber}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="مشتری" className="px-4 py-3">
                         <p className="font-medium">{order.customerName}</p>
                         <p dir="ltr" className="text-xs text-muted-foreground">
                           {order.customerPhone}
                         </p>
                       </td>
-                      <td className="px-4 py-3">{formatToman(order.total)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="مبلغ" className="px-4 py-3">
+                        {formatToman(order.total)}
+                      </td>
+                      <td data-label="وضعیت" className="px-4 py-3">
                         <Badge variant={badge.variant}>{badge.label}</Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                      <td
+                        data-label="تاریخ"
+                        className="px-4 py-3 text-xs text-muted-foreground"
+                      >
                         {formatStoreDate(order.createdAt)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="عملیات" className="px-4 py-3">
                         <Link href={`/store/orders/${order.id}`}>
                           <Button size="sm" variant="secondary">
                             <Eye className="size-4" />

@@ -193,8 +193,8 @@ export default function MyBusinessDetailPage({
               هنوز پرداختی برای شما ثبت نشده است.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-2 text-start">دوره</th>
@@ -210,16 +210,21 @@ export default function MyBusinessDetailPage({
                       key={payment.id}
                       className="border-b border-border last:border-0"
                     >
-                      <td className="px-3 py-3">
+                      <td data-label="دوره" className="px-3 py-3">
                         {fa(payment.periodYear)}/{fa(payment.periodMonth)}
                       </td>
-                      <td className="px-3 py-3">{formatToman(payment.amount)}</td>
-                      <td className="px-3 py-3 text-muted-foreground">
+                      <td data-label="مبلغ" className="px-3 py-3">
+                        {formatToman(payment.amount)}
+                      </td>
+                      <td
+                        data-label="روش"
+                        className="px-3 py-3 text-muted-foreground"
+                      >
                         {payment.method
                           ? (methodLabel[payment.method] ?? payment.method)
                           : "—"}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="وضعیت" className="px-3 py-3">
                         <Badge
                           variant={
                             payment.status === "PAID"
@@ -232,7 +237,10 @@ export default function MyBusinessDetailPage({
                           {statusLabel[payment.status] ?? payment.status}
                         </Badge>
                       </td>
-                      <td className="px-3 py-3 text-muted-foreground">
+                      <td
+                        data-label="توضیح"
+                        className="px-3 py-3 text-muted-foreground"
+                      >
                         {payment.note ?? "—"}
                       </td>
                     </tr>

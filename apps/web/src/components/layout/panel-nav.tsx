@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Bell,
   Building2,
   FileText,
@@ -57,7 +58,14 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
   user: [
     {
       title: "عمومی",
-      items: [{ href: "/dashboard", label: "داشبورد", icon: LayoutDashboard }],
+      items: [
+        { href: "/dashboard", label: "داشبورد", icon: LayoutDashboard },
+        {
+          href: "/dashboard/activity",
+          label: "فعالیت‌های من",
+          icon: Activity,
+        },
+      ],
     },
     {
       title: "حساب",
@@ -289,8 +297,9 @@ const mobilePriorityByVariant: Record<
     "/dashboard",
     "/dashboard/inquiries",
     "/dashboard/wallet",
-    "/dashboard/notifications",
     "/dashboard/profile",
+    "/dashboard/activity",
+    "/dashboard/notifications",
   ],
   admin: [
     "/admin",
@@ -370,9 +379,14 @@ function buildMobileNavConfig({
   const allItems = groups.flatMap((group) => group.items);
 
   if (variant === "user") {
+    const items = pickMobileItems(
+      allItems,
+      mobilePriorityByVariant.user,
+      4,
+    );
     return {
-      items: pickMobileItems(allItems, mobilePriorityByVariant.user, 5),
-      hasMore: false,
+      items,
+      hasMore: allItems.length > items.length,
     };
   }
 

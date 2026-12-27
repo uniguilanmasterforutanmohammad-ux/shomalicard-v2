@@ -278,8 +278,8 @@ function AdminWallets() {
               کیف پولی یافت نشد.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead className="border-b border-border text-xs text-muted-foreground">
                   <tr>
                     <th className="p-2 text-start">کاربر</th>
@@ -292,22 +292,24 @@ function AdminWallets() {
                 <tbody>
                   {wallets.items.map((row) => (
                     <tr key={row.id} className="border-b border-border/60">
-                      <td className="p-2">
+                      <td data-label="کاربر" className="p-2">
                         <p className="font-medium">{row.user.fullName}</p>
                         <p dir="ltr" className="text-xs text-muted-foreground">
                           {row.user.phone ?? row.user.email ?? "—"}
                         </p>
                       </td>
-                      <td className="p-2 font-medium">
+                      <td data-label="موجودی" className="p-2 font-medium">
                         {formatToman(row.balance)}
                       </td>
-                      <td className="p-2">{fa(row.transactionCount)}</td>
-                      <td className="p-2">
+                      <td data-label="تراکنش‌ها" className="p-2">
+                        {fa(row.transactionCount)}
+                      </td>
+                      <td data-label="وضعیت" className="p-2">
                         <Badge variant={row.isActive ? "success" : "warning"}>
                           {row.isActive ? "فعال" : "غیرفعال"}
                         </Badge>
                       </td>
-                      <td className="p-2">
+                      <td data-label="عملیات" className="p-2">
                         <div className="flex flex-wrap gap-1">
                           <Button
                             size="sm"

@@ -620,25 +620,31 @@ function AdminApprovals() {
                   className="cursor-pointer"
                   onClick={() => openItem(item)}
                 >
-                  <TableCell>
+                  <TableCell data-label="نوع">
                     <Badge variant={meta.variant}>
                       <Icon className="size-3.5" strokeWidth={1.75} />
                       {meta.label}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="مورد">
                     <p className="font-medium">{itemTitle(item)}</p>
                     <p className="text-xs text-muted-foreground">
                       {itemSubtitle(item)}
                     </p>
                   </TableCell>
-                  <TableCell className="max-w-[16rem] truncate text-muted-foreground">
+                  <TableCell
+                    data-label="خلاصه"
+                    className="max-w-[16rem] truncate text-muted-foreground"
+                  >
                     {itemSummary(item)}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                  <TableCell
+                    data-label="تاریخ ثبت"
+                    className="whitespace-nowrap text-xs text-muted-foreground"
+                  >
                     {formatDate(item.createdAt)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="">
                     <Button
                       size="sm"
                       variant="secondary"

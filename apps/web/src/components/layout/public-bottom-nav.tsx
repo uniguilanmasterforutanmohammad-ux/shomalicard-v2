@@ -26,7 +26,7 @@ export function PublicBottomNav() {
   const panelHref = panelPathForRole(user?.role);
   const items: BottomNavItem[] = [
     { value: "/", label: "خانه", icon: Home, href: "/" },
-    { value: "/feed", label: "فید", icon: Newspaper, href: "/feed" },
+    { value: "/feed", label: "پست", icon: Newspaper, href: "/feed" },
     {
       value: "/businesses",
       label: "کسب‌وکارها",

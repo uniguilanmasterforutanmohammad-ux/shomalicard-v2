@@ -443,7 +443,7 @@ function AdminBannerAdsContent() {
       userName="مدیر سامانه"
       roleLabel="ادمین"
     >
-      <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-border bg-muted/30 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-border bg-muted/30 p-1">
         {(
           [
             { key: "ads", label: "بنرها و بررسی", icon: Megaphone },

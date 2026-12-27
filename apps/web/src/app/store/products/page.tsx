@@ -110,8 +110,8 @@ function ProductsList() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-start font-medium">محصول</th>
@@ -129,7 +129,7 @@ function ProductsList() {
                       key={product.id}
                       className="border-b border-border last:border-0 hover:bg-muted/40"
                     >
-                      <td className="px-4 py-3">
+                      <td data-label="محصول" className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                             {images[0] ? (
@@ -155,8 +155,10 @@ function ProductsList() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">{formatToman(product.price)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="قیمت" className="px-4 py-3">
+                        {formatToman(product.price)}
+                      </td>
+                      <td data-label="موجودی" className="px-4 py-3">
                         <div className="flex items-center gap-1">
                           <Button
                             size="sm"
@@ -185,12 +187,12 @@ function ProductsList() {
                           </Button>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="وضعیت" className="px-4 py-3">
                         <Badge variant={product.isActive ? "success" : "default"}>
                           {product.isActive ? "فعال" : "غیرفعال"}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="عملیات" className="px-4 py-3">
                         <div className="flex gap-1">
                           <Link href={`/store/products/${product.id}/edit`}>
                             <Button size="sm" variant="ghost">

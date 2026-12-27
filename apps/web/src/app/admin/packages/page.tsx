@@ -844,8 +844,8 @@ function AdminPackages() {
           </Card>
         ) : (
           <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 text-start font-medium">کسب‌وکار</th>
@@ -858,20 +858,22 @@ function AdminPackages() {
                 <tbody>
                   {subscriptions.map((sub) => (
                     <tr key={sub.id} className="border-b border-border last:border-0">
-                      <td className="px-4 py-3">
+                      <td data-label="کسب‌وکار" className="px-4 py-3">
                         <p className="font-medium">{sub.business.name}</p>
                         <p dir="ltr" className="text-xs text-muted-foreground">
                           {sub.business.slug}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="کاربر" className="px-4 py-3">
                         <p className="font-medium">{sub.user.fullName}</p>
                         <p dir="ltr" className="text-xs text-muted-foreground">
                           {sub.user.phone ?? "—"}
                         </p>
                       </td>
-                      <td className="px-4 py-3">{sub.package.name}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="اشتراک" className="px-4 py-3">
+                        {sub.package.name}
+                      </td>
+                      <td data-label="وضعیت" className="px-4 py-3">
                         <Badge
                           variant={
                             sub.status === "ACTIVE"
@@ -888,7 +890,10 @@ function AdminPackages() {
                               : "لغوشده"}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                      <td
+                        data-label="انقضا"
+                        className="px-4 py-3 text-xs text-muted-foreground"
+                      >
                         {sub.expiresAt
                           ? new Date(sub.expiresAt).toLocaleDateString("fa-IR")
                           : "—"}
@@ -907,8 +912,8 @@ function AdminPackages() {
             هر کسب‌وکار با کلید API اختصاصی خود به رهیاب وصل می‌شود. ادمین می‌تواند
             دسترسی هر فروشگاه را فعال یا غیرفعال کند.
           </p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="p-2 text-start">فروشگاه</th>
@@ -923,35 +928,37 @@ function AdminPackages() {
               <tbody>
                 {deliveries.map((item) => (
                   <tr key={item.storeId} className="border-b border-border/60">
-                    <td className="p-2">
+                    <td data-label="فروشگاه" className="p-2">
                       <div className="font-medium">{item.storeName}</div>
                       <div dir="ltr" className="text-xs text-muted-foreground">
                         {item.storeSlug}
                       </div>
                     </td>
-                    <td className="p-2">
+                    <td data-label="مالک" className="p-2">
                       <div>{item.owner?.fullName}</div>
                       <div dir="ltr" className="text-xs text-muted-foreground">
                         {item.owner?.phone ?? "—"}
                       </div>
                     </td>
-                    <td className="p-2">
+                    <td data-label="کلیدها" className="p-2">
                       <Badge variant={item.hasCredentials ? "success" : "outline"}>
                         {item.hasCredentials ? "تنظیم‌شده" : "ناقص"}
                       </Badge>
                     </td>
-                    <td className="p-2">
+                    <td data-label="وبهوک" className="p-2">
                       <Badge variant={item.hasWebhookSecret ? "success" : "outline"}>
                         {item.hasWebhookSecret ? "تنظیم‌شده" : "ناقص"}
                       </Badge>
                     </td>
-                    <td className="p-2">{fa(item.rahyabOrders)}</td>
-                    <td className="p-2 text-xs">
+                    <td data-label="ارسال رهیاب" className="p-2">
+                      {fa(item.rahyabOrders)}
+                    </td>
+                    <td data-label="آخرین بررسی" className="p-2 text-xs">
                       {item.lastVerifiedAt
                         ? new Date(item.lastVerifiedAt).toLocaleString("fa-IR")
                         : "—"}
                     </td>
-                    <td className="p-2">
+                    <td data-label="وضعیت" className="p-2">
                       <Button
                         size="sm"
                         variant={item.isEnabled ? "outline" : "primary"}

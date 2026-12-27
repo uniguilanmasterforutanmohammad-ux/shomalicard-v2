@@ -176,8 +176,7 @@ UI بدون مراجعه به این مرجع = کار ناتمام.**
 | `page-loader.tsx` | — | اسکلت چیدمان تمام‌صفحه |
 | `image-upload.tsx` | `label,value,onChange` | باکس `border-dashed`، آپلود به `/uploads` |
 | `theme-toggle.tsx` | — | دکمهٔ `size-10 rounded-xl border` |
-| `table.tsx` | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableFooter`, `TableCaption` | قالب `table` وایب‌فارسی؛ اسکرول افقی داخل `Table` |
-| `carousel.tsx` | `slideWidth`, `showDots`, `label` | الگوی `carousel` وایب‌فارسی؛ `snap-x snap-mandatory`، دکمه‌های قبلی/بعدی RTL و نقطه‌ها |
+| `table.tsx` | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableFooter`, `TableCaption` | قالب `table` وایب‌فارسی؛ در `<lg` هر ردیف با `.responsive-table` به کارت تبدیل می‌شود (بدون اسکرول افقی) |
 
 ### ۴-۱) دستور پخت دکمه
 

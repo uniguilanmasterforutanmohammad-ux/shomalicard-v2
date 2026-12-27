@@ -1,6 +1,7 @@
 "use client";
 
 import { ProfileForm } from "@/components/forms/profile-form";
+import { SessionsCard } from "@/components/dashboard/sessions-card";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/page-loader";
@@ -21,11 +22,14 @@ export default function ProfilePage() {
       userName={user.fullName}
       roleLabel="کاربر"
     >
-      <Card className="max-w-2xl">
-        <CardContent>
-          <ProfileForm user={user} />
-        </CardContent>
-      </Card>
+      <div className="space-y-6">
+        <Card className="max-w-2xl">
+          <CardContent>
+            <ProfileForm user={user} />
+          </CardContent>
+        </Card>
+        <SessionsCard />
+      </div>
     </PanelLayout>
   );
 }

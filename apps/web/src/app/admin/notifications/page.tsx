@@ -765,8 +765,8 @@ function AdminNotifications() {
           </Card>
         ) : (
           <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-start font-medium">کاربر</th>
@@ -784,7 +784,7 @@ function AdminNotifications() {
                       key={item.id}
                       className="border-b border-border last:border-0"
                     >
-                      <td className="px-3 py-2">
+                      <td data-label="کاربر" className="px-3 py-2">
                         <p className="font-medium">{item.user?.fullName}</p>
                         <p
                           dir="ltr"
@@ -794,12 +794,16 @@ function AdminNotifications() {
                         </p>
                       </td>
                       <td
+                        data-label="گیرنده"
                         className="px-3 py-2 text-xs text-muted-foreground"
                         dir="ltr"
                       >
                         {item.recipient}
                       </td>
-                      <td className="max-w-[18rem] px-3 py-2">
+                      <td
+                        data-label="متن"
+                        className="max-w-[18rem] px-3 py-2"
+                      >
                         <p className="line-clamp-2 text-xs">
                           {item.subject ? `${item.subject} — ` : ""}
                           {item.body}
@@ -810,17 +814,20 @@ function AdminNotifications() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2">
+                      <td data-label="وضعیت" className="px-3 py-2">
                         <OutboundStatusBadge status={item.status} />
                       </td>
-                      <td className="px-3 py-2 text-xs">
+                      <td data-label="هزینه" className="px-3 py-2 text-xs">
                         {formatToman(item.price)}
                       </td>
-                      <td className="px-3 py-2 text-xs">
+                      <td data-label="کسر" className="px-3 py-2 text-xs">
                         {outboundBillingLabels[item.billingStatus] ??
                           item.billingStatus}
                       </td>
-                      <td className="px-3 py-2 text-[11px] text-muted-foreground">
+                      <td
+                        data-label="زمان"
+                        className="px-3 py-2 text-[11px] text-muted-foreground"
+                      >
                         {new Date(item.createdAt).toLocaleString("fa-IR")}
                       </td>
                     </tr>

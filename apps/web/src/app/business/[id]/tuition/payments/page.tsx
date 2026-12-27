@@ -282,8 +282,8 @@ export default function TuitionPaymentsPage({
               هنوز پرداختی ثبت نشده است.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-2 text-start">عضو</th>
@@ -300,21 +300,21 @@ export default function TuitionPaymentsPage({
                       key={payment.id}
                       className="border-b border-border last:border-0"
                     >
-                      <td className="px-3 py-3 font-medium">
+                      <td data-label="عضو" className="px-3 py-3 font-medium">
                         {payment.member?.user.fullName ?? "—"}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="دوره" className="px-3 py-3">
                         {fa(payment.periodYear)}/{fa(payment.periodMonth)}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="مبلغ" className="px-3 py-3">
                         {formatToman(payment.amount)}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="روش" className="px-3 py-3">
                         {payment.method
                           ? methodLabel[payment.method] ?? payment.method
                           : "—"}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="وضعیت" className="px-3 py-3">
                         <Badge
                           variant={
                             payment.status === "PAID"
@@ -327,7 +327,7 @@ export default function TuitionPaymentsPage({
                           {statusLabel[payment.status] ?? payment.status}
                         </Badge>
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="عملیات" className="px-3 py-3">
                         {payment.status !== "PAID" ? (
                           <Button
                             size="sm"

@@ -176,8 +176,8 @@ function AdminUsers() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-start font-medium">نام</th>
@@ -202,19 +202,31 @@ function AdminUsers() {
                     }}
                     className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/40 focus:bg-muted/40 focus:outline-none"
                   >
-                    <td className="px-4 py-3 font-medium">{user.fullName}</td>
-                    <td className="px-4 py-3 text-muted-foreground" dir="ltr">
+                    <td data-label="نام" className="px-4 py-3 font-medium">
+                      {user.fullName}
+                    </td>
+                    <td
+                      data-label="موبایل"
+                      className="px-4 py-3 text-muted-foreground"
+                      dir="ltr"
+                    >
                       {user.phone || user.email || "—"}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    <td
+                      data-label="نقش"
+                      className="px-4 py-3 text-muted-foreground"
+                    >
                       {roleLabels[user.role] ?? user.role}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="وضعیت" className="px-4 py-3">
                       <Badge variant={statusVariant[user.status] ?? "warning"}>
                         {statusLabels[user.status] ?? user.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    <td
+                      data-label=""
+                      className="px-4 py-3 text-muted-foreground"
+                    >
                       <div className="flex items-center justify-end gap-1">
                         {user.role !== "ADMIN" ? (
                           <button

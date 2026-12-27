@@ -35,7 +35,7 @@ export function SiteHeader() {
 
   const links = [
     { href: "/", label: "صفحه اصلی" },
-    { href: "/feed", label: "فید" },
+    { href: "/feed", label: "پست" },
     { href: "/businesses", label: "کسب‌وکارها" },
     { href: "/business-cards", label: "کارت ویزیت‌ها" },
   ];
@@ -60,7 +60,7 @@ export function SiteHeader() {
           شمالی‌کارت
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -89,14 +89,14 @@ export function SiteHeader() {
               ) : null}
               <WalletChip balance={user.wallet?.balance} />
               {isAdmin ? (
-                <Link href="/admin" className="hidden sm:block">
+                <Link href="/admin" className="hidden lg:block">
                   <Button size="sm" variant="outline">
                     <LayoutDashboard className="size-4" />
                     پنل مدیریت
                   </Button>
                 </Link>
               ) : (
-                <div className="hidden items-center gap-2 sm:flex">
+                <div className="hidden items-center gap-2 lg:flex">
                   <Link href="/dashboard">
                     <Button size="sm" variant="outline">
                       <LayoutDashboard className="size-4" />
@@ -148,7 +148,7 @@ export function SiteHeader() {
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-label="منو"
-            className="inline-flex size-10 items-center justify-center rounded-xl border border-border text-muted-foreground md:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-xl border border-border text-muted-foreground lg:hidden"
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
@@ -156,7 +156,7 @@ export function SiteHeader() {
       </div>
 
       {open ? (
-        <div className="border-t border-border bg-background md:hidden">
+        <div className="border-t border-border bg-background lg:hidden">
           <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3">
             {links.map((link) => (
               <Link

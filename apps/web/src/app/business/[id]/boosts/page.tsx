@@ -370,7 +370,7 @@ export default function BusinessBoostsPage({
         </Card>
       ) : null}
 
-      <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-border bg-muted/30 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-border bg-muted/30 p-1">
         {boostTabs.map((tab) => (
           <button
             key={tab.key}

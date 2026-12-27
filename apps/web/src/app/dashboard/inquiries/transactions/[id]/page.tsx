@@ -184,8 +184,8 @@ export default function InquiryInvoicePage() {
         </div>
 
         <div className="px-6 py-5">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
+          <div className="responsive-table">
+            <table className="w-full text-sm">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr>
                   <th className="py-2 text-start font-medium">استعلام</th>
@@ -197,10 +197,11 @@ export default function InquiryInvoicePage() {
               <tbody>
                 {invoice.requests.map((request) => (
                   <tr key={request.id} className="border-b border-border/60">
-                    <td className="py-3 font-medium">
+                    <td data-label="استعلام" className="py-3 font-medium">
                       {TYPE_LABEL[request.type] ?? request.type}
                     </td>
                     <td
+                      data-label="مشخصات"
                       dir="ltr"
                       className="py-3 text-xs text-muted-foreground"
                     >
@@ -209,10 +210,10 @@ export default function InquiryInvoicePage() {
                         request.input as Record<string, unknown>,
                       )}
                     </td>
-                    <td className="py-3 text-xs">
+                    <td data-label="وضعیت" className="py-3 text-xs">
                       {STATUS_LABEL[request.status] ?? request.status}
                     </td>
-                    <td className="py-3 font-medium">
+                    <td data-label="مبلغ" className="py-3 font-medium">
                       {request.price > 0 ? formatToman(request.price) : "رایگان"}
                     </td>
                   </tr>

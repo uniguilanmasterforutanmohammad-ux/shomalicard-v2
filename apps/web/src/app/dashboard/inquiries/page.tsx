@@ -752,8 +752,8 @@ function MyInquiries() {
               هنوز تراکنشی ثبت نشده است.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
+            <div className="responsive-table">
+              <table className="w-full text-sm">
                 <thead className="border-b border-border bg-muted/50 text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 text-start font-medium">شماره فاکتور</th>
@@ -769,17 +769,22 @@ function MyInquiries() {
                       key={order.id}
                       className="border-b border-border last:border-0"
                     >
-                      <td dir="ltr" className="px-4 py-3">
+                      <td data-label="شماره فاکتور" dir="ltr" className="px-4 py-3">
                         {order.invoiceNumber}
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                      <td
+                        data-label="تاریخ"
+                        className="px-4 py-3 text-xs text-muted-foreground"
+                      >
                         {new Date(order.createdAt).toLocaleDateString("fa-IR")}
                       </td>
-                      <td className="px-4 py-3">{formatToman(order.amount)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="مبلغ" className="px-4 py-3">
+                        {formatToman(order.amount)}
+                      </td>
+                      <td data-label="وضعیت" className="px-4 py-3">
                         <Badge variant="success">پرداخت شده</Badge>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="" className="px-4 py-3">
                         <Link
                           href={`/dashboard/inquiries/transactions/${order.id}`}
                           className="text-brand hover:underline"
