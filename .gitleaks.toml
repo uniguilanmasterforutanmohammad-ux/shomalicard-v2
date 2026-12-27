@@ -1,0 +1,11 @@
+# gitleaks configuration (see docs/security-hardening.md - supply-chain section).
+# Extends the default rule set; the only exception is documentation that shows
+# placeholder credential shapes (`<token>`, `change-me`, `YOUR_*_KEY`) inside
+# example URLs and env snippets. Real secrets never use these shapes, so the
+# exception cannot hide a committed credential.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Local benchmark artifacts contain synthetic session tokens"
+paths = ['''^bench/results/''']

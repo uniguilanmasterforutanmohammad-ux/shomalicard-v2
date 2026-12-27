@@ -170,10 +170,15 @@
    (مثلاً `/var/www/shomalicard.ir/.env`)، نه فقط `.env` لوکال:
 
 ```dotenv
-MELIPAYAMAK_OTP_URL=https://console.melipayamak.com/api/send/otp/<token>
+# هر سه مقدار را از پنل ملی‌پیامک کپی کنید (مسیر سرویس‌ها همراه با توکن صادرشده است)
+MELIPAYAMAK_OTP_URL=
 MELIPAYAMAK_OTP_WITH=
-MELIPAYAMAK_SHARED_URL=https://console.melipayamak.com/api/send/shared/<token>
+MELIPAYAMAK_SHARED_URL=
 ```
+
+شکل مسیر سرویس‌ها در پنل ملی‌پیامک `console.melipayamak.com/api/send/otp` و
+`.../api/send/shared` است و توکن در انتهای همان مسیر قرار می‌گیرد؛ مقدار
+کامل را از پنل کپی و در `.env` بگذارید (هرگز در مستندات یا مخزن ذخیره نشود).
 
 ۲. مطمئن شوید `docker-compose.prod.yml` هر سه کلید را به کانتینر `api` عبور
    می‌دهد.
