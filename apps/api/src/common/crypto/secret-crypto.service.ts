@@ -5,6 +5,7 @@ import {
   createDecipheriv,
   createHash,
   createHmac,
+  hkdfSync,
   randomBytes,
   scryptSync,
   timingSafeEqual,
@@ -52,8 +53,41 @@ export class SecretCryptoService {
   }
 
   encrypt(plainText: string): string {
+    return this.encryptWithKey(this.key, plainText);
+  }
+
+  decrypt(payload: string): string {
+    return this.decryptWithKey(this.key, payload);
+  }
+
+  /**
+   * Derives a purpose-specific subkey from the master key via HKDF (RFC 5869)
+   * and encrypts with it. Using a distinct `context` per secret family keeps
+   * key material separated: compromising one family does not weaken another.
+   */
+  encryptWithContext(context: string, plainText: string): string {
+    return this.encryptWithKey(this.contextKey(context), plainText);
+  }
+
+  decryptWithContext(context: string, payload: string): string {
+    return this.decryptWithKey(this.contextKey(context), payload);
+  }
+
+  private contextKey(context: string): Buffer {
+    return Buffer.from(
+      hkdfSync(
+        "sha256",
+        this.key,
+        Buffer.alloc(0),
+        Buffer.from(`${DERIVATION_SALT}:${context}`, "utf8"),
+        KEY_BYTES,
+      ),
+    );
+  }
+
+  private encryptWithKey(key: Buffer, plainText: string): string {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.key, iv);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
     const encrypted = Buffer.concat([
       cipher.update(plainText, "utf8"),
       cipher.final(),
@@ -67,14 +101,14 @@ export class SecretCryptoService {
     ].join(".");
   }
 
-  decrypt(payload: string): string {
+  private decryptWithKey(key: Buffer, payload: string): string {
     const [version, ivRaw, tagRaw, encryptedRaw] = payload.split(".");
     if (version !== VERSION || !ivRaw || !tagRaw || !encryptedRaw) {
       throw new Error("Invalid encrypted payload");
     }
     const decipher = createDecipheriv(
       "aes-256-gcm",
-      this.key,
+      key,
       Buffer.from(ivRaw, "base64url"),
     );
     decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));

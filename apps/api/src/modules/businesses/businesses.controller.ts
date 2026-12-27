@@ -35,6 +35,21 @@ export class BusinessesController {
     return this.businesses.findAll(query, user?.sub);
   }
 
+  @Get("map")
+  map(
+    @Query("cityId") cityId?: string,
+    @Query("categoryId") categoryId?: string,
+    @Query("search") search?: string,
+    @Query("limit") limit?: string,
+  ) {
+    return this.businesses.mapList({
+      cityId,
+      categoryId,
+      search,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get("mine")
   findMine(@CurrentUser() user: AuthUser) {

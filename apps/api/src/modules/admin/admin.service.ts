@@ -1066,4 +1066,149 @@ export class AdminService {
   removeCity(id: string) {
     return this.cities.remove(id);
   }
+
+  listTaxonomyRequests(query: { type?: string; status?: string }) {
+    const where: Prisma.TaxonomyRequestWhereInput = {};
+    if (query.type === "CITY" || query.type === "CATEGORY") {
+      where.type = query.type;
+    }
+    if (
+      query.status === "PENDING" ||
+      query.status === "APPROVED" ||
+      query.status === "REJECTED"
+    ) {
+      where.status = query.status;
+    } else {
+      where.status = "PENDING";
+    }
+    return this.prisma.taxonomyRequest.findMany({
+      where,
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      take: 200,
+      include: {
+        business: { select: { id: true, name: true, status: true } },
+      },
+    });
+  }
+
+  async resolveTaxonomyRequest(
+    actorId: string,
+    id: string,
+    dto: { action: "approve" | "reject"; note?: string },
+  ) {
+    const request = await this.prisma.taxonomyRequest.findUnique({
+      where: { id },
+    });
+    if (!request) {
+      throw new NotFoundException("درخواست یافت نشد");
+    }
+
+    if (dto.action === "approve") {
+      const entityId = await this.ensureTaxonomyEntity(
+        request.type,
+        request.name,
+      );
+      if (request.businessId) {
+        await this.prisma.business.update({
+          where: { id: request.businessId },
+          data:
+            request.type === "CITY"
+              ? { cityId: entityId, requestedCityName: null }
+              : { categoryId: entityId, requestedCategoryName: null },
+        });
+      }
+      const updated = await this.prisma.taxonomyRequest.update({
+        where: { id },
+        data: {
+          status: "APPROVED",
+          resolvedAt: new Date(),
+          resolvedById: actorId,
+          note: dto.note?.trim() || null,
+        },
+      });
+      await this.auditLog.record({
+        category: AuditLogCategory.ADMIN,
+        action: "admin.taxonomy.request",
+        summary: `تأیید درخواست ${
+          request.type === "CITY" ? "شهر" : "دسته‌بندی"
+        } «${request.name}»`,
+        actorId,
+        targetType: "taxonomy-request",
+        targetId: id,
+        targetLabel: request.name,
+      });
+      return updated;
+    }
+
+    const updated = await this.prisma.taxonomyRequest.update({
+      where: { id },
+      data: {
+        status: "REJECTED",
+        resolvedAt: new Date(),
+        resolvedById: actorId,
+        note: dto.note?.trim() || null,
+      },
+    });
+    await this.auditLog.record({
+      category: AuditLogCategory.ADMIN,
+      action: "admin.taxonomy.request",
+      summary: `رد درخواست ${
+        request.type === "CITY" ? "شهر" : "دسته‌بندی"
+      } «${request.name}»`,
+      actorId,
+      targetType: "taxonomy-request",
+      targetId: id,
+      targetLabel: request.name,
+    });
+    return updated;
+  }
+
+  private async ensureTaxonomyEntity(
+    type: "CITY" | "CATEGORY",
+    name: string,
+  ): Promise<string> {
+    const trimmed = name.trim();
+    if (type === "CITY") {
+      const existing = await this.prisma.city.findFirst({
+        where: { name: { equals: trimmed, mode: "insensitive" } },
+        select: { id: true },
+      });
+      if (existing) {
+        return existing.id;
+      }
+      try {
+        const created = await this.cities.create({ name: trimmed });
+        return created.id;
+      } catch {
+        const fallback = await this.prisma.city.findFirst({
+          where: { name: { equals: trimmed, mode: "insensitive" } },
+          select: { id: true },
+        });
+        if (fallback) {
+          return fallback.id;
+        }
+        throw new BadRequestException("ساخت شهر ناموفق بود");
+      }
+    }
+    const existing = await this.prisma.category.findFirst({
+      where: { name: { equals: trimmed, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (existing) {
+      return existing.id;
+    }
+    try {
+      const created = await this.categories.create({ name: trimmed });
+      return created.id;
+    } catch {
+      const fallback = await this.prisma.category.findFirst({
+        where: { name: { equals: trimmed, mode: "insensitive" } },
+        select: { id: true },
+      });
+      if (fallback) {
+        return fallback.id;
+      }
+      throw new BadRequestException("ساخت دسته‌بندی ناموفق بود");
+    }
+  }
 }

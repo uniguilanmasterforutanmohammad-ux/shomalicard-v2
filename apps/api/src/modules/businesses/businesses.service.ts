@@ -62,6 +62,10 @@ const businessCard = {
   phone: true,
   phones: true,
   address: true,
+  latitude: true,
+  longitude: true,
+  requestedCityName: true,
+  requestedCategoryName: true,
   status: true,
   isVerified: true,
   licenseVerifiedAt: true,
@@ -474,6 +478,10 @@ export class BusinessesService implements OnModuleInit {
       phone: null,
       phones: null,
       address: null,
+      latitude: null,
+      longitude: null,
+      requestedCityName: null,
+      requestedCategoryName: null,
       status: BusinessStatus.ACTIVE,
       isVerified: false,
       licenseVerifiedAt: null,
@@ -508,6 +516,10 @@ export class BusinessesService implements OnModuleInit {
       phone: null,
       phones: null,
       address: null,
+      latitude: null,
+      longitude: null,
+      requestedCityName: null,
+      requestedCategoryName: null,
       status: BusinessStatus.ACTIVE,
       isVerified: false,
       licenseVerifiedAt: null,
@@ -1093,6 +1105,14 @@ export class BusinessesService implements OnModuleInit {
   }
 
   async create(ownerId: string, dto: CreateBusinessDto) {
+    const requestedCityName = dto.requestedCityName?.trim() || null;
+    const requestedCategoryName = dto.requestedCategoryName?.trim() || null;
+    if (!dto.cityId && !requestedCityName) {
+      throw new BadRequestException("انتخاب یا درخواست شهر الزامی است");
+    }
+    if (!dto.categoryId && !requestedCategoryName) {
+      throw new BadRequestException("انتخاب یا درخواست دسته‌بندی الزامی است");
+    }
     await this.assertRefs(dto.cityId, dto.categoryId);
     const phones = this.normalizePhones(dto.phones, dto.phone);
     await this.assertVerifiedPhones(ownerId, phones);
@@ -1114,17 +1134,109 @@ export class BusinessesService implements OnModuleInit {
         coverUrl: dto.coverUrl || null,
         logoUrl: dto.logoUrl || null,
         address: dto.address?.trim() || null,
+        latitude: dto.latitude ?? null,
+        longitude: dto.longitude ?? null,
+        requestedCityName,
+        requestedCategoryName,
         socialLinks: dto.socialLinks ? { ...dto.socialLinks } : Prisma.JsonNull,
-        cityId: dto.cityId,
-        categoryId: dto.categoryId,
+        cityId: dto.cityId ?? null,
+        categoryId: dto.categoryId ?? null,
         ownerId,
         licenseVerifiedAt,
         status: BusinessStatus.PENDING,
       },
       select: businessCard,
     });
+    await this.createTaxonomyRequests(business.id, ownerId, {
+      city: requestedCityName,
+      category: requestedCategoryName,
+    });
     await this.store.assignDefaultSubscription(business.id, ownerId);
     return business;
+  }
+
+  mapList(query: {
+    cityId?: string;
+    categoryId?: string;
+    search?: string;
+    limit?: number;
+  }) {
+    const where: Prisma.BusinessWhereInput = {
+      deletedAt: null,
+      status: BusinessStatus.ACTIVE,
+      latitude: { not: null },
+      longitude: { not: null },
+    };
+    if (query.cityId) {
+      where.cityId = query.cityId;
+    }
+    if (query.categoryId) {
+      where.categoryId = query.categoryId;
+    }
+    if (query.search?.trim()) {
+      where.name = { contains: query.search.trim(), mode: "insensitive" };
+    }
+    const take = Math.min(Math.max(query.limit ?? 500, 1), 1000);
+    return this.prisma.business.findMany({
+      where,
+      take,
+      orderBy: [{ ratingAverage: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        slug: true,
+        publicCode: true,
+        name: true,
+        logoUrl: true,
+        coverUrl: true,
+        latitude: true,
+        longitude: true,
+        address: true,
+        phone: true,
+        ratingAverage: true,
+        reviewCount: true,
+        category: { select: { id: true, name: true, slug: true, icon: true } },
+        city: { select: { id: true, name: true, slug: true } },
+      },
+    });
+  }
+
+  private async createTaxonomyRequests(
+    businessId: string,
+    userId: string,
+    names: { city: string | null; category: string | null },
+  ): Promise<void> {
+    const entries: Array<{ type: "CITY" | "CATEGORY"; name: string }> = [];
+    if (names.city) {
+      entries.push({ type: "CITY", name: names.city });
+    }
+    if (names.category) {
+      entries.push({ type: "CATEGORY", name: names.category });
+    }
+    for (const entry of entries) {
+      const existing = await this.prisma.taxonomyRequest.findFirst({
+        where: {
+          type: entry.type,
+          name: { equals: entry.name, mode: "insensitive" },
+          status: "PENDING",
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        await this.prisma.taxonomyRequest.update({
+          where: { id: existing.id },
+          data: { businessId, userId },
+        });
+      } else {
+        await this.prisma.taxonomyRequest.create({
+          data: {
+            type: entry.type,
+            name: entry.name,
+            businessId,
+            userId,
+          },
+        });
+      }
+    }
   }
 
   async updateMine(userId: string, id: string, dto: UpdateBusinessDto) {
@@ -1137,7 +1249,9 @@ export class BusinessesService implements OnModuleInit {
       dto.attachLicense,
     );
 
-    return this.prisma.business.update({
+    const requestedCityName = dto.requestedCityName?.trim() || null;
+    const requestedCategoryName = dto.requestedCategoryName?.trim() || null;
+    const updated = await this.prisma.business.update({
       where: { id },
       data: {
         ...this.toUpdateData(dto),
@@ -1149,6 +1263,11 @@ export class BusinessesService implements OnModuleInit {
       },
       select: businessCard,
     });
+    await this.createTaxonomyRequests(access.business.ownerId, userId, {
+      city: requestedCityName,
+      category: requestedCategoryName,
+    });
+    return updated;
   }
 
   async removeMine(userId: string, id: string) {
@@ -1289,6 +1408,16 @@ export class BusinessesService implements OnModuleInit {
       coverUrl: dto.coverUrl === undefined ? undefined : dto.coverUrl || null,
       logoUrl: dto.logoUrl === undefined ? undefined : dto.logoUrl || null,
       address: dto.address === undefined ? undefined : dto.address.trim() || null,
+      latitude: dto.latitude === undefined ? undefined : dto.latitude,
+      longitude: dto.longitude === undefined ? undefined : dto.longitude,
+      requestedCityName:
+        dto.requestedCityName === undefined
+          ? undefined
+          : dto.requestedCityName.trim() || null,
+      requestedCategoryName:
+        dto.requestedCategoryName === undefined
+          ? undefined
+          : dto.requestedCategoryName.trim() || null,
       socialLinks:
         dto.socialLinks === undefined ? undefined : { ...dto.socialLinks },
       city: dto.cityId ? { connect: { id: dto.cityId } } : undefined,

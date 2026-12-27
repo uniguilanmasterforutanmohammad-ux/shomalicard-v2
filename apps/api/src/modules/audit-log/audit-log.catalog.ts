@@ -274,6 +274,42 @@ export const AUDIT_LOG_ACTIONS: AuditLogActionDefinition[] = [
     label: "پاک‌سازی تاریخچه",
     description: "حذف رکوردهای قدیمی‌تر از مدت نگهداری",
   },
+  {
+    key: "admin.taxonomy.request",
+    category: AuditLogCategory.ADMIN,
+    label: "بررسی درخواست شهر/دسته",
+    description: "تأیید یا رد درخواست افزودن شهر یا دسته‌بندی",
+  },
+  {
+    key: "platform.account.create",
+    category: AuditLogCategory.ADMIN,
+    label: "ساخت حساب پلتفرم",
+    description: "افزودن حساب شبکهٔ اجتماعی/تماس به گاوصندوق پلتفرم",
+  },
+  {
+    key: "platform.account.update",
+    category: AuditLogCategory.ADMIN,
+    label: "ویرایش حساب پلتفرم",
+    description: "تغییر اطلاعات حساب پلتفرم",
+  },
+  {
+    key: "platform.account.delete",
+    category: AuditLogCategory.ADMIN,
+    label: "حذف حساب پلتفرم",
+    description: "حذف حساب پلتفرم از گاوصندوق",
+  },
+  {
+    key: "platform.account.reveal",
+    category: AuditLogCategory.ADMIN,
+    label: "مشاهدهٔ گذرواژهٔ حساب پلتفرم",
+    description: "افشای گذرواژهٔ رمزنگاری‌شده برای ادمین",
+  },
+  {
+    key: "platform.account.autologin",
+    category: AuditLogCategory.ADMIN,
+    label: "ورود خودکار به حساب پلتفرم",
+    description: "ساخت لینک ورود با نام کاربری و گذرواژهٔ پرشده",
+  },
 ];
 
 const ACTION_BY_KEY = new Map(AUDIT_LOG_ACTIONS.map((item) => [item.key, item]));

@@ -24,7 +24,9 @@ import { HealthModule } from "./modules/health/health.module";
 import { HomeSectionsModule } from "./modules/home-sections/home-sections.module";
 import { InquiriesModule } from "./modules/inquiries/inquiries.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { NeshanModule } from "./modules/neshan/neshan.module";
 import { PaymentsModule } from "./modules/payments/payments.module";
+import { PlatformAccountsModule } from "./modules/platform-accounts/platform-accounts.module";
 import { PostsModule } from "./modules/posts/posts.module";
 import { ReviewsModule } from "./modules/reviews/reviews.module";
 import { SeoModule } from "./modules/seo/seo.module";
@@ -78,6 +80,8 @@ import { WalletModule } from "./modules/wallet/wallet.module";
     AiModule,
     BannerAdsModule,
     PostsModule,
+    PlatformAccountsModule,
+    NeshanModule,
   ],
 })
 export class AppModule {}

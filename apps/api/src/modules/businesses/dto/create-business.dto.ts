@@ -2,11 +2,14 @@ import { Type } from "class-transformer";
 import {
   IsArray,
   IsBoolean,
+  IsNumber,
   IsOptional,
   IsString,
   IsUrl,
+  Max,
   MaxLength,
   MinLength,
+  Min,
   ValidateNested,
 } from "class-validator";
 import { SocialLinksDto } from "./social-links.dto";
@@ -22,11 +25,25 @@ export class CreateBusinessDto {
   @MaxLength(120)
   managerName!: string;
 
-  @IsString({ message: "انتخاب شهر الزامی است" })
-  cityId!: string;
+  @IsOptional()
+  @IsString()
+  cityId?: string;
 
-  @IsString({ message: "انتخاب دسته‌بندی الزامی است" })
-  categoryId!: string;
+  @IsOptional()
+  @IsString()
+  categoryId?: string;
+
+  /** Free-text city to request when it is not in the list yet. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  requestedCityName?: string;
+
+  /** Free-text category to request when it is not in the list yet. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  requestedCategoryName?: string;
 
   @IsOptional()
   @IsString()
@@ -60,6 +77,20 @@ export class CreateBusinessDto {
   @IsString()
   @MaxLength(300)
   address?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
 
   @IsOptional()
   @ValidateNested()

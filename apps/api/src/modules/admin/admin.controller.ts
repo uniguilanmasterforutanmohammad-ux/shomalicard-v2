@@ -25,6 +25,7 @@ import { CreateCategoryDto, UpdateCategoryDto } from "../categories/dto/category
 import { CreateCityDto, UpdateCityDto } from "../cities/dto/city.dto";
 import { AdminService } from "./admin.service";
 import { QueryAdminUsersDto } from "./dto/query-admin-users.dto";
+import { ResolveTaxonomyRequestDto } from "./dto/resolve-taxonomy-request.dto";
 import { UpdateApprovalDto } from "./dto/update-approval.dto";
 import { UpdateBusinessReportDto } from "./dto/update-business-report.dto";
 import { UpdateUserStatusDto } from "./dto/update-user-status.dto";
@@ -186,5 +187,22 @@ export class AdminController {
   @Delete("cities/:id")
   removeCity(@Param("id") id: string) {
     return this.admin.removeCity(id);
+  }
+
+  @Get("taxonomy-requests")
+  taxonomyRequests(
+    @Query("type") type?: string,
+    @Query("status") status?: string,
+  ) {
+    return this.admin.listTaxonomyRequests({ type, status });
+  }
+
+  @Patch("taxonomy-requests/:id")
+  resolveTaxonomyRequest(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() dto: ResolveTaxonomyRequestDto,
+  ) {
+    return this.admin.resolveTaxonomyRequest(user.sub, id, dto);
   }
 }

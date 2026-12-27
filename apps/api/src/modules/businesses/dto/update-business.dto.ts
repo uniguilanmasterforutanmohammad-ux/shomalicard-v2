@@ -2,11 +2,14 @@ import { Type } from "class-transformer";
 import {
   IsArray,
   IsBoolean,
+  IsNumber,
   IsOptional,
   IsString,
   IsUrl,
+  Max,
   MaxLength,
   MinLength,
+  Min,
   ValidateNested,
 } from "class-validator";
 import { SocialLinksDto } from "./social-links.dto";
@@ -31,6 +34,16 @@ export class UpdateBusinessDto {
   @IsOptional()
   @IsString()
   categoryId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  requestedCityName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  requestedCategoryName?: string;
 
   @IsOptional()
   @IsString()
@@ -64,6 +77,20 @@ export class UpdateBusinessDto {
   @IsString()
   @MaxLength(300)
   address?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
 
   @IsOptional()
   @ValidateNested()

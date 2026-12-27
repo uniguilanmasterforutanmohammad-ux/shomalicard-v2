@@ -52,6 +52,10 @@
      `inquiry.identity.merge`.
    - اعلان: `notification.emit`.
    - مدیریت: `admin.user.status`، `admin.user.delete`، `admin.business.delete`.
+   - مدیریت (ادامه): `admin.taxonomy.request` (تأیید/رد درخواست افزودن شهر یا
+     دسته‌بندی)، `platform.account.create`، `platform.account.update`،
+     `platform.account.delete`، `platform.account.reveal` (مشاهدهٔ گذرواژهٔ
+     گاوصندوق) و `platform.account.autologin` (ساخت لینک ورود خودکار).
 
 هر رکورد یک **خط جزییات فارسی** در ستون `summary` دارد که با
 `describeHttpRequest` برای درخواست‌ها (مثل «دریافت اعلان‌های کاربر (پاسخ ۲۰۰)»)

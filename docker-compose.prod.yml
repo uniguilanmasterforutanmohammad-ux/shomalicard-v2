@@ -127,6 +127,9 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-شمالی‌کارت}
       SECRETS_KEY: ${SECRETS_KEY:-}
+      NESHAN_API_KEY: ${NESHAN_API_KEY:-}
+      NESHAN_BASE_URL: ${NESHAN_BASE_URL:-https://api.neshan.org}
+      NESHAN_TIMEOUT_MS: ${NESHAN_TIMEOUT_MS:-8000}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://shomalicard.ir}
       RAHYAB_BASE_URL: ${RAHYAB_BASE_URL:-https://delivery.shomalicard.ir/api/v1}
       RAHYAB_PARTNER_URL: ${RAHYAB_PARTNER_URL:-https://delivery.shomalicard.ir/api/v1}

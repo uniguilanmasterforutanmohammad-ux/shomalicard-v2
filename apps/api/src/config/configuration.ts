@@ -137,6 +137,7 @@ export interface AppConfig {
   bale: BaleConfig;
   mail: MailConfig;
   security: { secretsKey: string };
+  neshan: { apiKey: string; baseUrl: string; timeoutMs: number };
   delivery: DeliveryConfig;
   inquiry: InquiryConfig;
   payping: PaypingConfig;
@@ -270,6 +271,11 @@ export default (): AppConfig => {
     },
     security: {
       secretsKey: process.env.SECRETS_KEY ?? "",
+    },
+    neshan: {
+      apiKey: (process.env.NESHAN_API_KEY ?? "").trim(),
+      baseUrl: (process.env.NESHAN_BASE_URL ?? "https://api.neshan.org").trim(),
+      timeoutMs: Number.parseInt(process.env.NESHAN_TIMEOUT_MS ?? "8000", 10),
     },
     delivery: {
       publicBaseUrl: (
