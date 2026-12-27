@@ -31,4 +31,9 @@ location / {
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
+    # Defense-in-depth against XSS (OWASP CSP / Next.js CSP guidance). Inline
+    # scripts are allowed because Next.js emits inline bootstrap/RSC payloads and
+    # the JSON-LD/theme snippets are inline; a nonce-based policy can tighten this
+    # later. `static.neshan.org` is the map SDK; tiles/images are https-only.
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'" always;
 }

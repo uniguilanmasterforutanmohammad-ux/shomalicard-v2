@@ -246,6 +246,15 @@
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`
+- `Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none';
+  frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'
+  https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org;
+  img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:;
+  worker-src 'self' blob:; manifest-src 'self'`
+
+نکتهٔ CSP: `'unsafe-inline'` در `script-src` موقتاً لازم است چون Next.js
+(bootstrap/RSC) و اسکریپت تم و JSON-LD به‌صورت inline تولید می‌شوند؛ گام بعدی
+مهاجرت به CSP مبتنی‌بر nonce است. `static.neshan.org` میزبان SDK نقشه است.
 
 نکته: برای صفحه‌های HTML مقدار `geolocation=(self)` است (نه `()`)، چون
 انتخابگر موقعیت نقشه در ویزارد کسب‌وکار به موقعیت‌یابی نیاز دارد.
