@@ -191,18 +191,19 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
    */
   private async migrateTemplateChannels(): Promise<void> {
     try {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE notification_event_templates et
+      // Security best practice (OWASP SQL injection defense): use the tagged
+      // template `$executeRaw` (no string-form query API) so no value can ever
+      // be concatenated into the SQL, even though these statements are static.
+      await this.prisma.$executeRaw`
+         UPDATE notification_event_templates et
          SET "sendSms" = false, "sendEmail" = true
          FROM notification_templates t
          WHERE et."templateId" = t.id
            AND t.channel = 'EMAIL'
            AND et."sendSms" = true
-           AND et."sendEmail" = false`,
-      );
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE notification_templates SET channel = 'SMS' WHERE channel = 'EMAIL'`,
-      );
+           AND et."sendEmail" = false`;
+      await this.prisma.$executeRaw`
+         UPDATE notification_templates SET channel = 'SMS' WHERE channel = 'EMAIL'`;
     } catch (error) {
       this.logger.warn(`Template channel migration skipped: ${String(error)}`);
     }

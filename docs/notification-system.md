@@ -259,3 +259,9 @@ model NotificationSetting { // id = "default"
 هر تغییر در رویدادها، قالب‌ها، تعرفه، مهلت کسر، رفتار منفی‌شدن کیف پول،
 مسیرهای API یا UI باید **در همین فایل** ثبت شود. تغییرات مشترک با پشتیبانی
 در `docs/support-system.md` نیز به‌روزرسانی می‌شود.
+
+> 🔒 **یادداشت امنیتی (SEC-07):** مهاجرت یک‌بارهٔ قالب‌های قدیمی
+> (`migrateTemplateChannels` در `apps/api/src/modules/notifications/notifications.service.ts`)
+> برای جلوگیری از هرگونه امکان تزریق SQL، با `prisma.$executeRaw` (tagged
+> template) اجرا می‌شود، نه `$executeRawUnsafe`. رفتار و نتیجهٔ مهاجرت تغییری
+> نداشته است.
