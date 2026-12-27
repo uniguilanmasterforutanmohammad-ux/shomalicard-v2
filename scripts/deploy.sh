@@ -36,6 +36,19 @@ for arg in "$@"; do
   esac
 done
 
+# `NEXT_PUBLIC_*` values are inlined into the Next.js bundle at build time, so
+# they must be available as docker build args. Read them from the local .env
+# when they are not already exported in the shell.
+read_env_value() {
+  [[ -f .env ]] || return 0
+  { grep -E "^$1=" .env || true; } | tail -n1 | cut -d= -f2- \
+    | sed -e 's/^"//' -e 's/"$//'
+}
+if [[ -z "${NEXT_PUBLIC_NESHAN_MAP_KEY:-}" ]]; then
+  NEXT_PUBLIC_NESHAN_MAP_KEY="$(read_env_value NEXT_PUBLIC_NESHAN_MAP_KEY)"
+  export NEXT_PUBLIC_NESHAN_MAP_KEY
+fi
+
 remote() { ssh "$SERVER" "$@"; }
 
 if [[ "$GC" == "1" ]]; then
