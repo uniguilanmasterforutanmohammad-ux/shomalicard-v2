@@ -6,6 +6,8 @@ import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
 import { createSecurityMiddleware } from "./common/security/security.middleware";
+import { createAuditLogMiddleware } from "./modules/audit-log/audit-log.middleware";
+import { AuditLogService } from "./modules/audit-log/audit-log.service";
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -16,6 +18,7 @@ async function bootstrap(): Promise<void> {
 
   app.set("trust proxy", 1);
   app.setGlobalPrefix("api");
+  app.use(createAuditLogMiddleware(app.get(AuditLogService)));
   app.use(createSecurityMiddleware(config));
   app.enableCors({
     origin: config.get<string[]>("auth.appOrigins") ?? false,
