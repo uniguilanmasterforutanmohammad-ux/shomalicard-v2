@@ -6,6 +6,11 @@ location ^~ /.well-known/acme-challenge/ {
 location /api/ {
     limit_req zone=api_general burst=60 nodelay;
     limit_req_status 429;
+    # SEC-22: nginx does not inherit `add_header` from the sibling `location /`,
+    # so transport hardening must be repeated on every proxied location. The API
+    # sets its own nosniff/CSP; HSTS is added here for API-only clients that
+    # never load an HTML document (flagged by the ZAP active scan on /api/).
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     proxy_pass http://api_upstream;
 }
 
@@ -32,6 +37,7 @@ location /minio/ {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Content-Security-Policy "default-src 'none'; sandbox" always;
     add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     # Avoid duplicate Cache-Control / framework fingerprint from MinIO.
     proxy_hide_header Cache-Control;
     proxy_hide_header Server;
@@ -42,6 +48,13 @@ location /minio/ {
 }
 
 location /_next/static/ {
+    # SEC-22: Next.js hashed build assets have their own location block here, and
+    # nginx does not inherit `add_header` from the sibling `location /`, so the
+    # sniffing/transport hardening has to be repeated (ZAP active scan flagged
+    # missing X-Content-Type-Options + HSTS on /_next/static/*).
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
     proxy_pass http://web_upstream;
 }
 

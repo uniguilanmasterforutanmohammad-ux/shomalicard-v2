@@ -13,8 +13,8 @@ retire.js، `npm audit`) و علاوه بر آن، کنترل‌های لبه م
 
 | ابزار | پوشش | فرمان (خلاصه) | نتیجه |
 | --- | --- | --- | --- |
-| OWASP ZAP 2.17.1 (baseline/spider+passive) | XSS/هدر/مسیر/کشف سطح | `zap.sh -cmd -quickurl https://shomalicard.ir -quickout report.json` | 실행 روی سایت زنده؛ یافته‌ها در بخش ۳ |
-| nuclei 3.11.1 + ۷۳۴۵ تمپلیت رسمی | CVE/میکس‌کانفیگ/نمایش مسیر | `nuclei -u https://shomalicard.ir -t <templates> -severity critical,high,medium` | ۰ یافته تا این مرحله؛ ۳۵۳ خطای ۴۲۹ (نتیجهٔ مطلوب محدودیت نرخ ما) |
+| OWASP ZAP 2.17.1 (spider + passive + active scan) | XSS/هدر/مسیر/کشف سطح | `zap.sh -cmd -quickurl https://shomalicard.ir -quickout report.json` | اجرا روی سایت زنده (۱۰m24s)؛ ۰ High، ۳ Medium (CSP)، چند Low/Info؛ جزئیات در بخش ۳ |
+| nuclei 3.11.1 + ۳۹۱۸ تمپلیت رسمی | CVE/میکس‌کانفیگ/نمایش مسیر | `nuclei -u https://shomalicard.ir -t <templates> -severity critical,high,medium` | ۱۰٬۰۶۸ درخواست/۱۰m57s؛ **۰ یافته**؛ ۵۵ خطا (۴۲۹ محدودیت نرخ خودمان — نتیجهٔ مطلوب) |
 | testssl.sh 3.2 (لبهٔ CDN) | TLS/گواهی/هدرهای HTTPS | `testssl.sh --quiet shomalicard.ir:443` | TLS1.2/1.3، HSTS ۳۶۵روزه، HTTP/2، گواهی ECDSA P-256؛ ۱ متوسط (BREACH)، ۱۲ پایین (CBC) |
 | testssl.sh 3.2 (اوریجین) | TLS خودمان | `testssl.sh --ssl-native --ip 95.38.186.227 shomalicard.ir:443` | TLS1/1.1 خاموش، 1.2/1.3 فعال؛ زنجیرهٔ گواهی معتبر، ECDSA P-256؛ ۱ متوسط (BREACH)، ۹ پایین (که سیفرهای CBC آن با SEC-21 بسته شد) |
 | `npm audit` (GitHub Advisory) | وابستگی‌های npm | `npm audit` / `npm audit --omit=dev` | ۱۰ → ۸ (۲ low رفع شد)؛ باقی‌مانده در ریسک‌های پذیرفته‌شده |
@@ -61,6 +61,21 @@ retire.js، `npm audit`) و علاوه بر آن، کنترل‌های لبه م
 | SEC-19 | اطلاعی | نبود رکورد `CAA` | ◻ پیشنهاد: CAA برای Let's Encrypt |
 | SEC-20 | متوسط | یافتهٔ BREACH روی لبهٔ CDN (فشرده‌سازی) | در دامنهٔ ArvanCloud؛ مشاهده/تیکت |
 | SEC-21 | پایین | سیفرهای منسوخ CBC در TLS 1.2 اوریجین | ✔ اصلاح‌شده (AEAD-only + X25519) |
+| SEC-22 | پایین | نبود `nosniff`/HSTS/CORP روی `/_next/static/*`، `/api/` و `/minio/` (الگوی ZAP active) | ✔ اصلاح‌شده (هدرها در همهٔ لوکیشن‌ها صریح ست شدند) |
+
+### یافته‌های پذیرفته‌شدهٔ ZAP (بدون تغییر عمدی)
+
+اسکن فعال ZAP علاوه بر SEC-22، موارد زیر را گزارش کرد که هر یک بررسی و
+به‌عنوان تصمیم آگاهانه ثبت شدند:
+
+| یافته | شدت ZAP | دلیل پذیرش |
+| --- | --- | --- |
+| `CSP: script-src 'unsafe-inline'` | متوسط | نکست بوت‌استرپ/RSC را inline می‌فرستد؛ مهاجرت به nonce در برنامهٔ دورهٔ فصلی (بخش ۸ سند هاردنینگ). |
+| `CSP: style-src 'unsafe-inline'` | متوسط | استایل‌های inline نکست/تم؛ با nonce هم‌زمان بررسی می‌شود. |
+| `CSP: Wildcard Directive` | متوسط | `img-src`/`connect-src` شامل `https:` برای کاشی‌های نقشه و تصاویر میزبان‌های متعدد؛ محدودسازی پس از شناسایی کامل میزبان‌ها. |
+| `Cookie No HttpOnly Flag` (`sc_csrf`) | پایین | توکن CSRF باید توسط JS خوانده شود (double-submit عمدی و مستند در `docs/auth-security.md`)؛ کوکی‌های نشست `HttpOnly`. |
+| `Big Redirect Detected` (`/register`→`/login`) | پایین | ریدایرکت استاندارد بدون افشای داده‌ی حساس. |
+| `Content-Type Header Missing`/`User Controllable HTML Attribute` | اطلاعی | پاسخ‌های ریدایرکت بدون بدنه و ورودی‌های غیرقابل‌تزریق؛ نیاز به بررسی دستی ندارد. |
 
 ### SEC-18 — جعل ایمیل دامنه (شدت: پایین)
 
@@ -89,6 +104,26 @@ retire.js، `npm audit`) و علاوه بر آن، کنترل‌های لبه م
   درون‌بدنه ندارند؛ فشرده‌سازی برای perf لازم است.
 - **کاهش**: `Cache-Control: no-store` روی مسیرهای حساس (هست)، و در صورت
   سختگیری، خاموش‌کردن gzip/br روی همان مسیرها در پنل آروان.
+
+### SEC-22 — هدرهای امنیتی لوکیشن‌های غیرِ `location /` (شدت: پایین)
+
+- **شواهد (ZAP active)**: `https://shomalicard.ir/_next/static/*` و
+  `https://shomalicard.ir/api/` بدون `X-Content-Type-Options`/HSTS پاسخ
+  می‌دادند؛ ریشه: نگینکس `add_header` را بین لوکیشن‌های خواهر ارث نمی‌دهد.
+- **اصلاح**: افزودن `nosniff` + `Cross-Origin-Resource-Policy: same-origin`
+  و `Strict-Transport-Security` در بلوک‌های `/_next/static/`، `/api/` و
+  `/minio/` در `infra/nginx/locations.inc` و استقرار با
+  `scripts/deploy.sh --no-build`.
+- **راستی‌آزمایی (اوریجین، با `--resolve`)**: `/_next/static/chunks/*.css`
+  → `nosniff` + HSTS + CORP؛ `/api/health` → HSTS؛ `/minio/...` → HSTS.
+  نسخهٔ کش‌شدهٔ CDN تا پاک‌سازی/بیلد بعدی هدر قدیمی را نگه می‌دارد (HSTS
+  سراسر دامنه است و عملاً بی‌اثر). بازتولید:
+
+  ```bash
+  curl -sSI --resolve shomalicard.ir:443:95.38.186.227 \
+    "https://shomalicard.ir/_next/static/chunks/<hash>.css" \
+    | grep -Ei "x-content-type|strict-transport|cross-origin"
+  ```
 
 ## ۴) مواردی که در این دور آزموده **نشد** (موجودی برای دور بعد)
 

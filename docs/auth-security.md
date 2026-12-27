@@ -315,6 +315,13 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 `MaxAuthTries 3` را اعمال می‌کند؛ پیش از این ورود ریشه با رمز باز بود و
 بروت‌فورس فعال. جزئیات و rollback در `docs/security-hardening.md` (بخش ۶).
 
+**هدرهای همهٔ لوکیشن‌ها (SEC-22):** چون نگینکس `add_header` را از
+`location /` به لوکیشن‌های خواهر ارث نمی‌دهد، `X-Content-Type-Options`
+(`nosniff`)، `Cross-Origin-Resource-Policy` (`same-origin`) و
+`Strict-Transport-Security` در بلوک‌های `/_next/static/`، `/api/` و
+`/minio/` نیز صریح ست شده‌اند (یافتهٔ اسکن فعال OWASP ZAP روی دارایی‌های
+استاتیک و `/api/`)؛ جزئیات در `docs/security-hardening.md` (SEC-22).
+
 سراسری (`main.ts`): پیشوند `/api`، `ValidationPipe`
 (`whitelist`, `transform`, `forbidNonWhitelisted`)، فیلتر خطای یکسان
 (`{success:false, statusCode, path, timestamp, error}`) و اینترسپتور پاسخ

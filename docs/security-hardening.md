@@ -157,6 +157,10 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
   + `127.0.0.1` محدود شده است (بالقوه با docker از UFW عبور می‌کرد) — SEC-13.
 - **محدودسازی مسیرها**: `client_max_body_size 20m`؛ `/.well-known` فقط برای
   ACME؛ `/netdata` پشت `auth_basic`.
+- **هدرها روی همه‌ی مسیرها (SEC-22)**: نگینکس `add_header` را از `location /`
+  به لوکیشن‌های خواهر (`/_next/static/`, `/api/`, `/minio/`) ارث نمی‌دهد؛ لذا
+  `X-Content-Type-Options`، `Cross-Origin-Resource-Policy` و
+  `Strict-Transport-Security` روی همان لوکیشن‌ها نیز صریحاً ست شده‌اند.
 
 ### ۳.۴ داده و ذخیره‌سازی
 
@@ -355,6 +359,34 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 - **راستی‌آزمایی**: `ECDHE-ECDSA-AES128-SHA` → `handshake failure`؛
   GCM/CHACHA20 → OK؛ سایت زنده → `200`.
 
+#### SEC-22 — نبود هدرهای امنیتی روی لوکیشن‌های غیرِ `location /` (شدت: پایین) — ✔ اصلاح
+- **لایه**: لبه (nginx).
+- **شواهد**: اسکن فعال OWASP ZAP گزارش داد `https://shomalicard.ir/_next/static/*`
+  بدون `X-Content-Type-Options` و `Strict-Transport-Security` پاسخ می‌دهد و
+  `/api/` نیز HSTS ندارد. ریشه: نگینکس `add_header` را از `location /` به
+  لوکیشن‌های مجزا (`/_next/static/`, `/api/`, `/minio/`) **ارث نمی‌دهد**، پس
+  هدرهای ست‌شده در `location /` فقط به اسناد HTML می‌رسیدند.
+- **اثر**: دارایی‌های استاتیک بدون `nosniff` سرو می‌شدند (بارِ کم‌اثر ولی
+  خلاف توصیه‌ی OWASP Secure Headers) و کلاینت‌های فقط-API هرگز HSTS نمی‌گرفتند.
+- **اصلاح**: تکرار صریح `X-Content-Type-Options: nosniff`،
+  `Cross-Origin-Resource-Policy: same-origin` و
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains` در بلوک‌های
+  `/_next/static/`، `/api/` و `/minio/` در `infra/nginx/locations.inc`.
+- **راستی‌آزمایی**: درخواست مستقیم به اوریجین `/_next/static/…` اکنون
+  `nosniff` + HSTS + CORP برمی‌گرداند؛ `/api/health` و `/minio/…` نیز HSTS
+  دارند. نسخه‌ی کش‌شده‌ی CDN تا پاک‌سازی کش یا بیلد بعدی (نام فایل‌های هش‌شده
+  عوض می‌شود) هدر قدیمی را نگه می‌دارد — بی‌اثر عملی چون HSTS سراسر دامنه است.
+
+### یافته‌های پذیرفته‌شده‌ی اسکن فعال ZAP (بدون تغییر عمدی)
+
+| یافته‌ی ZAP | شدت | تصمیم |
+| --- | --- | --- |
+| `CSP: script-src 'unsafe-inline'` | متوسط | پذیرفته: نکست بوت‌استرپ/RSC را inline می‌فرستد؛ مهاجرت به nonce در بخش ۸ (فصلی) برنامه‌ریزی شده. |
+| `CSP: style-src 'unsafe-inline'` | متوسط | پذیرفته: استایل‌های inline نکست/تم؛ به‌همراه nonce بررسی می‌شود. |
+| `CSP: Wildcard Directive` (`img-src`/`connect-src` شامل `https:`) | متوسط | پذیرفته: کاشی‌های نقشه و منابع تصویری می‌توانند میزبان‌های متعدد باشند؛ محدودسازی پس از شناسایی کامل میزبان‌ها. |
+| `Cookie No HttpOnly Flag` (کوکی `sc_csrf`) | پایین | طرّاحی عمدی: توکن CSRF باید توسط JS خوانده شود (double-submit)؛ کوکی‌های نشست (`sc_access`/`sc_refresh`) `HttpOnly`اند. |
+| `Big Redirect`/`Content-Type Missing` روی `307/308` و مسیرهای دایرکتوری | اطلاعی | غیرمسئله: پاسخ بدون بدنه، هدر نوع لازم ندارد. |
+
 ---
 
 ## ۵) ریسک‌های پذیرفته‌شده (Accepted Risks)
@@ -423,8 +455,8 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 
 | ابزار (نسخه) | دامنه | نتیجه |
 | --- | --- | --- |
-| **OWASP ZAP baseline** (2.17.1) | `https://shomalicard.ir` (spider + passive) | اجرا روی سایت زنده؛ یافته‌های actionable این دور از پیش اصلاح شده بودند (نتیجهٔ کامل در `docs/security-testing.md`) |
-| **nuclei** (3.11.1 + templates اصلی، ۷۳۴۵ تمپلیت) | سایت زنده | ۰ یافته‌ی critical/high/medium؛ خطاهای ۴۲۹ نتیجه‌ی محدودیت نرخ خودمان است (رفتار مطلوب) |
+| **OWASP ZAP** (2.17.1؛ spider + passive + active scan) | `https://shomalicard.ir` | ۰ یافته‌ی بالا؛ ۳ یافته‌ی متوسط CSP (`unsafe-inline`/wildcard) و چند یافته‌ی پایین/اطلاعی. تنها مورد قابل‌اقدام (هدرهای `/_next/static/*`) با SEC-22 اصلاح شد؛ بقیه پذیرفته (جدول بالای بخش ۷). |
+| **nuclei** (3.11.1 + ۳۹۱۸ تمپلیت، ۱۰٬۰۶۸ درخواست) | سایت زنده | **۰ یافته**؛ ۵۵ خطا همه ۴۲۹ (نتیجه‌ی مطلوب محدودیت نرخ خودمان) |
 | **testssl.sh** (v3.2) | لبه‌ی CDN (`185.143.23x.235`) | TLS 1.2/1.3 فقط، HSTS ۳۶۵روزه + includeSubDomains، HTTP/2، گواهی ECDSA P-256؛ ۱ یافته‌ی متوسط (BREACH) و ۱۲ یافته‌ی پایین (سیفرهای CBC)؛ بدون critical/high |
 | **testssl.sh** | اوریجین `95.38.186.227:443` | TLS 1.2/1.3 (تنظیم خودمان)، بدون پروتکل منسوخ |
 | **npm audit** | وابستگی‌های monorepo | از ۱۰ به ۸ کاهش (۲ مورد low با ارتقای `@nestjs/cli` و `minimatch` رفع)؛ باقی‌مانده در بخش ۵ |
