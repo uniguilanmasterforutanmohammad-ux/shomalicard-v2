@@ -61,7 +61,7 @@
 | `AUTH_COOKIE_DOMAIN` | دامنه کوکی (مثلاً `.example.com`) | خالی |
 | `APP_ORIGIN` | Originهای مجاز (CSRF/CORS)، کاما-جدا (پروداکشن: `https://shomalicard.ir,https://www.shomalicard.ir`) | localhost |
 | `OTP_PEPPER` | فلفل هش کد OTP | dev: `<JWT_SECRET>`؛ **production: الزامی** |
-| `OTP_DEV_MODE` | برگرداندن کد در پاسخ (فقط تست) | بسته به NODE_ENV |
+| `OTP_DEV_MODE` | برگرداندن کد در پاسخ (فقط تست) | dev: بسته به NODE_ENV؛ **production: اجباراً `false` (وگرنه بوت خطا می‌دهد)** |
 | `OTP_REQUEST_PHONE_LIMIT` | سقف درخواست به‌ازای هر موبایل | `10` |
 | `OTP_REQUEST_IP_LIMIT` | سقف درخواست به‌ازای هر IP | `60` |
 | `OTP_VERIFY_IP_LIMIT` | سقف تأیید به‌ازای هر IP | `60` |

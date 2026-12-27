@@ -143,8 +143,9 @@ export interface AppConfig {
   payping: PaypingConfig;
 }
 
-const NODE_ENV = process.env.NODE_ENV ?? "development";
-const IS_PRODUCTION = NODE_ENV === "production";
+function isProduction(): boolean {
+  return (process.env.NODE_ENV ?? "development") === "production";
+}
 
 /**
  * Security best practice (OWASP/Express hardening): never silently fall back to
@@ -157,10 +158,39 @@ function secretOrFallback(name: string, fallback: string): string {
   if (value) {
     return value;
   }
-  if (IS_PRODUCTION) {
+  if (isProduction()) {
     throw new Error(`${name} must be set when NODE_ENV=production`);
   }
   return fallback;
+}
+
+/**
+ * Inquiry providers can run in `simulate` mode (synthetic success) to test the
+ * whole flow without spending money. In production that path could mark orders
+ * as paid without a real payment, so it MUST NOT be reachable there.
+ */
+function resolveInquiryMode(): "live" | "simulate" {
+  if (process.env.INQUIRY_MODE === "live") {
+    return "live";
+  }
+  if (isProduction()) {
+    throw new Error(
+      "INQUIRY_MODE must be 'live' when NODE_ENV=production (simulate would mark orders paid without a real payment)",
+    );
+  }
+  return "simulate";
+}
+
+/**
+ * Returning the OTP code in the response (`OTP_DEV_MODE`) is a login bypass, so
+ * it MUST never be enabled in production.
+ */
+function resolveOtpDevMode(): boolean {
+  const requested = process.env.OTP_DEV_MODE === "true";
+  if (requested && isProduction()) {
+    throw new Error("OTP_DEV_MODE must be false when NODE_ENV=production");
+  }
+  return requested || !isProduction();
 }
 
 export default (): AppConfig => {
@@ -178,9 +208,7 @@ export default (): AppConfig => {
     port: Number.parseInt(process.env.API_PORT ?? "4000", 10),
     databaseUrl: process.env.DATABASE_URL ?? "",
     redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
-    otpDevMode:
-      process.env.OTP_DEV_MODE === "true" ||
-      (process.env.NODE_ENV ?? "development") !== "production",
+    otpDevMode: resolveOtpDevMode(),
     jwt: {
       secret: process.env.JWT_ACCESS_SECRET ?? jwtSecret,
       expiresIn: process.env.JWT_EXPIRES_IN ?? "15m",
@@ -330,7 +358,7 @@ export default (): AppConfig => {
       ).trim(),
       zohalToken: (process.env.ZOHAL_TOKEN ?? "").trim(),
       timeoutMs: Number.parseInt(process.env.INQUIRY_TIMEOUT_MS ?? "30000", 10),
-      mode: process.env.INQUIRY_MODE === "live" ? "live" : "simulate",
+      mode: resolveInquiryMode(),
     },
     payping: {
       baseUrl: (process.env.PAYPING_BASE_URL ?? "https://api.payping.ir").trim(),
