@@ -7,7 +7,7 @@ services:
     mem_limit: 512m
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-shomalicard}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (no insecure default in production)}
       POSTGRES_DB: ${POSTGRES_DB:-shomalicard}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -43,7 +43,7 @@ services:
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required (no insecure default in production)}
     volumes:
       - minio_data:/data
     healthcheck:
@@ -62,7 +62,7 @@ services:
         condition: service_healthy
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required (no insecure default in production)}
       MINIO_BUCKET: ${MINIO_BUCKET:-shomalicard}
     entrypoint: >
       /bin/sh -c "
@@ -82,18 +82,18 @@ services:
       NODE_OPTIONS: --max-old-space-size=384
       API_PORT: 4000
       OTP_DEV_MODE: ${OTP_DEV_MODE:-false}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-shomalicard}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-shomalicard}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-shomalicard}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-shomalicard}?schema=public
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change-me-super-secret}
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-super-secret}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required (no insecure default in production)}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required (no insecure default in production)}
       JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
       JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
-      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
       APP_ORIGIN: ${APP_ORIGIN:-https://shomalicard.ir,https://www.shomalicard.ir}
-      OTP_PEPPER: ${OTP_PEPPER:-change-me-otp-pepper}
+      OTP_PEPPER: ${OTP_PEPPER:?OTP_PEPPER is required (no insecure default in production)}
       OTP_REQUEST_PHONE_LIMIT: ${OTP_REQUEST_PHONE_LIMIT:-10}
       OTP_REQUEST_IP_LIMIT: ${OTP_REQUEST_IP_LIMIT:-60}
       OTP_VERIFY_IP_LIMIT: ${OTP_VERIFY_IP_LIMIT:-60}
@@ -126,7 +126,7 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-شمالی‌کارت}
-      SECRETS_KEY: ${SECRETS_KEY:-}
+      SECRETS_KEY: ${SECRETS_KEY:?SECRETS_KEY is required (no insecure default in production)}
       NESHAN_API_KEY: ${NESHAN_API_KEY:-}
       NESHAN_BASE_URL: ${NESHAN_BASE_URL:-https://api.neshan.org}
       NESHAN_TIMEOUT_MS: ${NESHAN_TIMEOUT_MS:-8000}
@@ -150,7 +150,7 @@ services:
       MINIO_PORT: 9000
       MINIO_USE_SSL: "false"
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required (no insecure default in production)}
       MINIO_BUCKET: ${MINIO_BUCKET:-shomalicard}
       MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-https://shomalicard.ir/minio}
     depends_on:

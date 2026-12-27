@@ -40,6 +40,11 @@ export class SecretCryptoService {
       }
     }
     if (!key) {
+      if ((config.get<string>("nodeEnv") ?? "development") === "production") {
+        throw new Error(
+          "SECRETS_KEY must be set when NODE_ENV=production (refusing to derive a key from JWT_SECRET)",
+        );
+      }
       this.logger.warn(
         "SECRETS_KEY is not set; deriving an encryption key from JWT_SECRET. Set SECRETS_KEY in production.",
       );

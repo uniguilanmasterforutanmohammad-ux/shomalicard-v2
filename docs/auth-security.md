@@ -44,17 +44,23 @@
 
 منبع حقیقت: `apps/api/src/config/configuration.ts` و نمونهٔ آن در `.env.example`.
 
+> 🔐 **سیاست production (fail-fast):** در `NODE_ENV=production` کلیدهای
+> `JWT_ACCESS_SECRET`، `JWT_REFRESH_SECRET`، `OTP_PEPPER`، `MINIO_ROOT_PASSWORD`
+> و `SECRETS_KEY` **الزامی‌اند**؛ نبودشان باعث خطای بوت می‌شود و `docker-compose.prod.yml`
+> هم با `:?` عدم‌وجودشان را رد می‌کند. `SecretCryptoService` نیز بدون `SECRETS_KEY`
+> در production از مشتق‌گیری از `JWT_SECRET` خودداری می‌کند.
+
 | کلید | معنی | پیش‌فرض |
 |---|---|---|
-| `JWT_SECRET` / `JWT_ACCESS_SECRET` | کلید امضای اکسس‌توکن | `change-me` |
-| `JWT_REFRESH_SECRET` | کلید امضای رفرش‌توکن | `<JWT_SECRET>:refresh` |
+| `JWT_SECRET` / `JWT_ACCESS_SECRET` | کلید امضای اکسس‌توکن | dev: `change-me`؛ **production: الزامی (بدون پیش‌فرض)** |
+| `JWT_REFRESH_SECRET` | کلید امضای رفرش‌توکن | dev: `<JWT_SECRET>:refresh`؛ **production: الزامی** |
 | `JWT_ACCESS_TTL_SECONDS` | عمر اکسس‌توکن | `900` |
 | `JWT_REFRESH_TTL_SECONDS` | عمر رفرش‌توکن | `2592000` |
 | `JWT_EXPIRES_IN` | `signOptions.expiresIn` | `15m` |
-| `AUTH_COOKIE_SECURE` | ارسال کوکی فقط روی HTTPS | `false` |
+| `AUTH_COOKIE_SECURE` | ارسال کوکی فقط روی HTTPS | `docker-compose.prod.yml`: `true` (dev: `false`) |
 | `AUTH_COOKIE_DOMAIN` | دامنه کوکی (مثلاً `.example.com`) | خالی |
 | `APP_ORIGIN` | Originهای مجاز (CSRF/CORS)، کاما-جدا (پروداکشن: `https://shomalicard.ir,https://www.shomalicard.ir`) | localhost |
-| `OTP_PEPPER` | فلفل هش کد OTP | `<JWT_SECRET>` |
+| `OTP_PEPPER` | فلفل هش کد OTP | dev: `<JWT_SECRET>`؛ **production: الزامی** |
 | `OTP_DEV_MODE` | برگرداندن کد در پاسخ (فقط تست) | بسته به NODE_ENV |
 | `OTP_REQUEST_PHONE_LIMIT` | سقف درخواست به‌ازای هر موبایل | `10` |
 | `OTP_REQUEST_IP_LIMIT` | سقف درخواست به‌ازای هر IP | `60` |

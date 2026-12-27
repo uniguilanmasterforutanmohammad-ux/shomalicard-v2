@@ -143,8 +143,31 @@ export interface AppConfig {
   payping: PaypingConfig;
 }
 
+const NODE_ENV = process.env.NODE_ENV ?? "development";
+const IS_PRODUCTION = NODE_ENV === "production";
+
+/**
+ * Security best practice (OWASP/Express hardening): never silently fall back to
+ * a well-known default secret in production. Fail fast at boot instead of
+ * shipping `change-me`-style credentials. Non-production keeps the convenient
+ * default so local development still starts without a full `.env`.
+ */
+function secretOrFallback(name: string, fallback: string): string {
+  const value = process.env[name]?.trim();
+  if (value) {
+    return value;
+  }
+  if (IS_PRODUCTION) {
+    throw new Error(`${name} must be set when NODE_ENV=production`);
+  }
+  return fallback;
+}
+
 export default (): AppConfig => {
-  const jwtSecret = process.env.JWT_SECRET ?? "change-me";
+  const jwtSecret =
+    process.env.JWT_ACCESS_SECRET?.trim() ||
+    process.env.JWT_SECRET?.trim() ||
+    secretOrFallback("JWT_ACCESS_SECRET", "change-me");
   const baleApiAccessKey =
     process.env.BALE_API_ACCESS_KEY ??
     process.env.BALE_API_SHOMALICARDBOT ??
@@ -163,8 +186,10 @@ export default (): AppConfig => {
       expiresIn: process.env.JWT_EXPIRES_IN ?? "15m",
     },
     auth: {
-      refreshSecret:
-        process.env.JWT_REFRESH_SECRET ?? `${jwtSecret}:refresh`,
+      refreshSecret: secretOrFallback(
+        "JWT_REFRESH_SECRET",
+        `${jwtSecret}:refresh`,
+      ),
       accessTtlSeconds: Number.parseInt(
         process.env.JWT_ACCESS_TTL_SECONDS ?? "900",
         10,
@@ -182,7 +207,7 @@ export default (): AppConfig => {
         .split(",")
         .map((origin) => origin.trim())
         .filter(Boolean),
-      otpPepper: process.env.OTP_PEPPER ?? jwtSecret,
+      otpPepper: secretOrFallback("OTP_PEPPER", jwtSecret),
       otpRate: {
         requestPhoneLimit: Number.parseInt(
           process.env.OTP_REQUEST_PHONE_LIMIT ?? "10",
@@ -207,7 +232,7 @@ export default (): AppConfig => {
       port: Number.parseInt(process.env.MINIO_PORT ?? "9000", 10),
       useSSL: process.env.MINIO_USE_SSL === "true",
       accessKey: process.env.MINIO_ROOT_USER ?? "minioadmin",
-      secretKey: process.env.MINIO_ROOT_PASSWORD ?? "minioadmin",
+      secretKey: secretOrFallback("MINIO_ROOT_PASSWORD", "minioadmin"),
       bucket: process.env.MINIO_BUCKET ?? "shomalicard",
       publicUrl: process.env.MINIO_PUBLIC_URL ?? "http://localhost:9000",
     },
