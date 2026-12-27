@@ -646,11 +646,7 @@ export function BusinessWizard({ businessId }: { businessId?: string }) {
                 if (!next) {
                   return;
                 }
-                setForm((current) =>
-                  current.address.trim()
-                    ? current
-                    : { ...current, address: next },
-                );
+                setForm((current) => ({ ...current, address: next }));
               }}
             />
           </div>
