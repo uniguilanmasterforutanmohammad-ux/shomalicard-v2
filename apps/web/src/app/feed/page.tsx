@@ -15,6 +15,7 @@ import {
 } from "@/lib/seo";
 import { serverGet } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
+import { jsonLdScript } from "@/lib/json-ld";
 
 const FEED_TITLE = "فید کسب‌وکارها";
 const FEED_DESCRIPTION =
@@ -68,12 +69,12 @@ export default async function FeedPage() {
       <main className="flex-1">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(itemListJsonLd) }}
         />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(breadcrumbJsonLd),
+            __html: jsonLdScript(breadcrumbJsonLd),
           }}
         />
         <FeedClient

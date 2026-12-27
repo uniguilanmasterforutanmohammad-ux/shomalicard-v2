@@ -15,6 +15,7 @@ import type {
 } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
+import { jsonLdScript } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -56,7 +57,7 @@ export default async function HomePage() {
       <main className="flex-1">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd) }}
         />
         <section className="flex min-h-[calc(100dvh-4rem)] flex-col justify-center border-b border-border bg-gradient-to-b from-accent/50 to-background">
           <Container className="flex w-full flex-col justify-center py-6 sm:py-10 lg:py-12">

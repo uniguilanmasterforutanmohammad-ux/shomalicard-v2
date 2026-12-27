@@ -11,6 +11,7 @@ import {
 } from "@/lib/seo";
 import { serverGet } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
+import { jsonLdScript } from "@/lib/json-ld";
 
 const BUSINESSES_TITLE = "کسب‌وکارها";
 const BUSINESSES_DESCRIPTION =
@@ -127,12 +128,12 @@ export default async function BusinessesPage({
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(itemListJsonLd) }}
         />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(breadcrumbJsonLd),
+            __html: jsonLdScript(breadcrumbJsonLd),
           }}
         />
         <Container className="flex min-h-0 flex-1 flex-col pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4">

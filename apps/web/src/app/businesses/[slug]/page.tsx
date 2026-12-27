@@ -14,6 +14,7 @@ import {
 } from "@/lib/seo";
 import { serverGet } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
+import { jsonLdScript } from "@/lib/json-ld";
 
 export async function generateMetadata({
   params,
@@ -91,13 +92,13 @@ export default async function BusinessDetailPage({
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify(businessJsonLd),
+              __html: jsonLdScript(businessJsonLd),
             }}
           />
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify(breadcrumbJsonLd),
+              __html: jsonLdScript(breadcrumbJsonLd),
             }}
           />
           <div className="mb-4">

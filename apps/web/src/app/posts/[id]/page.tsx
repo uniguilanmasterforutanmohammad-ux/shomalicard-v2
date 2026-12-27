@@ -16,6 +16,7 @@ import {
 } from "@/lib/seo";
 import { serverGet } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
+import { jsonLdScript } from "@/lib/json-ld";
 
 export async function generateMetadata({
   params,
@@ -95,12 +96,12 @@ export default async function PostDetailPage({
         <Container className="max-w-2xl py-6">
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(postJsonLd) }}
+            dangerouslySetInnerHTML={{ __html: jsonLdScript(postJsonLd) }}
           />
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify(breadcrumbJsonLd),
+              __html: jsonLdScript(breadcrumbJsonLd),
             }}
           />
           <Link
