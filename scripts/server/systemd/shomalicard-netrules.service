@@ -1,0 +1,12 @@
+[Unit]
+Description=shomalicard-v2 origin firewall rules (internal-only 8092)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/shomalicard-netrules.sh
+
+[Install]
+WantedBy=multi-user.target

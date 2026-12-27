@@ -1,0 +1,16 @@
+# Managed by shomalicard-v2 security hardening (docs/security-hardening.md, SEC-15).
+# Shared VPS: only the SSH jail is enabled; do not add jails for co-tenant apps.
+#
+# 5.217.51.147 / 5.211.115.129 are the management workstation addresses that
+# deploy and administer this host. Update them if the workstation changes.
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1 5.217.51.147 5.211.115.129
+bantime  = 6h
+findtime = 10m
+maxretry = 5
+backend  = systemd
+
+[sshd]
+enabled = true
+port    = ssh
+mode    = normal
