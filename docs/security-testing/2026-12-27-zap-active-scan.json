@@ -1,0 +1,1139 @@
+{
+	"@programName": "ZAP",
+	"@version": "2.17.1",
+	"@generated": "Sun, 27 Dec 2026 22:36:12",
+	"created": "2026-12-27T19:06:12.988215081Z",
+	"insights":[
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.error",
+			"description": "ZAP errors logged - see the zap.log file for details",
+			"statistic": "1"
+		},
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.warn",
+			"description": "ZAP warnings logged - see the zap.log file for details",
+			"statistic": "14"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "",
+			"key": "insight.network.failure",
+			"description": "Percentage of network failures",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "76"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.code.3xx",
+			"description": "Percentage of responses with status code 3xx",
+			"statistic": "5"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "18"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.application/javascript",
+			"description": "Percentage of endpoints with content type application/javascript",
+			"statistic": "39"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.application/json",
+			"description": "Percentage of endpoints with content type application/json",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.application/xml",
+			"description": "Percentage of endpoints with content type application/xml",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.font/woff2",
+			"description": "Percentage of endpoints with content type font/woff2",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.text/css",
+			"description": "Percentage of endpoints with content type text/css",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.text/html",
+			"description": "Percentage of endpoints with content type text/html",
+			"statistic": "45"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.ctype.text/plain",
+			"description": "Percentage of endpoints with content type text/plain",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "100"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "87"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://shomalicard.ir",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "90"
+		}
+	],
+	"site":[ 
+		{
+			"@name": "https://shomalicard.ir",
+			"@host": "shomalicard.ir",
+			"@port": "443",
+			"@ssl": "true",
+			"alerts": [ 
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-4",
+					"alert": "CSP: Wildcard Directive",
+					"name": "CSP: Wildcard Directive",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "0",
+							"uri": "https://shomalicard.ir",
+							"nodeName": "https:\/\/shomalicard.ir",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, connect-src"
+						},
+						{
+							"id": "16",
+							"uri": "https://shomalicard.ir/",
+							"nodeName": "https:\/\/shomalicard.ir\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, connect-src"
+						},
+						{
+							"id": "28",
+							"uri": "https://shomalicard.ir/businesses",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, connect-src"
+						},
+						{
+							"id": "25",
+							"uri": "https://shomalicard.ir/login",
+							"nodeName": "https:\/\/shomalicard.ir\/login",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, connect-src"
+						},
+						{
+							"id": "20",
+							"uri": "https://shomalicard.ir/register",
+							"nodeName": "https:\/\/shomalicard.ir\/register",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, connect-src"
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:</p><p>img-src, connect-src</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "1"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-5",
+					"alert": "CSP: script-src unsafe-inline",
+					"name": "CSP: script-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "1",
+							"uri": "https://shomalicard.ir",
+							"nodeName": "https:\/\/shomalicard.ir",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "script-src includes unsafe-inline."
+						},
+						{
+							"id": "17",
+							"uri": "https://shomalicard.ir/",
+							"nodeName": "https:\/\/shomalicard.ir\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "script-src includes unsafe-inline."
+						},
+						{
+							"id": "29",
+							"uri": "https://shomalicard.ir/businesses",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "script-src includes unsafe-inline."
+						},
+						{
+							"id": "26",
+							"uri": "https://shomalicard.ir/login",
+							"nodeName": "https:\/\/shomalicard.ir\/login",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "script-src includes unsafe-inline."
+						},
+						{
+							"id": "21",
+							"uri": "https://shomalicard.ir/register",
+							"nodeName": "https:\/\/shomalicard.ir\/register",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "script-src includes unsafe-inline."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>script-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "1"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-6",
+					"alert": "CSP: style-src unsafe-inline",
+					"name": "CSP: style-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "2",
+							"uri": "https://shomalicard.ir",
+							"nodeName": "https:\/\/shomalicard.ir",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "style-src includes unsafe-inline."
+						},
+						{
+							"id": "18",
+							"uri": "https://shomalicard.ir/",
+							"nodeName": "https:\/\/shomalicard.ir\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "style-src includes unsafe-inline."
+						},
+						{
+							"id": "31",
+							"uri": "https://shomalicard.ir/businesses",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "style-src includes unsafe-inline."
+						},
+						{
+							"id": "27",
+							"uri": "https://shomalicard.ir/login",
+							"nodeName": "https:\/\/shomalicard.ir\/login",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "style-src includes unsafe-inline."
+						},
+						{
+							"id": "22",
+							"uri": "https://shomalicard.ir/register",
+							"nodeName": "https:\/\/shomalicard.ir\/register",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.neshan.org; style-src 'self' 'unsafe-inline' https://static.neshan.org; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+							"otherinfo": "style-src includes unsafe-inline."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>style-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "1"
+				},
+				{
+					"pluginid": "10044",
+					"alertRef": "10044-1",
+					"alert": "Big Redirect Detected (Potential Sensitive Information Leak)",
+					"name": "Big Redirect Detected (Potential Sensitive Information Leak)",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>The server has responded with a redirect that seems to provide a large response. This may indicate that although the server sent a redirect it also responded with body content (which may include sensitive details, PII, etc.).</p>",
+					"instances":[ 
+						{
+							"id": "19",
+							"uri": "https://shomalicard.ir/register",
+							"nodeName": "https:\/\/shomalicard.ir\/register",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "Location header URI length: 6 [/login].\nPredicted response size: 306.\nResponse Body Length: 15,213."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that no sensitive information is leaked via redirect responses. Redirect responses should have almost no content.</p>",
+					"otherinfo": "<p>Location header URI length: 6 [/login].</p><p>Predicted response size: 306.</p><p>Response Body Length: 15,213.</p>",
+					"reference": "",
+					"cweid": "201",
+					"wascid": "13",
+					"sourceid": "93"
+				},
+				{
+					"pluginid": "10010",
+					"alertRef": "10010",
+					"alert": "Cookie No HttpOnly Flag",
+					"name": "Cookie No HttpOnly Flag",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>A cookie has been set without the HttpOnly flag, which means that the cookie can be accessed by JavaScript. If a malicious script can be run on this page then the cookie will be accessible and can be transmitted to another site. If this is a session cookie then session hijacking may be possible.</p>",
+					"instances":[ 
+						{
+							"id": "10",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "sc_csrf",
+							"attack": "",
+							"evidence": "Set-Cookie: sc_csrf",
+							"otherinfo": ""
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that the HttpOnly flag is set for all cookies.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://owasp.org/www-community/HttpOnly</p>",
+					"cweid": "1004",
+					"wascid": "13",
+					"sourceid": "79"
+				},
+				{
+					"pluginid": "10035",
+					"alertRef": "10035-1",
+					"alert": "Strict-Transport-Security Header Not Set",
+					"name": "Strict-Transport-Security Header Not Set",
+					"riskcode": "1",
+					"confidence": "3",
+					"riskdesc": "Low (High)",
+					"desc": "<p>HTTP Strict Transport Security (HSTS) is a web security policy mechanism whereby a web server declares that complying user agents (such as a web browser) are to interact with it using only secure HTTPS connections (i.e. HTTP layered over TLS/SSL). HSTS is an IETF standards track protocol and is specified in RFC 6797.</p>",
+					"instances":[ 
+						{
+							"id": "164",
+							"uri": "https://shomalicard.ir/_next/static/chunks/2-o0u5qk8253x.css",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/2-o0u5qk8253x.css",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "167",
+							"uri": "https://shomalicard.ir/_next/static/chunks/34uj27_zmv66t.js",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/34uj27_zmv66t.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "71",
+							"uri": "https://shomalicard.ir/_next/static/media/3146272aa7a4924e-s.p.21se6xk6bxqs6.woff2",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/media\/3146272aa7a4924e-s.p.21se6xk6bxqs6.woff2",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "70",
+							"uri": "https://shomalicard.ir/_next/static/media/413d8ff922cbc3a2-s.p.2avnhkksosb5d.woff2",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/media\/413d8ff922cbc3a2-s.p.2avnhkksosb5d.woff2",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "12",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to enforce Strict-Transport-Security.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html</p><p>https://owasp.org/www-community/Security_Headers</p><p>https://en.wikipedia.org/wiki/HTTP_Strict_Transport_Security</p><p>https://caniuse.com/stricttransportsecurity</p><p>https://datatracker.ietf.org/doc/html/rfc6797</p>",
+					"cweid": "319",
+					"wascid": "15",
+					"sourceid": "178"
+				},
+				{
+					"pluginid": "10021",
+					"alertRef": "10021",
+					"alert": "X-Content-Type-Options Header Missing",
+					"name": "X-Content-Type-Options Header Missing",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>The Anti-MIME-Sniffing header X-Content-Type-Options was not set to 'nosniff'. This allows older versions of Internet Explorer and Chrome to perform MIME-sniffing on the response body, potentially causing the response body to be interpreted and displayed as a content type other than the declared content type. Current (early 2014) and legacy versions of Firefox will use the declared content type (if one is set), rather than performing MIME-sniffing.</p>",
+					"instances":[ 
+						{
+							"id": "182",
+							"uri": "https://shomalicard.ir/_next/static/chunks/01s0rlkdcx0it.js",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/01s0rlkdcx0it.js",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "166",
+							"uri": "https://shomalicard.ir/_next/static/chunks/2-o0u5qk8253x.css",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/2-o0u5qk8253x.css",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "168",
+							"uri": "https://shomalicard.ir/_next/static/chunks/34uj27_zmv66t.js",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/34uj27_zmv66t.js",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "73",
+							"uri": "https://shomalicard.ir/_next/static/media/3146272aa7a4924e-s.p.21se6xk6bxqs6.woff2",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/media\/3146272aa7a4924e-s.p.21se6xk6bxqs6.woff2",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "72",
+							"uri": "https://shomalicard.ir/_next/static/media/413d8ff922cbc3a2-s.p.2avnhkksosb5d.woff2",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/media\/413d8ff922cbc3a2-s.p.2avnhkksosb5d.woff2",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that the application/web server sets the Content-Type header appropriately, and that it sets the X-Content-Type-Options header to 'nosniff' for all web pages.</p><p>If possible, ensure that the end user uses a standards-compliant and modern web browser that does not perform MIME-sniffing at all, or that can be directed by the web application/web server to not perform MIME-sniffing.</p>",
+					"otherinfo": "<p>This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.</p><p>At \"High\" threshold this scan rule will not alert on client or server error responses.</p>",
+					"reference": "<p>https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/gg622941(v=vs.85)</p><p>https://owasp.org/www-community/Security_Headers</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "181"
+				},
+				{
+					"pluginid": "10019",
+					"alertRef": "10019-1",
+					"alert": "Content-Type Header Missing",
+					"name": "Content-Type Header Missing",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The Content-Type header was either missing or empty.</p>",
+					"instances":[ 
+						{
+							"id": "9",
+							"uri": "https://shomalicard.ir/admin/",
+							"nodeName": "https:\/\/shomalicard.ir\/admin\/",
+							"method": "GET",
+							"param": "content-type",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "11",
+							"uri": "https://shomalicard.ir/business/",
+							"nodeName": "https:\/\/shomalicard.ir\/business\/",
+							"method": "GET",
+							"param": "content-type",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "8",
+							"uri": "https://shomalicard.ir/dashboard/",
+							"nodeName": "https:\/\/shomalicard.ir\/dashboard\/",
+							"method": "GET",
+							"param": "content-type",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "14",
+							"uri": "https://shomalicard.ir/my/",
+							"nodeName": "https:\/\/shomalicard.ir\/my\/",
+							"method": "GET",
+							"param": "content-type",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "13",
+							"uri": "https://shomalicard.ir/store/",
+							"nodeName": "https:\/\/shomalicard.ir\/store\/",
+							"method": "GET",
+							"param": "content-type",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure each page is setting the specific and appropriate content-type value for the content being delivered.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/gg622941(v=vs.85)</p>",
+					"cweid": "345",
+					"wascid": "12",
+					"sourceid": "77"
+				},
+				{
+					"pluginid": "10109",
+					"alertRef": "10109",
+					"alert": "Modern Web Application",
+					"name": "Modern Web Application",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The application appears to be a modern web application. If you need to explore it automatically then the Client Spider may well be more effective than the standard one.</p>",
+					"instances":[ 
+						{
+							"id": "137",
+							"uri": "https://shomalicard.ir/admin",
+							"nodeName": "https:\/\/shomalicard.ir\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script src=\"/_next/static/chunks/01s0rlkdcx0it.js\" async=\"\"></script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "121",
+							"uri": "https://shomalicard.ir/business",
+							"nodeName": "https:\/\/shomalicard.ir\/business",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script src=\"/_next/static/chunks/01s0rlkdcx0it.js\" async=\"\"></script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "105",
+							"uri": "https://shomalicard.ir/dashboard",
+							"nodeName": "https:\/\/shomalicard.ir\/dashboard",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script src=\"/_next/static/chunks/01s0rlkdcx0it.js\" async=\"\"></script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "30",
+							"uri": "https://shomalicard.ir/login",
+							"nodeName": "https:\/\/shomalicard.ir\/login",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script src=\"/_next/static/chunks/01s0rlkdcx0it.js\" async=\"\"></script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "23",
+							"uri": "https://shomalicard.ir/register",
+							"nodeName": "https:\/\/shomalicard.ir\/register",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script src=\"/_next/static/chunks/01s0rlkdcx0it.js\" async=\"\"></script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>This is an informational alert and so no changes are required.</p>",
+					"otherinfo": "<p>No links have been found while there are scripts, which is an indication that this is a modern web application.</p>",
+					"reference": "",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "164"
+				},
+				{
+					"pluginid": "10015",
+					"alertRef": "10015",
+					"alert": "Re-examine Cache-control Directives",
+					"name": "Re-examine Cache-control Directives",
+					"riskcode": "0",
+					"confidence": "1",
+					"riskdesc": "Informational (Low)",
+					"desc": "<p>The cache-control header has not been set properly or is missing, allowing the browser and proxies to cache content. For static assets like css, js, or image files this might be intended, however, the resources should be reviewed to ensure that no sensitive content will be cached.</p>",
+					"instances":[ 
+						{
+							"id": "117",
+							"uri": "https://shomalicard.ir/business",
+							"nodeName": "https:\/\/shomalicard.ir\/business",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "s-maxage=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "101",
+							"uri": "https://shomalicard.ir/dashboard",
+							"nodeName": "https:\/\/shomalicard.ir\/dashboard",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "s-maxage=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "24",
+							"uri": "https://shomalicard.ir/login",
+							"nodeName": "https:\/\/shomalicard.ir\/login",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "s-maxage=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "3",
+							"uri": "https://shomalicard.ir/robots.txt",
+							"nodeName": "https:\/\/shomalicard.ir\/robots.txt",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "public, max-age=0, must-revalidate",
+							"otherinfo": ""
+						},
+						{
+							"id": "4",
+							"uri": "https://shomalicard.ir/sitemap.xml",
+							"nodeName": "https:\/\/shomalicard.ir\/sitemap.xml",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "public, max-age=0, must-revalidate",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>For secure content, ensure the cache-control HTTP header is set with \"no-cache, no-store, must-revalidate\". If an asset should be cached consider setting the directives \"public, max-age, immutable\".</p>",
+					"otherinfo": "",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#web-content-caching</p><p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control</p><p>https://grayduck.mn/2021/09/13/cache-control-recommendations/</p>",
+					"cweid": "525",
+					"wascid": "13",
+					"sourceid": "157"
+				},
+				{
+					"pluginid": "10050",
+					"alertRef": "10050-1",
+					"alert": "Retrieved from Cache",
+					"name": "Retrieved from Cache",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The content was retrieved from a shared cache. If the response data is sensitive, personal or user-specific, this may result in sensitive information being leaked. In some cases, this may even result in a user gaining complete control of the session of another user, depending on the configuration of the caching components in use in their environment. This is primarily an issue where caching servers such as \"proxy\" caches are configured on the local network. This configuration is typically found in corporate or educational environments, for instance.</p>",
+					"instances":[ 
+						{
+							"id": "177",
+							"uri": "https://shomalicard.ir/_next/static/chunks/01s0rlkdcx0it.js",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/01s0rlkdcx0it.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "HIT",
+							"otherinfo": ""
+						},
+						{
+							"id": "163",
+							"uri": "https://shomalicard.ir/_next/static/chunks/2-o0u5qk8253x.css",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/2-o0u5qk8253x.css",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "HIT",
+							"otherinfo": ""
+						},
+						{
+							"id": "165",
+							"uri": "https://shomalicard.ir/_next/static/chunks/34uj27_zmv66t.js",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/chunks\/34uj27_zmv66t.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "HIT",
+							"otherinfo": ""
+						},
+						{
+							"id": "69",
+							"uri": "https://shomalicard.ir/_next/static/media/3146272aa7a4924e-s.p.21se6xk6bxqs6.woff2",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/media\/3146272aa7a4924e-s.p.21se6xk6bxqs6.woff2",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "HIT",
+							"otherinfo": ""
+						},
+						{
+							"id": "68",
+							"uri": "https://shomalicard.ir/_next/static/media/413d8ff922cbc3a2-s.p.2avnhkksosb5d.woff2",
+							"nodeName": "https:\/\/shomalicard.ir\/_next\/static\/media\/413d8ff922cbc3a2-s.p.2avnhkksosb5d.woff2",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "HIT",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": false,
+					"solution": "<p>Validate that the response does not contain sensitive, personal or user-specific information. If it does, consider the use of the following HTTP response headers, to limit, or prevent the content being stored and retrieved from the cache by another user:</p><p>Cache-Control: no-cache, no-store, must-revalidate, private</p><p>Pragma: no-cache</p><p>Expires: 0</p><p>This configuration directs both HTTP 1.0 and HTTP 1.1 compliant caching servers to not store the response, and to not retrieve the response (without validation) from the cache, in response to a similar request.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://datatracker.ietf.org/doc/html/rfc7234</p><p>https://datatracker.ietf.org/doc/html/rfc7231</p><p>https://www.rfc-editor.org/rfc/rfc9110.html</p>",
+					"cweid": "525",
+					"wascid": "-1",
+					"sourceid": "181"
+				},
+				{
+					"pluginid": "10112",
+					"alertRef": "10112",
+					"alert": "Session Management Response Identified",
+					"name": "Session Management Response Identified",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The given response has been identified as containing a session management token. The 'Other Info' field contains a set of header tokens that can be used in the Header Based Session Management Method. If the request is in a context which has a Session Management Method set to \"Auto-Detect\" then this rule will change the session management to use the tokens identified.</p>",
+					"instances":[ 
+						{
+							"id": "15",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "sc_csrf",
+							"attack": "",
+							"evidence": "sc_csrf",
+							"otherinfo": "cookie:sc_csrf"
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>This is an informational alert rather than a vulnerability and so there is nothing to fix.</p>",
+					"otherinfo": "<p>cookie:sc_csrf</p>",
+					"reference": "<p>https://www.zaproxy.org/docs/desktop/addons/authentication-helper/session-mgmt-id/</p>",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "79"
+				},
+				{
+					"pluginid": "10104",
+					"alertRef": "10104",
+					"alert": "User Agent Fuzzer",
+					"name": "User Agent Fuzzer",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.</p>",
+					"instances":[ 
+						{
+							"id": "420",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "419",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "418",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "421",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/5.0 (Windows NT 10.0; Trident/7.0; rv:11.0) like Gecko",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "422",
+							"uri": "https://shomalicard.ir/api/",
+							"nodeName": "https:\/\/shomalicard.ir\/api\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/75.0.3739.0 Safari/537.36 Edg/75.0.109.0",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "<p>https://owasp.org/www-project-web-security-testing-guide/</p>",
+					"cweid": "0",
+					"wascid": "0",
+					"sourceid": "316"
+				},
+				{
+					"pluginid": "10031",
+					"alertRef": "10031",
+					"alert": "User Controllable HTML Element Attribute (Potential XSS)",
+					"name": "User Controllable HTML Element Attribute (Potential XSS)",
+					"riskcode": "0",
+					"confidence": "1",
+					"riskdesc": "Informational (Low)",
+					"desc": "<p>This check looks at user-supplied input in query string parameters and POST data to identify where certain HTML attribute values might be controlled. This provides hot-spot detection for XSS (cross-site scripting) that will require further review by a security analyst to determine exploitability.</p>",
+					"instances":[ 
+						{
+							"id": "374",
+							"uri": "https://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh",
+							"nodeName": "https:\/\/shomalicard.ir\/business-cards (category,city)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=real-estate\n\nThe user-controlled value was:\nreal-estate"
+						},
+						{
+							"id": "232",
+							"uri": "https://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/business-cards (category,city,search)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh&search=ZAP\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=real-estate\n\nThe user-controlled value was:\nreal-estate"
+						},
+						{
+							"id": "231",
+							"uri": "https://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/business-cards (category,city,search)",
+							"method": "GET",
+							"param": "search",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh&search=ZAP\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nsearch=ZAP\n\nThe user-controlled value was:\nzap"
+						},
+						{
+							"id": "38",
+							"uri": "https://shomalicard.ir/businesses?category=beauty",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=beauty\n\nappears to include user input in:\na(n) [meta] tag [content] attribute\n\nThe user input found was:\ncategory=beauty\n\nThe user-controlled value was:\nhttps://shomalicard.ir/businesses?category=beauty"
+						},
+						{
+							"id": "254",
+							"uri": "https://shomalicard.ir/businesses?category&category=restaurant&city=East+Romaineburgh&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,category,city,search)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category&category=restaurant&city=East+Romaineburgh&search=ZAP\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=restaurant\n\nThe user-controlled value was:\nrestaurant"
+						},
+						{
+							"id": "253",
+							"uri": "https://shomalicard.ir/businesses?category&category=restaurant&city=East+Romaineburgh&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,category,city,search)",
+							"method": "GET",
+							"param": "search",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category&category=restaurant&city=East+Romaineburgh&search=ZAP\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nsearch=ZAP\n\nThe user-controlled value was:\nzap"
+						},
+						{
+							"id": "196",
+							"uri": "https://shomalicard.ir/businesses?category=services&city=tehran",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=services&city=tehran\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=services\n\nThe user-controlled value was:\nservices"
+						},
+						{
+							"id": "194",
+							"uri": "https://shomalicard.ir/businesses?category=services&city=tehran",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city)",
+							"method": "GET",
+							"param": "city",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=services&city=tehran\n\nappears to include user input in:\na(n) [meta] tag [content] attribute\n\nThe user input found was:\ncity=tehran\n\nThe user-controlled value was:\nhttps://shomalicard.ir/businesses?category=services&city=tehran"
+						},
+						{
+							"id": "290",
+							"uri": "https://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&city=rudsar&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,city,search)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&city=rudsar&search=ZAP\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=real-estate\n\nThe user-controlled value was:\nreal-estate"
+						},
+						{
+							"id": "289",
+							"uri": "https://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&city=rudsar&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,city,search)",
+							"method": "GET",
+							"param": "city",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&city=rudsar&search=ZAP\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncity=rudsar\n\nThe user-controlled value was:\nrudsar"
+						},
+						{
+							"id": "288",
+							"uri": "https://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&city=rudsar&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,city,search)",
+							"method": "GET",
+							"param": "search",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&city=rudsar&search=ZAP\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nsearch=ZAP\n\nThe user-controlled value was:\nzap"
+						},
+						{
+							"id": "237",
+							"uri": "https://shomalicard.ir/businesses?category=education&city=East+Romaineburgh&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,search)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=education&city=East+Romaineburgh&search=ZAP\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=education\n\nThe user-controlled value was:\neducation"
+						},
+						{
+							"id": "236",
+							"uri": "https://shomalicard.ir/businesses?category=education&city=East+Romaineburgh&search=ZAP",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,search)",
+							"method": "GET",
+							"param": "search",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=education&city=East+Romaineburgh&search=ZAP\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nsearch=ZAP\n\nThe user-controlled value was:\nzap"
+						},
+						{
+							"id": "327",
+							"uri": "https://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&search=ZAP&sort=newest",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,search,sort)",
+							"method": "GET",
+							"param": "category",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&search=ZAP&sort=newest\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategory=real-estate\n\nThe user-controlled value was:\nreal-estate"
+						},
+						{
+							"id": "326",
+							"uri": "https://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&search=ZAP&sort=newest",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,search,sort)",
+							"method": "GET",
+							"param": "search",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&search=ZAP&sort=newest\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nsearch=ZAP\n\nThe user-controlled value was:\nzap"
+						},
+						{
+							"id": "325",
+							"uri": "https://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&search=ZAP&sort=newest",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (category,city,search,sort)",
+							"method": "GET",
+							"param": "sort",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?category=real-estate&city=East+Romaineburgh&search=ZAP&sort=newest\n\nappears to include user input in:\na(n) [meta] tag [content] attribute\n\nThe user input found was:\nsort=newest\n\nThe user-controlled value was:\nhttps://shomalicard.ir/businesses?category=real-estate&city=east+romaineburgh&sort=newest"
+						},
+						{
+							"id": "92",
+							"uri": "https://shomalicard.ir/businesses?city=sowmehsara",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (city)",
+							"method": "GET",
+							"param": "city",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?city=sowmehsara\n\nappears to include user input in:\na(n) [meta] tag [content] attribute\n\nThe user input found was:\ncity=sowmehsara\n\nThe user-controlled value was:\nhttps://shomalicard.ir/businesses?city=sowmehsara"
+						},
+						{
+							"id": "122",
+							"uri": "https://shomalicard.ir/businesses?sort=newest",
+							"nodeName": "https:\/\/shomalicard.ir\/businesses (sort)",
+							"method": "GET",
+							"param": "sort",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://shomalicard.ir/businesses?sort=newest\n\nappears to include user input in:\na(n) [meta] tag [content] attribute\n\nThe user input found was:\nsort=newest\n\nThe user-controlled value was:\nhttps://shomalicard.ir/businesses?sort=newest"
+						}
+					],
+					"count": "18",
+					"systemic": false,
+					"solution": "<p>Validate all input and sanitize output it before writing to any HTML attributes.</p>",
+					"otherinfo": "<p>User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:</p><p></p><p>https://shomalicard.ir/business-cards?category=real-estate&city=East+Romaineburgh</p><p></p><p>appears to include user input in:</p><p>a(n) [option] tag [value] attribute</p><p></p><p>The user input found was:</p><p>category=real-estate</p><p></p><p>The user-controlled value was:</p><p>real-estate</p>",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html</p>",
+					"cweid": "20",
+					"wascid": "20",
+					"sourceid": "269"
+				}
+			]
+		}
+	],
+	"sequences":[
+	]
+
+}

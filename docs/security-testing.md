@@ -159,6 +159,6 @@ openssl s_client -connect 95.38.186.227:443 -servername shomalicard.ir </dev/nul
 ssh root@95.38.186.227 'fail2ban-client status sshd; sshd -T | grep -E "permitrootlogin|passwordauthentication"; iptables -S DOCKER-USER; ufw status verbose'
 ```
 
-> گزارش خام ZAP/nuclei/testssl در زمان اجرا در مسیر `/tmp` نگه داشته شد و
-> خلاصه‌ی یافته‌ها همین‌جا ثبت شده است؛ برای دور بعدی، خروجی خام را به
-> `docs/security-testing/` منتقل و ضمیمه کنید.
+> خروجی خام ZAP/nuclei/testssl در
+> [`docs/security-testing/`](./security-testing/README.md) بایگانی و ضمیمه
+> شده است؛ خلاصه و تحلیل یافته‌ها در همین سند است.
