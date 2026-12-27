@@ -4,6 +4,15 @@ location ^~ /.well-known/acme-challenge/ {
 }
 
 location /api/ {
+    limit_req zone=api_general burst=60 nodelay;
+    limit_req_status 429;
+    proxy_pass http://api_upstream;
+}
+
+# Tighter limit for unauthenticated OTP/refresh endpoints (brute-force defense).
+location ^~ /api/auth/ {
+    limit_req zone=api_auth burst=12 nodelay;
+    limit_req_status 429;
     proxy_pass http://api_upstream;
 }
 

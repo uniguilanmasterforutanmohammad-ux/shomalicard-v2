@@ -150,6 +150,18 @@
 - در `OTP_DEV_MODE=true` کد در فیلد `devCode` پاسخ برمی‌گردد (فقط تست؛ در
   پروداکشن ممنوع).
 
+**محدودیت نرخ لبه (Nginx، دفاع DoS/brute-force):** در `infra/nginx/nginx.conf`
+دو ناحیه تعریف شده و در `infra/nginx/locations.inc` اعمال می‌شوند؛ کلید آن‌ها
+IP واقعی کاربر است (چون `real_ip` از رنج‌های CDN آروان مقدار `$remote_addr`
+را بازنویسی می‌کند):
+
+| مسیر | ناحیه | نرخ | burst |
+|---|---|---|---|
+| `/api/**` | `api_general` | 30r/s | 60 |
+| `/api/auth/**` | `api_auth` | 3r/s | 12 |
+
+پاسخ عبور از سقف، `429` است (`limit_req_status 429`).
+
 **محدودیت نرخ** (`enforceRateLimit`، کلیدها با `incr`+`expire`):
 
 | کلید | سقف | پنجره |
