@@ -148,7 +148,12 @@ export function NeshanMap({
     if (!ready) {
       return;
     }
-    const apply = () => mapRef.current?.setMapType(preferredMapType());
+    const apply = () => {
+      const map = mapRef.current;
+      if (map && typeof map.setMapType === "function") {
+        map.setMapType(preferredMapType());
+      }
+    };
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(document.documentElement, {
