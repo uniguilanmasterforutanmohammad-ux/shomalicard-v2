@@ -84,6 +84,8 @@ UI بدون مراجعه به این مرجع = کار ناتمام.**
 | `destructive` | `#cc272e` | `#f14d4c` | خطا، حذف، بلاک |
 | `success` | `#007e50` | `#2acc8a` | وضعیت فعال/موفق |
 | `warning` | `#b97500` | `#fab72a` | در انتظار/هشدار |
+| `mustard` | `#d9a520` | `#c9961a` | پس‌زمینهٔ کادر اشتراک‌گذاری |
+| `mustard-foreground` | `#241a00` | `#1a1200` | متن/دکمه روی mustard |
 | `ring` | `#6c6158` | `#9e9e9e` | فوکوس |
 
 قاعدهٔ شدت رنگ وضعیت: پس‌زمینه `bg-<tone>/15` و متن `text-<tone>` (مثلاً
@@ -174,7 +176,9 @@ UI بدون مراجعه به این مرجع = کار ناتمام.**
 | `stat-card.tsx` | `label,value,hint,icon,tone` | آیکون در `rounded-xl p-2.5` |
 | `section-heading.tsx` | `title,subtitle,actionHref,actionLabel` | لینک «همه» با `ArrowLeft` |
 | `page-loader.tsx` | — | اسکلت چیدمان تمام‌صفحه |
-| `image-upload.tsx` | `label,value,onChange` | باکس `border-dashed`، آپلود به `/uploads` |
+| `image-upload.tsx` | `label,value,onChange` | باکس `border-dashed`، آپلود به `/uploads` با نوار پیشرفت |
+| `carousel.tsx` | `children[], slideWidth, showDots, className` | اسلایدر RTL با scroll-snap؛ بدون استایل inline (سازگار CSP) |
+| `progress.tsx` | `value, max, label, showValue, size` | نوار پیشرفت با SVG (`rect width`) و درصد فارسی؛ بدون استایل inline |
 | `theme-toggle.tsx` | — | دکمهٔ `size-10 rounded-xl border` |
 | `table.tsx` | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableFooter`, `TableCaption` | قالب `table` وایب‌فارسی؛ در `<lg` هر ردیف با `.responsive-table` به کارت تبدیل می‌شود (بدون اسکرول افقی) |
 
@@ -189,6 +193,29 @@ focus-visible:ring-offset-background disabled:pointer-events-none disabled:opaci
 
 `primary` = `bg-primary text-primary-foreground hover:opacity-90` (بدون سایه).
 در هر صفحه **یک** دکمهٔ primary اصلی؛ بقیه secondary/outline/ghost.
+
+### ۴-۳) CSP و استایل‌ها
+
+هدر CSP سایت nonce-based و دارای `'strict-dynamic'` است و `'unsafe-inline'`
+ندارد؛ بنابراین در JSX **از `style={{…}}` و تگ `<style>` استفاده نکنید**.
+برای مقادیر پویا (مثل درصد پیشرفت یا عرض اسلاید) از کلاس‌های ثابت Tailwind یا
+ویژگی‌های SVG (مثل `width` روی `<rect>`) استفاده کنید. کامپوننت‌های
+`carousel.tsx` و `progress.tsx` نسخهٔ محلی وایب‌فارسی هستند که به همین شکل
+سازگار شده‌اند.
+
+### ۴-۴) کادرهای کسب‌وکار
+
+- **دکمهٔ مسیریابی:** `components/map/neshan-route-link.tsx` یک `<a>` خارجی
+  با آیکون `Navigation` است؛ فقط وقتی `latitude`/`longitude` معتبر باشد رندر
+  می‌شود و آدرس نشان را از `lib/neshan-route.ts` می‌گیرد.
+- **بیولینک:** کادر هر لینک از `SocialSquareIcon` (آیکون مربعی رنگ برند) و
+  `SOCIAL_BOX_TONES` (پس‌زمینهٔ ملایم همان برند) استفاده می‌کند؛ لوگو به لبهٔ
+  راست چسبیده، گوشه‌های راست منطبق، لبهٔ چپ صاف، فاصلهٔ اندک و سپس پس‌زمینهٔ
+  رنگی تا انتها.
+- **کادر اشتراک‌گذاری:** `ShareCardBox` با `bg-mustard` و
+  `text-mustard-foreground`؛ دکمه‌ها با `grid grid-cols-2 gap-2` کنار هم.
+- **کارت ویزیت:** هیچ لینک شبکهٔ اجتماعی نمایش نمی‌دهد؛ فقط تماس، آدرس و
+  مسیریابی.
 
 ### ۴-۲) دستور پخت اینپوت
 

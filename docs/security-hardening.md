@@ -95,10 +95,16 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
   `base-uri 'self'`، `frame-ancestors 'none'`، `form-action 'self'`،
   `img-src 'self' data: blob: https:`، `worker-src 'self' blob:`). نکست خودش
   nonce را به اسکریپت‌های فریم‌ورک می‌دهد؛ اسکریپت تم (`layout.tsx`) و
-  JSON-LDها هم `nonce={nonce}` می‌گیرند. چون nonce نیازمند رندر پویا است، همهٔ
+  JSON-LDها و اسکریپت آنالیتیکس Umami (`https://shomalicard.ir/umami/script.js`)
+  هم `nonce={nonce}` می‌گیرند (با `'strict-dynamic'`، اسکریپت بدون nonce حتی
+  هم‌مبدأ هم مسدود می‌شود). چون nonce نیازمند رندر پویا است، همهٔ
   مسیرها پویا شدند (trade-off مستند در Next.js CSP guide). `location /` در
   nginx دیگر CSP ست نمی‌کند (دو هدر CSP هم‌زمان یکدیگر را قطع می‌کنند).
   باثبات: در پاسخ زنده‌ی `https://shomalicard.ir/` دیده می‌شود.
+- **کامپوننت‌های بدون استایل inline:** اسلایدر (`carousel.tsx`) و نوار پیشرفت
+  (`progress.tsx`) از وایب‌فارسی اقتباس و به‌جای `style` از کلاس‌های ثابت
+  Tailwind و ویژگی `width` روی `<rect>` SVG استفاده می‌کنند تا با CSP
+  nonce-based (بدون `'unsafe-inline'` در `style-src`) سازگار بمانند.
 - **لایه‌بندی XSS**: پذیرش هر محتوای کاربر در DOM ممنوع است؛ تنها منبعِ
   `dangerouslySetInnerHTML` تگ‌های JSON-LD است که با
   `apps/web/src/lib/json-ld.ts` (`jsonLdScript`) escape می‌شود

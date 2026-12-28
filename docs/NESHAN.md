@@ -63,3 +63,20 @@ NEXT_PUBLIC_NESHAN_MAP_KEY=web_xxxxxxxx
 - [ ] کلید Web Service → `NESHAN_API_KEY` (env سرور)
 - [ ] محدودکردن Referrer کلید وب به دامنهٔ سایت
 - [ ] بررسی سهمیه/طرح بر اساس حجم پیش‌بینی‌شده
+
+## ۶. مسیریابی وب (deep link)
+
+- دکمهٔ «مسیریابی» در صفحهٔ نقشهٔ کسب‌وکارها، پنل جزئیات کسب‌وکار، کارت
+  ویزیت و بیولینک نمایش داده می‌شود (فقط وقتی `latitude`/`longitude` معتبر
+  باشد).
+- آدرس از `apps/web/src/lib/neshan-route.ts` ساخته می‌شود و مقصد را بدون
+  مبدأ به نشان می‌دهد تا موقعیت فعلی کاربر را خودش بگیرد:
+
+  ```
+  https://neshan.org/maps/routing/car/destination/{lat},{lng}
+  ```
+
+  ترتیب مختصات `LAT,LNG` است (مطابق مسیریاب وب نشان؛ `toFixed(6)`).
+- کامپوننت `apps/web/src/components/map/neshan-route-link.tsx` یک لینک
+  `<a target="_blank" rel="noopener noreferrer">` با آیکون `Navigation` است و
+  QR یا مسیریابی اختصاصی نمی‌سازد.

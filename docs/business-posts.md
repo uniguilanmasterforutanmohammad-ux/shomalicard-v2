@@ -95,9 +95,11 @@ owner always has all permissions). Admins can enable the module for any package
 
 ## UI
 
-- `/feed` — LinkedIn-style RTL feed (desktop 3-column, mobile single-column)
-  with composer for eligible businesses, follow buttons, like/comment/share/
-  bookmark actions and image galleries.
+- `/feed` — Instagram-style RTL feed (desktop 3-column, mobile single-column):
+  the post image is rendered edge-to-edge at the top of the card (no border,
+  padding or rounding), followed by the text, stats and the four-action bar
+  (like/comment/share/bookmark). Multi-image posts use a 2-column grid with
+  no gap between tiles. The composer is shown for eligible businesses.
 - `/business/[id]/posts` — business post management (create/edit/delete, status
   badges, rejection reasons) gated by `POSTS_MANAGE`. When the caller also has
   `POSTS_MODERATE`, a «نظرات» tab lists comments and lets the business hide or
@@ -108,6 +110,25 @@ owner always has all permissions). Admins can enable the module for any package
   three-column Instagram-style square grid (6 latest posts per page) with
   like/comment/view overlays and previous/next pagination; each tile links to
   `/posts/[id]`. Post cards in the feed also show the view count.
+
+## Post content rules (links & phones)
+
+- Post text may **not** contain raw links, web addresses, phone numbers,
+  emails or `@handles`. The only exception is links and phone numbers that are
+  already saved and verified on the same business (`Business.socialLinks`,
+  `Business.phone`, `Business.phones`).
+- Enforcement is server-side in `validatePostContentLinks`
+  (`apps/api/src/modules/posts/posts.helpers.ts`) and runs on both
+  `createForBusiness` and `updateForBusiness`. Persian/Arabic digits are
+  normalized, URLs are compared after stripping protocol/`www.`/trailing slash,
+  and phones are canonicalized (`+98`/`0098`/`0` prefixes) before comparison.
+  Digits inside an allowed URL are not treated as a phone number.
+- The composer (`post-composer.tsx`) shows an «افزودن از اطلاعات تأییدشدهٔ
+  کسب‌وکار» picker with the business's verified social links and phones; it
+  appends the exact value into the text. Both `/feed` and
+  `/business/[id]/posts` pass the verified contacts to the composer.
+- Post image uploads use `uploadWithProgress` (`apps/web/src/lib/api.ts`) and
+  display the shared `Progress` component while uploading.
 
 ## Image processing
 
