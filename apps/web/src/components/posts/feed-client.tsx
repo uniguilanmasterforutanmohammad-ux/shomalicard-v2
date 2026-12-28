@@ -290,6 +290,10 @@ export function FeedClient({
                           <img
                             src={business.logoUrl}
                             alt={business.name}
+                            width={36}
+                            height={36}
+                            loading="lazy"
+                            decoding="async"
                             className="size-full object-cover"
                           />
                         ) : (

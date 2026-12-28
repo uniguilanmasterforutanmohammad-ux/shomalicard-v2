@@ -3,6 +3,16 @@ location ^~ /.well-known/acme-challenge/ {
     default_type text/plain;
 }
 
+location = /.well-known/security.txt {
+    # RFC 9116 vulnerability-disclosure contact (served from the mounted
+    # nginx conf.d directory, so no rebuild of the web image is needed).
+    alias /etc/nginx/conf.d/security.txt;
+    default_type text/plain;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Cache-Control "public, max-age=3600" always;
+}
+
 location /api/ {
     limit_req zone=api_general burst=60 nodelay;
     limit_req_status 429;
@@ -80,6 +90,7 @@ location / {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
     # Defense-in-depth against XSS (OWASP CSP / Next.js CSP guidance). Inline

@@ -122,6 +122,8 @@ export function PostComposer({
               <img
                 src={image}
                 alt="تصویر پست"
+                width={400}
+                height={96}
                 className="h-24 w-full object-cover"
               />
               <button

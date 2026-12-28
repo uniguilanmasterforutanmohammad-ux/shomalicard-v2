@@ -457,6 +457,8 @@ function AdminBusinessDetail({ id }: { id: string }) {
               <img
                 src={business.coverUrl}
                 alt={business.name}
+                width={800}
+                height={128}
                 className="mb-3 h-32 w-full rounded-xl object-cover"
               />
             ) : null}
@@ -466,6 +468,8 @@ function AdminBusinessDetail({ id }: { id: string }) {
                 <img
                   src={business.logoUrl}
                   alt="logo"
+                  width={48}
+                  height={48}
                   className="size-12 rounded-xl object-cover"
                 />
               ) : null}

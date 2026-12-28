@@ -143,6 +143,10 @@ export default function MyBusinessesPage() {
                     <img
                       src={business.coverUrl}
                       alt={business.name}
+                      width={400}
+                      height={112}
+                      loading="lazy"
+                      decoding="async"
                       className="size-full object-cover"
                     />
                   ) : null}
@@ -166,6 +170,10 @@ export default function MyBusinessesPage() {
                         <img
                           src={business.logoUrl}
                           alt={business.name}
+                          width={44}
+                          height={44}
+                          loading="lazy"
+                          decoding="async"
                           className="size-full object-cover"
                         />
                       ) : (

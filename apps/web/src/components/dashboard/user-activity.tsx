@@ -148,6 +148,10 @@ export function UserActivity({ currentUserId }: { currentUserId: string }) {
                       <img
                         src={business.logoUrl}
                         alt={business.name}
+                        width={44}
+                        height={44}
+                        loading="lazy"
+                        decoding="async"
                         className="size-full object-cover"
                       />
                     ) : (

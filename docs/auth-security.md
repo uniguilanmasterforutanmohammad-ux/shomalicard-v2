@@ -336,6 +336,7 @@ IP واقعی کاربر است (چون `real_ip` از رنج‌های CDN آر�
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
+- `Cross-Origin-Opener-Policy: same-origin`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`
 - `Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none';
@@ -350,8 +351,10 @@ IP واقعی کاربر است (چون `real_ip` از رنج‌های CDN آر�
 
 نکته: برای صفحه‌های HTML مقدار `geolocation=(self)` است (نه `()`)، چون
 انتخابگر موقعیت نقشه در ویزارد کسب‌وکار به موقعیت‌یابی نیاز دارد.
-`Cross-Origin-Opener-Policy` روی HTML ست نمی‌شود تا پنجرهٔ پرداخت (popup) نشست
-opener را از دست ندهد.
+`Cross-Origin-Opener-Policy: same-origin` روی HTML هم ست می‌شود (جداسازی
+opener/tabnabbing). جریان پرداخت (popup با `about:blank` که سپس به درگاه
+می‌رود) به `window.opener` وابسته نیست — والد وضعیت را با polling از API
+می‌خواند — پس COOP آن را نمی‌شکند.
 
 **پنهان‌کردن فریم‌ورک (`X-Powered-By`):** در هر دو لایه غیرفعال است —
 `app.disable("x-powered-by")` در Express (`apps/api/src/main.ts`) و

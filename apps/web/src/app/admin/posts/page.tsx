@@ -500,6 +500,10 @@ function AdminPosts() {
                         key={image}
                         src={image}
                         alt="تصویر پست"
+                        width={112}
+                        height={80}
+                        loading="lazy"
+                        decoding="async"
                         className="h-20 w-28 rounded-lg border border-border object-cover"
                       />
                     ))}

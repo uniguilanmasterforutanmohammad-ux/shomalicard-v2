@@ -1,0 +1,5 @@
+# Security contact for shomalicard.ir (RFC 9116)
+Contact: mailto:info@shomalicard.ir
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: fa, en
+Canonical: https://shomalicard.ir/.well-known/security.txt

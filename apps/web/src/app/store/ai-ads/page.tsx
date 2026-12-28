@@ -109,6 +109,8 @@ export default function AiAdsPage() {
             <img
               src={preview}
               alt="پیش‌نمایش محصول"
+              width={800}
+              height={600}
               className="max-h-48 w-full rounded-xl object-contain ring-1 ring-border"
             />
           ) : null}
@@ -174,6 +176,8 @@ export default function AiAdsPage() {
               <img
                 src={result.url}
                 alt="تصویر تبلیغاتی محصول"
+                width={800}
+                height={800}
                 className="mx-auto max-h-[28rem] rounded-xl object-contain ring-1 ring-border"
               />
               <div className="flex flex-wrap gap-2">

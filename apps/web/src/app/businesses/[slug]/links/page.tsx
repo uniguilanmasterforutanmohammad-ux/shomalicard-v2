@@ -56,6 +56,10 @@ export default async function BusinessLinksPage({
             <img
               src={business.logoUrl}
               alt={business.name}
+              width={96}
+              height={96}
+              loading="lazy"
+              decoding="async"
               className="size-full object-cover"
             />
           ) : (

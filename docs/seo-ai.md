@@ -50,7 +50,10 @@ Helpers live in `apps/web/src/lib/seo.ts` (`buildBusinessJsonLd`,
 ## Metadata
 
 - Root layout sets `metadataBase`, title template, default OpenGraph/Twitter
-  and `robots` (large image previews, unlimited snippets).
+  (including `og:image`/`twitter:image` = `/og-image.png`, 1200×630) and
+  `robots` (large image previews, unlimited snippets). The image is generated
+  by `scripts/generate-og-image.mjs` and committed at
+  `apps/web/public/og-image.png`.
 - Business pages expose title, description, canonical, OpenGraph and Twitter
   cards; post pages expose `article` OpenGraph metadata with images and
   published/modified times.

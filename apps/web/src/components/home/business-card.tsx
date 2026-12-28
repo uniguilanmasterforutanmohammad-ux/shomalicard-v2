@@ -20,6 +20,10 @@ export function BusinessCard({ business }: { business: BusinessCardData }) {
           <img
             src={business.coverUrl}
             alt={business.name}
+            width={400}
+            height={112}
+            loading="lazy"
+            decoding="async"
             className="size-full object-cover"
           />
         ) : null}
@@ -31,6 +35,10 @@ export function BusinessCard({ business }: { business: BusinessCardData }) {
             <img
               src={business.logoUrl}
               alt={business.name}
+              width={48}
+              height={48}
+              loading="lazy"
+              decoding="async"
               className="size-full object-cover"
             />
           ) : (

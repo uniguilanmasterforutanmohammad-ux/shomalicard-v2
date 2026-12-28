@@ -137,6 +137,10 @@ function ProductsList() {
                               <img
                                 src={images[0]}
                                 alt={product.name}
+                                width={40}
+                                height={40}
+                                loading="lazy"
+                                decoding="async"
                                 className="size-full object-cover"
                               />
                             ) : (

@@ -77,8 +77,17 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 - **هدرهای امنیتی HTML** در لبه (نه در Next): `Strict-Transport-Security`
   (۱ سال، includeSubDomains)، `X-Content-Type-Options: nosniff`،
   `X-Frame-Options: DENY`، `Referrer-Policy: strict-origin-when-cross-origin`،
-  `Permissions-Policy: camera=(), microphone=(), geolocation=(self)` —
+  `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`،
+  `Cross-Origin-Opener-Policy: same-origin` —
   `infra/nginx/locations.inc` (بلوک `location /`).
+- **COOP روی HTML**: `Cross-Origin-Opener-Policy: same-origin` برای
+  جداسازی پنجره‌ی بازکننده (tabnabbing/opener leak) اضافه شد. جریان پرداخت
+  (popup `about:blank` → درگاه) به `window.opener` وابسته نیست (والد وضعیت را
+  با polling از API می‌خواند)، پس COOP آن را نمی‌شکند.
+- **security.txt**: `/.well-known/security.txt` طبق RFC 9116 از
+  `infra/nginx/security.txt` (فیلدهای `Contact`/`Expires`/`Preferred-Languages`/
+  `Canonical`) سرو می‌شود؛ لوکیشن `location = /.well-known/security.txt` در
+  `infra/nginx/locations.inc` (alias به `/etc/nginx/conf.d/security.txt`).
 - **CSP**: `default-src 'self'`، `base-uri 'self'`، `object-src 'none'`،
   `frame-ancestors 'none'`، `form-action 'self'`، اسکریپت/استایل با
   `'unsafe-inline'` (بوت‌استرپ/RSC نکست) و allowlist `static.neshan.org`؛
@@ -465,6 +474,20 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 | **hadolint** (2.17) | `apps/api/Dockerfile`, `apps/web/Dockerfile` | ۰ نکته |
 | **retire.js** | وابستگی‌های جاوااسکریپت | ۰ یافته |
 | **fail2ban** | لاگ SSH سرور | بروت‌فورس فعال؛ ۵ بن در دقایق اول |
+| **اسکن هدر/سئو/پرفورمنس** (۲۰۲۶-۱۲-۲۸؛ ۴۹ تست: ۳۹ موفق، ۵ ناموفق، ۵ هشدار) | `https://shomalicard.ir` | ۴ مورد قابل‌اقدام اصلاح شد: COOP (قرمز)، `/.well-known/security.txt` (قرمز)، `og:image` (هشدار)، `width/height` + `loading=lazy` تصاویر (۲ قرمز). موارد باقی‌مانده پذیرفته/کاذب — جدول زیر. |
+
+### یافته‌های اسکن هدر/سئو/پرفورمنس ۲۰۲۶-۱۲-۲۸
+
+| یافته | شدت | تصمیم |
+| --- | --- | --- |
+| `CSP: unsafe-inline` | هشدار | پذیرفته (همان SEC-03): Next.js بوت‌استرپ/RSC و اسکریپت تم را inline می‌فرستد؛ مهاجرت به nonce در برنامهٔ فصلی. |
+| `Cross-Origin-Opener-Policy` غایب | قرمز | ✔ اصلاح‌شده: `same-origin` در `location /` (بلوک HTML). |
+| `/.well-known/security.txt` غایب | قرمز | ✔ اصلاح‌شده: `infra/nginx/security.txt` + لوکیشن nginx. |
+| `og:image` ناقص | هشدار | ✔ اصلاح‌شده: `apps/web/public/og-image.png` (۱۲۰۰×۶۳۰) + `openGraph.images`/`twitter.images` در `layout.tsx`. |
+| اسکریپت مسدودکنندهٔ رندر (`/_next/static/chunks/*.js`) | قرمز | کاذب: اسکریپت تگ‌دار `noModule` (پلی‌فیل مرورگرهای قدیمی) است و مرورگرهای مدرن آن را بارگذاری/اجرا نمی‌کنند. |
+| تصاویر بدون `width/height` | قرمز | ✔ اصلاح‌شده: همهٔ `<img>`های `apps/web/src` ابعاد گرفتند (CLS). |
+| تصاویر بدون `loading=lazy` | قرمز | ✔ اصلاح‌شده: تصاویر فهرست/کارت `loading="lazy" decoding="async"`؛ پیش‌نمایش‌های آپلود عمداً eager. |
+| TTFB ۱۵۹۱ms / HTML ۱۰۴KB / JS ۴۴۵KB | هشدار | پذیرفته (پیگیری پرفورمنس): صفحهٔ اصلی پویا است؛ کش CDN/بهینه‌سازی کوئری در برنامهٔ بعدی. |
 
 **نحوه‌ی بازتولید (خلاصه)**
 

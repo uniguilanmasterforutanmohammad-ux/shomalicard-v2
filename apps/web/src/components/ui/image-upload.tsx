@@ -51,7 +51,13 @@ export function ImageUpload({
         {value ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt={label} className="h-40 w-full object-cover" />
+            <img
+              src={value}
+              alt={label}
+              width={800}
+              height={320}
+              className="h-40 w-full object-cover"
+            />
             <button
               type="button"
               onClick={() => onChange(null)}

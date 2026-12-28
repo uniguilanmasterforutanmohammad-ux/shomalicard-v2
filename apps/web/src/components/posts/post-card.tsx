@@ -242,6 +242,10 @@ export function PostCard({
               <img
                 src={post.business.logoUrl}
                 alt={post.business.name}
+                width={44}
+                height={44}
+                loading="lazy"
+                decoding="async"
                 className="size-full object-cover"
               />
             ) : (
@@ -307,6 +311,10 @@ export function PostCard({
                 key={image}
                 src={image}
                 alt="تصویر پست"
+                width={800}
+                height={600}
+                loading="lazy"
+                decoding="async"
                 className="max-h-96 w-full rounded-xl border border-border object-cover"
               />
             ))}

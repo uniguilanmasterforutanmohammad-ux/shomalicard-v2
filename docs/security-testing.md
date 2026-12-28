@@ -162,3 +162,24 @@ ssh root@95.38.186.227 'fail2ban-client status sshd; sshd -T | grep -E "permitro
 > خروجی خام ZAP/nuclei/testssl در
 > [`docs/security-testing/`](./security-testing/README.md) بایگانی و ضمیمه
 > شده است؛ خلاصه و تحلیل یافته‌ها در همین سند است.
+
+## ۶) اسکن هدر/سئو/پرفورمنس ۲۰۲۶-۱۲-۲۸
+
+اسکن دامنه (۴۹ تست: ۳۹ موفق، ۵ ناموفق، ۵ هشدار) روی `https://shomalicard.ir`.
+
+| یافته | شدت | تصمیم |
+| --- | --- | --- |
+| `CSP: unsafe-inline` | هشدار | پذیرفته (SEC-03): Next.js بوت‌استرپ/RSC/تم را inline می‌فرستد؛ مهاجرت به nonce در برنامهٔ فصلی. |
+| `Cross-Origin-Opener-Policy` غایب | قرمز | ✔ اصلاح‌شده: `same-origin` در `infra/nginx/locations.inc` (بلوک HTML). |
+| `/.well-known/security.txt` غایب | قرمز | ✔ اصلاح‌شده: `infra/nginx/security.txt` + `location = /.well-known/security.txt`. |
+| `og:image` ناقص | هشدار | ✔ اصلاح‌شده: `apps/web/public/og-image.png` (۱۲۰۰×۶۳۰) + `openGraph.images`/`twitter.images` در `apps/web/src/app/layout.tsx`. |
+| اسکریپت مسدودکنندهٔ رندر (`/_next/static/chunks/*.js`) | قرمز | کاذب: `noModule` (پلی‌فیل مرورگرهای قدیمی)؛ مرورگرهای مدرن اجرا نمی‌کنند. |
+| تصاویر بدون `width/height` | قرمز | ✔ اصلاح‌شده: همهٔ `<img>`های `apps/web/src` ابعاد گرفتند. |
+| تصاویر بدون `loading=lazy` | قرمز | ✔ اصلاح‌شده: تصاویر فهرست/کارت `loading="lazy" decoding="async"`؛ پیش‌نمایش‌های آپلود eager. |
+| TTFB ۱۵۹۱ms / HTML ۱۰۴KB / JS ۴۴۵KB | هشدار | پذیرفته (پیگیری پرفورمنس): صفحهٔ اصلی پویا؛ کش CDN/بهینه‌سازی کوئری در برنامهٔ بعدی. |
+
+```bash
+curl -sI https://shomalicard.ir/ | grep -Ei "cross-origin-opener|cross-origin-resource"
+curl -s  https://shomalicard.ir/.well-known/security.txt
+curl -s  https://shomalicard.ir/ | grep -Eo '<meta property="og:image"[^>]*>'
+```

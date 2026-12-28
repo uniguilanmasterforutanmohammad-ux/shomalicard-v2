@@ -524,6 +524,10 @@ export function BannerAdsPanel({ businessId }: { businessId: string }) {
                           <img
                             src={prompt.sampleImageUrl}
                             alt={prompt.title}
+                            width={400}
+                            height={400}
+                            loading="lazy"
+                            decoding="async"
                             className="aspect-square w-full object-cover"
                           />
                         ) : (

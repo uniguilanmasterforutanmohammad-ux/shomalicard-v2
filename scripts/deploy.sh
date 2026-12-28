@@ -85,7 +85,7 @@ fi
 
 echo "==> syncing compose and nginx config"
 scp -q docker-compose.prod.yml "$SERVER:$REMOTE_DIR/docker-compose.prod.yml"
-scp -q infra/nginx/nginx.conf infra/nginx/locations.inc \
+scp -q infra/nginx/nginx.conf infra/nginx/locations.inc infra/nginx/security.txt \
   "$SERVER:$REMOTE_DIR/infra/nginx/"
 
 if [[ "$TRANSFER" == "registry" ]]; then

@@ -100,6 +100,10 @@ export function BusinessPostsSection({
                   <img
                     src={post.images[0]}
                     alt="تصویر پست"
+                    width={400}
+                    height={400}
+                    loading="lazy"
+                    decoding="async"
                     className="size-full object-cover transition-transform group-hover:scale-105"
                   />
                 ) : (

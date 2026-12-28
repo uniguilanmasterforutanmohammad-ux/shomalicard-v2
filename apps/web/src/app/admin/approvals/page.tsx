@@ -194,6 +194,10 @@ function BusinessIdentity({
         <img
           src={logoUrl}
           alt=""
+          width={48}
+          height={48}
+          loading="lazy"
+          decoding="async"
           className="size-12 shrink-0 rounded-xl border border-border object-cover"
         />
       ) : (
@@ -218,6 +222,10 @@ function BusinessDetail({ item }: { item: ApprovalBusinessItem }) {
         <img
           src={item.coverUrl}
           alt=""
+          width={800}
+          height={144}
+          loading="lazy"
+          decoding="async"
           className="h-36 w-full rounded-xl border border-border object-cover"
         />
       ) : null}
@@ -397,6 +405,10 @@ function PostDetail({ item }: { item: ApprovalPostItem }) {
               key={image}
               src={image}
               alt=""
+              width={400}
+              height={400}
+              loading="lazy"
+              decoding="async"
               className="aspect-square w-full rounded-xl border border-border object-cover"
             />
           ))}

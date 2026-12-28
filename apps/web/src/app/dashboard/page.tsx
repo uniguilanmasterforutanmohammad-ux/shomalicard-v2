@@ -154,6 +154,10 @@ export default function DashboardPage() {
                           <img
                             src={business.coverUrl}
                             alt={business.name}
+                            width={400}
+                            height={96}
+                            loading="lazy"
+                            decoding="async"
                             className="size-full object-cover"
                           />
                         ) : null}
@@ -172,6 +176,10 @@ export default function DashboardPage() {
                               <img
                                 src={business.logoUrl}
                                 alt={business.name}
+                                width={44}
+                                height={44}
+                                loading="lazy"
+                                decoding="async"
                                 className="size-full object-cover"
                               />
                             ) : (

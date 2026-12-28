@@ -30,6 +30,10 @@ export function BusinessCardVisual({
           <img
             src={business.coverUrl}
             alt={business.name}
+            width={400}
+            height={112}
+            loading="lazy"
+            decoding="async"
             className="size-full object-cover opacity-80"
           />
         ) : null}
@@ -41,6 +45,10 @@ export function BusinessCardVisual({
             <img
               src={business.logoUrl}
               alt={business.name}
+              width={80}
+              height={80}
+              loading="lazy"
+              decoding="async"
               className="size-full object-cover"
             />
           ) : (

@@ -86,6 +86,10 @@ export default function MyBusinessesPage() {
                       <img
                         src={item.business.logoUrl}
                         alt={item.business.name}
+                        width={48}
+                        height={48}
+                        loading="lazy"
+                        decoding="async"
                         className="size-full object-cover"
                       />
                     ) : (

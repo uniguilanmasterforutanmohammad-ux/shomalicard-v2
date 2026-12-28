@@ -1053,6 +1053,10 @@ function AdminBannerAdsContent() {
                       <img
                         src={prompt.sampleImageUrl}
                         alt={prompt.title}
+                        width={900}
+                        height={300}
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-[3/1] w-full rounded-lg object-cover"
                       />
                     ) : (

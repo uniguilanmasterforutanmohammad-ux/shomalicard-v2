@@ -36,6 +36,10 @@ export function BusinessProfileCard({
           <img
             src={business.coverUrl}
             alt={business.name}
+            width={800}
+            height={192}
+            loading="lazy"
+            decoding="async"
             className="size-full object-cover"
           />
         ) : null}
@@ -48,6 +52,10 @@ export function BusinessProfileCard({
               <img
                 src={business.logoUrl}
                 alt={business.name}
+                width={80}
+                height={80}
+                loading="lazy"
+                decoding="async"
                 className="size-full object-cover"
               />
             ) : (
