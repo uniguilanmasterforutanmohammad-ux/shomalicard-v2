@@ -73,9 +73,12 @@ PASSKEY_OTP_WITH=                          # رکورد OTP اختصاصی Passk
 PASSKEY_CHALLENGE_TTL_SECONDS=300
 PASSKEY_CODE_TTL_SECONDS=120
 PASSKEY_GRANT_TTL_SECONDS=300
+PASSKEY_HANDOFF_TTL_SECONDS=180           # عمر QR handoff (لپ‌تاپ → گوشی)
 PASSKEY_REQUEST_LIMIT=5
 PASSKEY_VERIFY_LIMIT=10
 PASSKEY_LOGIN_LIMIT=20
+PASSKEY_HANDOFF_LIMIT=30                  # سقف شروع handoff به‌ازای IP
+PASSKEY_HANDOFF_POLL_LIMIT=600            # سقف poll وضعیت handoff به‌ازای IP
 PASSKEY_RATE_WINDOW_SECONDS=600
 ```
 
@@ -268,6 +271,12 @@ generateAuthenticationOptions({
 جریان hybrid استاندارد با خطای «no passkeys available» شکست می‌خورد، در حالی
 که ورود محلی Passkey روی همان گوشی کار می‌کند. در این حالت می‌توان یک جریان
 **QR اختصاصی سایت** اضافه کرد (این استاندارد WebAuthn نیست):
+
+**مراحل کاربر:** (۱) در لپ‌تاپ «ورود با QR از گوشی» → نمایش QR با شمارش
+معکوس؛ (۲) اسکن با **دوربین عادی گوشی** (نه Google Lens) → باز شدن
+`/login/handoff/{handoffId}`؛ (۳) «تأیید با کلید عبور» و تأیید با
+اثر انگشت/چهره/رمز قفل؛ (۴) بازگشت به لپ‌تاپ → ورود خودکار. گوشی وارد حساب
+نمی‌شود و Passkey روی لپ‌تاپ کپی نمی‌شود.
 
 - **لپ‌تاپ:** `POST .../handoff/start` → `handoffId` عمومی (در QR) +
   `secret` خصوصی در کوکی HttpOnly (مثلاً `sc_handoff`، `SameSite=Lax`). رکورد

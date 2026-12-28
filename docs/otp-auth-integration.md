@@ -381,8 +381,12 @@ Passkey روش ورود/ثبت **تکمیلی** است و OTP را جایگزی�
   - `webotp` (اختیاری): کد با خط آخر WebOTP ارسال و در Chrome اندروید خودکار
     خوانده می‌شود (بدون فیلد ورود دستی)؛ Safari آیفون پیام محدودیت صریح
     نشان می‌دهد.
-- **ورود:** `allowCredentials: []` + `userVerification:"required"`؛ ورود
-  بین‌دستگاهی با QR استاندارد مرورگر/OS (نه QR اختصاصی سایت).
+- **ورود:** `allowCredentials: []` + `userVerification:"required"`. دو مسیر
+  بین‌دستگاهی: QR استاندارد مرورگر/OS (hybrid، نیازمند بلوتوث) و **QR
+  اختصاصی سایت (handoff، بدون بلوتوث)** برای وقتی hybrid شکست می‌خورد؛ در
+  handoff، `handoffId` عمومی + `secret` در کوکی HttpOnly، رکورد یک‌بارمصرف،
+  challenge مقید به `handoffId` و تأیید با Passkey محلی گوشی. جزئیات در
+  `docs/passkey-auth.md` بخش ۴-۱.
 - **کنترل‌ها:** challenge/کد/grant اتمی و یک‌بارمصرف؛ Origin/RP ID از
   پیکربندی مورد اعتماد؛ CSRF/محدودیت نرخ/پیام خطای عمومی؛ `userHandle`
   غیرشخصی؛ حساب از credential تأییدشده.
