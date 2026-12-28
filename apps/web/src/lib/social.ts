@@ -29,3 +29,15 @@ export function socialLinkList(links?: SocialLinks | null): SocialLinkItem[] {
     return url ? [{ ...meta, url }] : [];
   });
 }
+
+export const SOCIAL_BOX_TONES: Record<SocialLinkKey, string> = {
+  instagram: "border-[#dc2743]/25 bg-[#dc2743]/10",
+  telegram: "border-[#229ed9]/25 bg-[#229ed9]/10",
+  whatsapp: "border-[#25d366]/25 bg-[#25d366]/10",
+  eitaa: "border-[#f58220]/25 bg-[#f58220]/10",
+  bale: "border-[#00a693]/25 bg-[#00a693]/10",
+  aparat: "border-[#ed145b]/25 bg-[#ed145b]/10",
+  linkedin: "border-[#0a66c2]/25 bg-[#0a66c2]/10",
+  youtube: "border-[#ff0000]/25 bg-[#ff0000]/10",
+  website: "border-brand/25 bg-brand/10",
+};

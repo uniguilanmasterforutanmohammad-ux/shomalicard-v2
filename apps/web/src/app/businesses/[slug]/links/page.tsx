@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Store } from "lucide-react";
+import { ExternalLink, Store } from "lucide-react";
 import { BackToListButton } from "@/components/business/back-to-list-button";
 import { ShareCardBox } from "@/components/business/share-card-box";
-import { SocialIcon } from "@/components/ui/social-icon";
-import { socialLinkList } from "@/lib/social";
+import { NeshanRouteLink } from "@/components/map/neshan-route-link";
+import { SocialSquareIcon } from "@/components/ui/social-icon";
+import { SOCIAL_BOX_TONES, socialLinkList } from "@/lib/social";
 import type { BusinessDetailData } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata({
   params,
@@ -77,8 +79,14 @@ export default async function BusinessLinksPage({
             {business.description}
           </p>
         ) : null}
+        <div className="mt-3 flex justify-center">
+          <NeshanRouteLink
+            latitude={business.latitude}
+            longitude={business.longitude}
+          />
+        </div>
 
-        <div className="mt-6 space-y-2">
+        <div className="mt-6 space-y-2.5 text-start">
           {links.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
               هنوز لینکی ثبت نشده است.
@@ -90,14 +98,22 @@ export default async function BusinessLinksPage({
                 href={link.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-medium shadow-sm transition-colors hover:border-brand/60 hover:bg-accent/40"
+                className="flex items-stretch gap-1.5 overflow-hidden rounded-2xl shadow-sm transition-transform hover:scale-[1.01]"
               >
-                <SocialIcon
+                <SocialSquareIcon
                   name={link.key}
-                  className="size-6"
-                  iconClassName="size-3.5"
+                  className="size-14 rounded-s-2xl"
+                  iconClassName="size-7"
                 />
-                {link.label}
+                <span
+                  className={cn(
+                    "flex flex-1 items-center justify-between rounded-e-2xl border px-4 py-3 text-sm font-medium",
+                    SOCIAL_BOX_TONES[link.key],
+                  )}
+                >
+                  {link.label}
+                  <ExternalLink className="size-4 opacity-60" />
+                </span>
               </a>
             ))
           )}

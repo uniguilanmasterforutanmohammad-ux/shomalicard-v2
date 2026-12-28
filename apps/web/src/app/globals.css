@@ -18,6 +18,8 @@
   --destructive: #cc272e;
   --success: #007e50;
   --warning: #b97500;
+  --mustard: #d9a520;
+  --mustard-foreground: #241a00;
   --ring: #6c6158;
   --scrollbar-track: #f2f0ec;
   --scrollbar-thumb: #c9c2b8;
@@ -41,6 +43,8 @@
   --destructive: #f14d4c;
   --success: #2acc8a;
   --warning: #fab72a;
+  --mustard: #c9961a;
+  --mustard-foreground: #1a1200;
   --ring: #9e9e9e;
   --scrollbar-track: #101011;
   --scrollbar-thumb: #3a3a3e;
@@ -63,6 +67,8 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-mustard: var(--mustard);
+  --color-mustard-foreground: var(--mustard-foreground);
   --color-ring: var(--ring);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);

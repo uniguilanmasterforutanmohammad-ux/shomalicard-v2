@@ -56,3 +56,27 @@ export function SocialIcon({
     </span>
   );
 }
+
+export function SocialSquareIcon({
+  name,
+  className,
+  iconClassName,
+}: {
+  name: SocialLinkKey;
+  className?: string;
+  iconClassName?: string;
+}) {
+  const { glyph: Glyph, tone } = SOCIAL_STYLES[name];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center",
+        tone,
+        className,
+      )}
+    >
+      <Glyph className={cn("size-6", iconClassName)} />
+    </span>
+  );
+}

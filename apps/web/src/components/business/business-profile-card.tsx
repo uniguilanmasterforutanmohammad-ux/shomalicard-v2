@@ -8,6 +8,7 @@ import {
   Store,
 } from "lucide-react";
 import { BoostIcon } from "./boost-icon";
+import { NeshanRouteLink } from "@/components/map/neshan-route-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SocialIcon } from "@/components/ui/social-icon";
@@ -160,6 +161,10 @@ export function BusinessProfileCard({
         ) : null}
 
         <div className="mt-5 flex flex-wrap gap-2">
+          <NeshanRouteLink
+            latitude={business.latitude}
+            longitude={business.longitude}
+          />
           {showProfileLink ? (
             <Link href={`/businesses/${code}`}>
               <Button size="sm" variant="outline">

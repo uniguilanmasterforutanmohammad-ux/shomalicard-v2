@@ -1,8 +1,7 @@
 import { MapPin, Phone, Store } from "lucide-react";
 import { BoostBadge } from "./boost-badge";
+import { NeshanRouteLink } from "@/components/map/neshan-route-link";
 import { StarRating } from "@/components/ui/star-rating";
-import { SocialIcon } from "@/components/ui/social-icon";
-import { socialLinkList } from "@/lib/social";
 import type { BusinessDetailData } from "@/lib/api";
 import { cn, fa } from "@/lib/utils";
 
@@ -15,8 +14,6 @@ export function BusinessCardVisual({
   className?: string;
   titleAs?: "h1" | "h2";
 }) {
-  const links = socialLinkList(business.socialLinks);
-
   return (
     <div
       className={cn(
@@ -97,29 +94,12 @@ export function BusinessCardVisual({
               <span>{business.address}</span>
             </p>
           ) : null}
+          <NeshanRouteLink
+            latitude={business.latitude}
+            longitude={business.longitude}
+            className="w-full"
+          />
         </div>
-
-        {links.length > 0 ? (
-          <div className="mt-4 flex justify-center gap-2">
-            {links.map((link) => (
-              <a
-                key={link.key}
-                href={link.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={link.label}
-                title={link.label}
-                className="inline-flex size-9 items-center justify-center rounded-full border border-border transition-transform hover:scale-105"
-              >
-                <SocialIcon
-                  name={link.key}
-                  className="size-8"
-                  iconClassName="size-4"
-                />
-              </a>
-            ))}
-          </div>
-        ) : null}
       </div>
     </div>
   );

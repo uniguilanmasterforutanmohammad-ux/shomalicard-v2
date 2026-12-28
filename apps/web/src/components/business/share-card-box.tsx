@@ -55,13 +55,13 @@ export function ShareCardBox({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-card p-4 shadow-sm",
+        "rounded-2xl border border-mustard-foreground/20 bg-mustard p-4 text-mustard-foreground shadow-sm",
         className,
       )}
     >
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
         <div
-          className="size-28 shrink-0 overflow-hidden rounded-xl border border-border bg-white p-1 [&_svg]:size-full"
+          className="size-28 shrink-0 overflow-hidden rounded-xl border border-mustard-foreground/20 bg-white p-1 [&_svg]:size-full"
           aria-label="کد QR"
           dangerouslySetInnerHTML={{ __html: qrSvg }}
         />
@@ -69,16 +69,27 @@ export function ShareCardBox({
           <p className="text-sm font-semibold">اشتراک‌گذاری</p>
           <p
             dir="ltr"
-            className="truncate rounded-lg border border-border bg-muted px-2.5 py-1.5 text-xs text-muted-foreground"
+            className="truncate rounded-lg border border-mustard-foreground/20 bg-white/40 px-2.5 py-1.5 text-xs text-mustard-foreground/80"
           >
             {url}
           </p>
-          <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-            <Button type="button" size="sm" onClick={share}>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={share}
+              className="bg-mustard-foreground text-mustard hover:bg-mustard-foreground/90"
+            >
               <Share2 className="size-4" />
               اشتراک‌گذاری
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={copyLink}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={copyLink}
+              className="border-mustard-foreground/30 bg-white/40 text-mustard-foreground hover:bg-white/60"
+            >
               {copied ? (
                 <Check className="size-4" />
               ) : (
@@ -88,7 +99,7 @@ export function ShareCardBox({
             </Button>
           </div>
           {shareMessage ? (
-            <p className="text-xs text-muted-foreground">{shareMessage}</p>
+            <p className="text-xs text-mustard-foreground/80">{shareMessage}</p>
           ) : null}
         </div>
       </div>
