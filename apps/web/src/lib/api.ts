@@ -2208,3 +2208,72 @@ export async function apiRequest<T>(
 
   return json.data as T;
 }
+
+export function uploadWithProgress<T>(
+  path: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let attempt = 0;
+    let settled = false;
+
+    const run = async () => {
+      const csrf = await ensureCsrfToken();
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api${path}`, true);
+      xhr.withCredentials = true;
+      if (csrf) {
+        xhr.setRequestHeader(CSRF_HEADER, csrf);
+      }
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+      xhr.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(new ApiError("خطا در ارتباط با سرور", 0));
+      };
+      xhr.onload = async () => {
+        if (settled) return;
+        let json: ApiEnvelope<T> | null = null;
+        try {
+          json = xhr.responseText
+            ? (JSON.parse(xhr.responseText) as ApiEnvelope<T>)
+            : null;
+        } catch {
+          json = null;
+        }
+        if (
+          xhr.status === 401 &&
+          attempt === 0 &&
+          !path.startsWith("/auth/")
+        ) {
+          attempt += 1;
+          const refreshed = await refreshSession();
+          if (refreshed) {
+            void run();
+            return;
+          }
+        }
+        if (xhr.status < 200 || xhr.status >= 300 || !json?.success) {
+          settled = true;
+          reject(
+            new ApiError(
+              extractError(json?.error) || `خطای سرور (${xhr.status})`,
+              xhr.status,
+            ),
+          );
+          return;
+        }
+        settled = true;
+        resolve(json.data as T);
+      };
+      xhr.send(formData);
+    };
+
+    void run();
+  });
+}

@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
-import { apiRequest } from "@/lib/api";
+import { Progress } from "@/components/ui/progress";
+import { uploadWithProgress } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export function ImageUpload({
@@ -18,6 +19,7 @@ export function ImageUpload({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   async function handleFile(file: File | undefined) {
@@ -26,18 +28,21 @@ export function ImageUpload({
     }
     setError("");
     setUploading(true);
+    setProgress(0);
     try {
       const body = new FormData();
       body.append("file", file);
-      const result = await apiRequest<{ url: string }>("/uploads", {
-        method: "POST",
+      const result = await uploadWithProgress<{ url: string }>(
+        "/uploads",
         body,
-      });
+        setProgress,
+      );
       onChange(result.url);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
       setUploading(false);
+      setProgress(null);
       if (inputRef.current) {
         inputRef.current.value = "";
       }
@@ -93,6 +98,15 @@ export function ImageUpload({
           onChange={(event) => void handleFile(event.target.files?.[0])}
         />
       </div>
+      {progress !== null ? (
+        <Progress
+          value={progress}
+          label="در حال آپلود…"
+          showValue
+          size="sm"
+          className="mt-2"
+        />
+      ) : null}
       {error ? <p className="mt-1 text-xs text-destructive">{error}</p> : null}
     </div>
   );
