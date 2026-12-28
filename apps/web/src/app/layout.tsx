@@ -81,6 +81,13 @@ export default async function RootLayout({
     >
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script
+          nonce={nonce}
+          async
+          defer
+          src="https://shomalicard.ir/umami/script.js"
+          data-website-id="a3eddbc8-0c7a-495f-b972-77aea841f483"
+        />
         <link
           rel="alternate"
           type="text/plain"
