@@ -20,6 +20,32 @@ export class RedisService implements OnModuleDestroy {
     return this.client.get(key);
   }
 
+  /**
+   * Atomically reads and deletes a key (Redis GETDEL). Used for one-time
+   * WebAuthn challenges so two concurrent requests cannot consume the same
+   * challenge twice.
+   */
+  getDel(key: string): Promise<string | null> {
+    return this.client.getdel(key);
+  }
+
+  /**
+   * Runs a Lua script atomically on the Redis server. Keys and arguments are
+   * passed separately so callers never concatenate untrusted values into code.
+   */
+  eval<T = unknown>(
+    script: string,
+    keys: string[],
+    args: string[],
+  ): Promise<T> {
+    return this.client.eval(
+      script,
+      keys.length,
+      ...keys,
+      ...args,
+    ) as Promise<T>;
+  }
+
   set(key: string, value: string, ttlSeconds?: number): Promise<unknown> {
     return ttlSeconds
       ? this.client.set(key, value, "EX", ttlSeconds)

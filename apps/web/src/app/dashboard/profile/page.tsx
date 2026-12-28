@@ -1,6 +1,7 @@
 "use client";
 
 import { ProfileForm } from "@/components/forms/profile-form";
+import { PasskeysCard } from "@/components/dashboard/passkeys-card";
 import { SessionsCard } from "@/components/dashboard/sessions-card";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,7 +29,16 @@ export default function ProfilePage() {
             <ProfileForm user={user} />
           </CardContent>
         </Card>
-        <SessionsCard />
+        <section id="security" className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold">امنیت حساب</h2>
+            <p className="text-sm text-muted-foreground">
+              کلیدهای عبور و نشست‌های فعال
+            </p>
+          </div>
+          <PasskeysCard />
+          <SessionsCard />
+        </section>
       </div>
     </PanelLayout>
   );

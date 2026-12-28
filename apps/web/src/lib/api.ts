@@ -1725,6 +1725,16 @@ export interface SessionData {
   isCurrent: boolean;
 }
 
+export interface PasskeyData {
+  id: string;
+  name: string | null;
+  deviceType: string | null;
+  backedUp: boolean;
+  transports: string[];
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export interface TaxonomyRequestData {
   id: string;
   type: "CITY" | "CATEGORY";

@@ -5,6 +5,8 @@ import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
+  WEBAUTHN_COOKIE,
+  WEBAUTHN_COOKIE_PATH,
 } from "../../common/auth/auth.constants";
 
 interface TokenPair {
@@ -57,6 +59,25 @@ export class AuthCookiesService {
     res.clearCookie(REFRESH_COOKIE, {
       ...this.baseOptions(),
       path: REFRESH_COOKIE_PATH,
+    });
+  }
+
+  setWebAuthnBindingCookie(
+    res: Response,
+    bindingId: string,
+    ttlSeconds: number,
+  ): void {
+    res.cookie(WEBAUTHN_COOKIE, bindingId, {
+      ...this.baseOptions(),
+      path: WEBAUTHN_COOKIE_PATH,
+      maxAge: ttlSeconds * 1000,
+    });
+  }
+
+  clearWebAuthnBindingCookie(res: Response): void {
+    res.clearCookie(WEBAUTHN_COOKIE, {
+      ...this.baseOptions(),
+      path: WEBAUTHN_COOKIE_PATH,
     });
   }
 }

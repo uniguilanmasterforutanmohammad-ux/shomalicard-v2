@@ -7,6 +7,9 @@ import { AuthController } from "./auth.controller";
 import { AuthCookiesService } from "./auth-cookies.service";
 import { AuthService } from "./auth.service";
 import { OtpDeliveryService } from "./otp-delivery.service";
+import { PasskeyController } from "./passkey.controller";
+import { PasskeyService } from "./passkey.service";
+import { PasskeysController } from "./passkeys.controller";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 
 type ExpiresIn = `${number}${"ms" | "s" | "m" | "h" | "d" | "w" | "y"}`;
@@ -25,11 +28,12 @@ type ExpiresIn = `${number}${"ms" | "s" | "m" | "h" | "d" | "w" | "y"}`;
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, PasskeyController, PasskeysController],
   providers: [
     AuthService,
     AuthCookiesService,
     OtpDeliveryService,
+    PasskeyService,
     JwtStrategy,
   ],
   exports: [AuthService, AuthCookiesService],

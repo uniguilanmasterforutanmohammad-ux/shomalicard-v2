@@ -17,6 +17,7 @@ import {
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { AuthCookiesService } from "./auth-cookies.service";
 import { AuthService } from "./auth.service";
+import { PasskeyService } from "./passkey.service";
 import { RequestEmailOtpDto } from "./dto/request-email-otp.dto";
 import { RequestOtpDto } from "./dto/request-otp.dto";
 import { VerifyEmailOtpDto } from "./dto/verify-email-otp.dto";
@@ -34,6 +35,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookies: AuthCookiesService,
+    private readonly passkeys: PasskeyService,
   ) {}
 
   @Get("csrf")
@@ -58,7 +60,8 @@ export class AuthController {
       readUserAgent(req),
     );
     this.cookies.setAuthCookies(res, result.tokens);
-    return { user: result.user };
+    const passkeyPrompt = await this.passkeys.shouldPrompt(result.user.id);
+    return { user: result.user, passkeyPrompt };
   }
 
   @Post("email/otp/request")
@@ -78,7 +81,8 @@ export class AuthController {
       readUserAgent(req),
     );
     this.cookies.setAuthCookies(res, result.tokens);
-    return { user: result.user };
+    const passkeyPrompt = await this.passkeys.shouldPrompt(result.user.id);
+    return { user: result.user, passkeyPrompt };
   }
 
   @Post("refresh")

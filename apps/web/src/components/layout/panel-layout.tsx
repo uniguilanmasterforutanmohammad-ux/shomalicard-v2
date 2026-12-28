@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Briefcase, Plus } from "lucide-react";
 import { Avatar } from "../ui/avatar";
+import { PasskeyPromptGate } from "../auth/passkey-prompt-gate";
 import { NotificationBell } from "../notifications/notification-bell";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { LogoutButton } from "./logout-button";
@@ -113,6 +114,7 @@ export function PanelLayout({
           </main>
         </div>
       </div>
+      <PasskeyPromptGate />
     </div>
   );
 }

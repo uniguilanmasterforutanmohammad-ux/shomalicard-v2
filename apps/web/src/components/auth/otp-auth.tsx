@@ -3,7 +3,13 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  browserSupportsWebAuthn,
+  startAuthentication,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
+import {
   ArrowRight,
+  Fingerprint,
   Mail,
   MessageSquare,
   ShieldCheck,
@@ -49,6 +55,7 @@ interface SessionUser {
 
 interface VerifyResult {
   user: SessionUser;
+  passkeyPrompt?: boolean;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -195,6 +202,13 @@ export function OtpAuth({
         body,
       });
       saveAuthUser(result.user);
+      if (typeof window !== "undefined") {
+        if (result.passkeyPrompt) {
+          window.sessionStorage.setItem("passkeyPromptPending", "1");
+        } else {
+          window.sessionStorage.removeItem("passkeyPromptPending");
+        }
+      }
       if (onAuthenticated) {
         onAuthenticated(result.user);
       } else {
@@ -202,6 +216,62 @@ export function OtpAuth({
       }
     } catch (caught) {
       setError((caught as Error).message);
+    } finally {
+      busyRef.current = false;
+      setLoading(false);
+    }
+  }
+
+  async function loginWithPasskey() {
+    if (busyRef.current) {
+      return;
+    }
+    setError("");
+    if (!browserSupportsWebAuthn()) {
+      setError("مرورگر شما از کلید عبور پشتیبانی نمی‌کند.");
+      return;
+    }
+    busyRef.current = true;
+    setLoading(true);
+    try {
+      const optionsResult = await apiRequest<{
+        options: PublicKeyCredentialRequestOptionsJSON;
+      }>("/auth/passkey/login/options", {
+        method: "POST",
+        body: "{}",
+      });
+      const response = await startAuthentication({
+        optionsJSON: optionsResult.options,
+      });
+      const result = await apiRequest<VerifyResult>(
+        "/auth/passkey/login/verify",
+        {
+          method: "POST",
+          body: JSON.stringify({ response }),
+        },
+      );
+      saveAuthUser(result.user);
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem("passkeyPromptPending");
+      }
+      if (onAuthenticated) {
+        onAuthenticated(result.user);
+      } else {
+        router.push(redirects[result.user.role] ?? "/dashboard");
+      }
+    } catch (caught) {
+      if (
+        caught instanceof Error &&
+        (caught.name === "NotAllowedError" || caught.name === "AbortError")
+      ) {
+        setError(
+          "ورود با کلید عبور لغو شد. می‌توانید با کد پیامکی وارد شوید.",
+        );
+      } else {
+        setError(
+          (caught as Error).message || "ورود با کلید عبور ناموفق بود",
+        );
+      }
     } finally {
       busyRef.current = false;
       setLoading(false);
@@ -370,6 +440,29 @@ export function OtpAuth({
                 دریافت کد از طریق ایمیل
               </Button>
             )}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              <span>یا</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => void loginWithPasskey()}
+              disabled={loading}
+            >
+              <Fingerprint className="size-4" strokeWidth={1.75} />
+              ورود با کلید عبور
+            </Button>
+            <p className="rounded-xl bg-muted px-3 py-2 text-xs leading-6 text-muted-foreground">
+              کلید عبورتان روی گوشی است؟ در پنجرهٔ مرورگر، “استفاده از دستگاه
+              دیگر” را انتخاب کنید و QR را با گوشی اسکن کنید.
+            </p>
+            <p className="text-xs leading-6 text-muted-foreground">
+              اگر هنوز کلید عبور نساخته‌اید: برای ساخت اولین کلید عبور، سایت را
+              روی گوشی سازگار باز کنید.
+            </p>
           </>
         ) : (
           <>

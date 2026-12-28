@@ -114,6 +114,30 @@ export const AUDIT_LOG_ACTIONS: AuditLogActionDefinition[] = [
     label: "خروج از همهٔ نشست‌ها",
     description: "پایان دادن به تمام نشست‌های فعال کاربر",
   },
+  {
+    key: "auth.passkey.register",
+    category: AuditLogCategory.AUTH,
+    label: "ثبت کلید عبور",
+    description: "افزودن کلید عبور (Passkey) جدید به حساب کاربر",
+  },
+  {
+    key: "auth.passkey.login",
+    category: AuditLogCategory.AUTH,
+    label: "ورود با کلید عبور",
+    description: "ورود موفق به حساب با کلید عبور (Passkey)",
+  },
+  {
+    key: "auth.passkey.delete",
+    category: AuditLogCategory.AUTH,
+    label: "حذف کلید عبور",
+    description: "حذف کلید عبور (Passkey) از حساب کاربر",
+  },
+  {
+    key: "auth.passkey.prompt.dismiss",
+    category: AuditLogCategory.AUTH,
+    label: "رد پیشنهاد کلید عبور",
+    description: "رد پیشنهاد فعال‌سازی کلید عبور پس از ورود پیامکی",
+  },
 
   // USER
   {

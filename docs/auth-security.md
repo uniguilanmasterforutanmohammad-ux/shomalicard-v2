@@ -19,7 +19,9 @@
 > شود تا از پیاده‌سازی واقعی عقب نماند.
 
 های مرتبط: راه‌اندازی یک‌بارهٔ جریان OTP برای سایت‌های دیگر در
-`docs/otp-auth-integration.md`.
+`docs/otp-auth-integration.md`؛ پیاده‌سازی as-built کلید عبور (Passkey) در
+`docs/passkey-auth.md` و راهنمای قابل‌انتقال آن در
+`docs/passkey-agent-guide.md`.
 
 ---
 
@@ -34,6 +36,14 @@
 - دکمه‌های ورود/عضویت با بله در رابط کاربری، آیکون رنگی بله را نشان می‌دهند؛
   این تغییر صرفاً نمایشی است و منطق OTP، کانال ارسال و امنیت را تغییر نمی‌دهد.
 - ایمیل: **SMTP چابکان**.
+- **کلید عبور (Passkey / WebAuthn):** روش ورود/ثبت تکمیلی اضافه شده است
+  (`@simplewebauthn/*`). ثبت کلید فقط پس از کد پیامکی **تازه و مخصوص عملیات**
+  و در مرورگرهای دارای WebOTP (عملاً Chrome اندروید) انجام می‌شود؛ در فرم
+  فعال‌سازی هیچ فیلد ورود دستی کد نیست. ورود با Passkey از کلیدهای قابل‌کشف و
+  استاندارد WebAuthn (از جمله QR بین‌دستگاهی) استفاده می‌کند. جزئیات در
+  `docs/passkey-auth.md`.
+- **SMS جایگزین باقی می‌ماند:** تا وقتی ورود پیامکی فعال است، امنیت کل حساب
+  همچنان به امنیت همان مسیر (SIM-swap/OTP) هم وابسته است.
 - نشست: **JWT دوتایی** (اکسس کوتاه + رفرش چرخشی) در کوکی‌های HttpOnly.
 - محافظت‌ها: CSRF، بررسی Origin، هدرهای امنیتی، محدودیت نرخ، هش OTP،
   باطل‌سازی نشست، بلاک فوری کاربر.
@@ -66,6 +76,19 @@
 | `OTP_REQUEST_IP_LIMIT` | سقف درخواست به‌ازای هر IP | `60` |
 | `OTP_VERIFY_IP_LIMIT` | سقف تأیید به‌ازای هر IP | `60` |
 | `OTP_RATE_WINDOW_SECONDS` | پنجره محدودیت نرخ | `600` |
+| `PASSKEY_RP_ID` | دامنهٔ ثبت‌شدهٔ WebAuthn (بدون scheme/مسیر) | مشتق از `PASSKEY_ORIGINS`؛ **production: دامنهٔ واقعی الزامی** |
+| `PASSKEY_RP_NAME` | نام نمایشی RP | `شمالی‌کارت` |
+| `PASSKEY_ORIGINS` | Originهای مجاز WebAuthn (کاما-جدا) | `APP_ORIGIN`؛ **production: فقط `https`** |
+| `PASSKEY_WEBOTP_DOMAIN` | دامنهٔ خط آخر WebOTP (`@domain #code`) | برابر `PASSKEY_RP_ID` |
+| `PASSKEY_SMS_BODY_ID` | شناسهٔ قالب خط خدماتی برای پیامک افزودن کلید (خالی = متن آزاد `SMS_SEND_URL`) | خالی |
+| `PASSKEY_DELETE_SMS_BODY_ID` | شناسهٔ قالب پیامک حذف کلید | برابر `PASSKEY_SMS_BODY_ID` |
+| `PASSKEY_CHALLENGE_TTL_SECONDS` | عمر challenge ثبت/ورود | `300` |
+| `PASSKEY_CODE_TTL_SECONDS` | عمر کد پیامکی مخصوص Passkey | `120` |
+| `PASSKEY_GRANT_TTL_SECONDS` | عمر مجوز ثبت پس از تأیید کد | `300` |
+| `PASSKEY_REQUEST_LIMIT` | سقف درخواست کد به‌ازای هر کاربر | `5` |
+| `PASSKEY_VERIFY_LIMIT` | سقف تأیید/حذف به‌ازای هر کاربر | `10` |
+| `PASSKEY_LOGIN_LIMIT` | سقف ورود به‌ازای هر IP | `20` |
+| `PASSKEY_RATE_WINDOW_SECONDS` | پنجره محدودیت نرخ Passkey | `600` |
 | `MELIPAYAMAK_OTP_URL` | اندپوینت کد آماده ملی‌پیامک | خالی |
 | `MELIPAYAMAK_OTP_WITH` | شناسهٔ رکورد OTP در کنسول (پارامتر `with`، فقط برای حساب‌های چندرکوردی) | خالی |
 | `MELIPAYAMAK_SHARED_URL` | اندپوینت خط خدماتی اشتراکی ملی‌پیامک (اعلان‌های پیامکی با `bodyId`) | خالی |
@@ -141,6 +164,35 @@
   - یکتایی ایمیل دوباره در لحظهٔ ثبت بررسی می‌شود (`P2002` → `400`).
 - کلید Redis این جریان: `otp:email-change:{userId}:{email}`.
 
+### ۲-۵) کلید عبور (Passkey / WebAuthn)
+
+جزئیات کامل as-built در `docs/passkey-auth.md`. خلاصه:
+
+- **پیشنهاد:** پس از تأیید موفق OTP توسط سرور، اگر حساب Passkey ندارد و پیشنهاد
+  را ندیده/رد نکرده باشد، پاسخ verify فیلد `passkeyPrompt: true` دارد و
+  فرانت‌اند پاپ‌آپ را یک‌بار نشان می‌دهد (`passkeyPromptSeenAt` /
+  `passkeyPromptDismissedAt`). با نمایش پاپ‌آپ پیامکی ارسال نمی‌شود.
+- **ثبت کلید (WebOTP-only):** فقط پس از کلیک «فعال‌سازی کلید عبور»،
+  `POST /api/auth/passkey/register/request` کد پیامکی تازه و مخصوص همین عملیات
+  را به شمارهٔ تأییدشدهٔ حساب می‌فرستد (نه شمارهٔ کلاینت). سپس
+  `register/options` (مصرف اتمی کد + `generateRegistrationOptions` با
+  `residentKey:"required"`, `userVerification:"required"`,
+  `attestationType:"none"`, `excludeCredentials`) و `register/verify`
+  (`verifyRegistrationResponse` با origin/RP مورد اعتماد و
+  `requireUserVerification:true`) کلید را ذخیره می‌کند. در فرم فعال‌سازی هیچ
+  فیلد ورود دستی کد نیست؛ Safari آیفون به‌دلیل نبود WebOTP پشتیبانی نمی‌شود.
+- **ورود:** `POST /api/auth/passkey/login/options` (عمومی) گزینه‌های
+  `allowCredentials: []` + `userVerification:"required"` می‌سازد و challenge را
+  به کوکی bind مرورگر `sc_webauthn` گره می‌زند؛ `login/verify` با
+  `verifyAuthenticationResponse` اعتبارسنجی، شمارنده را طبق خروجی کتابخانه
+  به‌روز و نشست تازه را از مسیر استاندارد `issueSessionForUser` صادر می‌کند.
+  حساب از credential تأییدشده تعیین می‌شود و خطای ورود عمومی است.
+- **مدیریت:** `GET /api/users/me/passkeys`، حذف با کد پیامکی تازه
+  (`POST .../:id/delete/request` و `DELETE .../:id`)؛ تنظیمات ← امنیت در
+  `/dashboard/profile#security`.
+- **SMS جایگزین:** حذف نشده است؛ امنیت کل حساب همچنان به امنیت مسیر SMS وابسته
+  است.
+
 ---
 
 ## ۳) کد یکبارمصرف (OTP)
@@ -192,6 +244,7 @@ IP واقعی کاربر است (چون `real_ip` از رنج‌های CDN آر�
 |---|---|---|---|---|---|---|
 | `sc_access` | JWT اکسس | `/` | ✅ | در پروداکشن | `lax` | `JWT_ACCESS_TTL_SECONDS` |
 | `sc_refresh` | JWT رفرش | `/api/auth` | ✅ | در پروداکشن | `lax` | `JWT_REFRESH_TTL_SECONDS` |
+| `sc_webauthn` | شناسهٔ bind challenge ورود Passkey | `/api/auth/passkey` | ✅ | در پروداکشن | `lax` | `PASSKEY_CHALLENGE_TTL_SECONDS` |
 | `sc_csrf` | توکن CSRF (64 hex) | `/` | ❌ (JS باید بخواند) | در پروداکشن | `lax` | ۲۴ ساعت |
 
 - در صورت تنظیم `AUTH_COOKIE_DOMAIN`، به همهٔ کوکی‌ها اضافه می‌شود.
@@ -389,6 +442,14 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 | `refresh:user:{id}` | مجموعه jtiهای کاربر | عمر رفرش |
 | `user:blocked:{id}` | نشانهٔ بلاک کاربر | ۱ سال |
 | `delivery-webhook:{token}` | محدودیت نرخ وبهوک رهیاب به‌ازای هر فروشگاه | ۶۰s |
+| `passkey:code:register:{userId}:{sid}:{attemptId}` | کد پیامکی افزودن کلید (هش + attempts) | `PASSKEY_CODE_TTL_SECONDS` |
+| `passkey:code:delete:{userId}:{sid}:{attemptId}` | کد پیامکی حذف کلید (هش + attempts + targetId) | `PASSKEY_CODE_TTL_SECONDS` |
+| `passkey:grant:reg:{userId}:{sid}:{attemptId}` | مجوز ثبت پس از تأیید کد | `PASSKEY_GRANT_TTL_SECONDS` |
+| `passkey:challenge:register:{userId}:{sid}:{attemptId}` | challenge ثبت + `grantId` | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `passkey:challenge:login:{bindingId}` | challenge ورود (مقید به کوکی `sc_webauthn`) | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `passkey:req:user:{id}` / `passkey:req:ip:{ip}` | محدودیت نرخ درخواست کد | پنجره |
+| `passkey:verify:user:{id}` / `passkey:verify:ip:{ip}` | محدودیت نرخ تأیید/حذف | پنجره |
+| `passkey:login:ip:{ip}` | محدودیت نرخ ورود | پنجره |
 
 ---
 
@@ -407,6 +468,10 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 - `apps/api/src/modules/auth/auth.controller.ts`
 - `apps/api/src/modules/auth/auth.service.ts`
 - `apps/api/src/modules/auth/auth-cookies.service.ts`
+- `apps/api/src/modules/auth/passkey.service.ts` — منطق Passkey/WebAuthn.
+- `apps/api/src/modules/auth/passkey.controller.ts` — `/api/auth/passkey/*`.
+- `apps/api/src/modules/auth/passkeys.controller.ts` — `/api/users/me/passkeys/*`.
+- `apps/api/src/modules/auth/dto/passkey-*.dto.ts` — DTOهای Passkey.
 - `apps/api/src/modules/auth/otp-delivery.service.ts`
 - `apps/api/src/modules/auth/auth.roles.ts` — فهرست نقش‌های مجاز ورود.
 - `apps/api/src/modules/auth/strategies/jwt.strategy.ts`
@@ -418,6 +483,9 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 
 **فرانت‌اند**
 - `apps/web/src/components/auth/otp-auth.tsx` — سوییچ موبایل/ایمیل، اعتبارسنجی خودکار، Enter.
+- `apps/web/src/components/auth/passkey-activation-dialog.tsx` — فعال‌سازی WebOTP-only.
+- `apps/web/src/components/auth/passkey-prompt-gate.tsx` — پاپ‌آپ پیشنهاد پس از ورود پیامکی.
+- `apps/web/src/components/dashboard/passkeys-card.tsx` — مدیریت کلیدها در امنیت.
 - `apps/web/src/components/admin/{admin-gate.tsx,user-detail.tsx}`
 - `apps/web/src/app/(auth)/login/page.tsx`، `apps/web/src/app/admin/users/**`
 - `apps/web/src/lib/{api.ts,use-session.ts,phone.ts}`
@@ -559,6 +627,13 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
       هویت دریافت‌کننده انجام می‌شود.
 - [ ] اندپوینت‌های `businesses/mine/*` مالکیت کسب‌وکار و فعال‌بودن بسته را بررسی می‌کنند.
 - [ ] شمارهٔ کارت بانکی در پاسخ‌ها ماسک می‌شود.
+- [ ] ثبت Passkey فقط با کد پیامکی تازهٔ مخصوص عملیات و مجوز یک‌بارمصرف است؛
+      نشست باز یا OTP ورود عادی کافی نیست و فرم فعال‌سازی فیلد ورود دستی کد ندارد.
+- [ ] `PASSKEY_ORIGINS`/`PASSKEY_RP_ID` از پیکربندی مورد اعتماد (نه هدر درخواست)
+      خوانده می‌شوند و در production فقط HTTPS و RP ID معتبر است.
+- [ ] challenge و کد Passkey اتمی/یک‌بارمصرف‌اند؛ `userHandle` غیرشخصی است و
+      حساب از credential تأییدشده تعیین می‌شود (نه شناسهٔ کلاینت).
+- [ ] SMS جایگزین حفظ شده و ریسک وابستگی امنیت حساب به SMS مستند است.
 - [ ] این سند و `docs/auth-changelog.md` به‌روز شده‌اند.
 
 ---

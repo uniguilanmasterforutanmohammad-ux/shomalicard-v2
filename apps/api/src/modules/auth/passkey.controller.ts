@@ -1,0 +1,149 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
+import type { Request, Response } from "express";
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/server";
+import { WEBAUTHN_COOKIE } from "../../common/auth/auth.constants";
+import { readCookie } from "../../common/auth/cookies";
+import {
+  CurrentUser,
+  type AuthUser,
+} from "../../common/decorators/current-user.decorator";
+import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { AuthCookiesService } from "./auth-cookies.service";
+import { AuthService, type TokenUser } from "./auth.service";
+import { PasskeyLoginVerifyDto } from "./dto/passkey-login-verify.dto";
+import { PasskeyRegisterOptionsDto } from "./dto/passkey-register-options.dto";
+import { PasskeyRegisterVerifyDto } from "./dto/passkey-register-verify.dto";
+import {
+  PasskeyService,
+  type PasskeyRegistrationOptionsResult,
+  type PasskeyRegistrationRequestResult,
+} from "./passkey.service";
+
+function readUserAgent(req: Request): string | null {
+  const value = req.headers["user-agent"];
+  return typeof value === "string" ? value : null;
+}
+
+@Controller("auth/passkey")
+export class PasskeyController {
+  constructor(
+    private readonly passkeys: PasskeyService,
+    private readonly auth: AuthService,
+    private readonly cookies: AuthCookiesService,
+  ) {}
+
+  @UseGuards(JwtAuthGuard)
+  @Post("register/request")
+  requestRegistration(
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<PasskeyRegistrationRequestResult> {
+    return this.passkeys.requestRegistrationCode(
+      user.sub,
+      user.sid,
+      req.ip ?? "unknown",
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post("register/options")
+  registrationOptions(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: PasskeyRegisterOptionsDto,
+    @Req() req: Request,
+  ): Promise<PasskeyRegistrationOptionsResult> {
+    return this.passkeys.createRegistrationOptions(
+      user.sub,
+      user.sid,
+      dto.attemptId,
+      dto.code,
+      req.ip ?? "unknown",
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post("register/verify")
+  verifyRegistration(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: PasskeyRegisterVerifyDto,
+    @Req() req: Request,
+  ): Promise<{ passkey: unknown }> {
+    return this.passkeys.verifyRegistration(
+      user.sub,
+      user.sid,
+      dto.attemptId,
+      dto.grantId,
+      dto.response,
+      req.ip ?? "unknown",
+    );
+  }
+
+  @Post("login/options")
+  async loginOptions(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ options: PublicKeyCredentialRequestOptionsJSON }> {
+    const result = await this.passkeys.createLoginOptions(
+      req.ip ?? "unknown",
+    );
+    this.cookies.setWebAuthnBindingCookie(
+      res,
+      result.bindingId,
+      result.ttlSeconds,
+    );
+    return { options: result.options };
+  }
+
+  @Post("login/verify")
+  async loginVerify(
+    @Body() dto: PasskeyLoginVerifyDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: TokenUser }> {
+    const bindingId = readCookie(req, WEBAUTHN_COOKIE) ?? undefined;
+    const result = await this.passkeys.verifyLogin(
+      dto.response,
+      bindingId,
+      req.ip ?? "unknown",
+    );
+    const session = await this.auth.issueSessionForUser(result.userId, {
+      ip: req.ip ?? null,
+      userAgent: readUserAgent(req),
+    });
+    this.cookies.setAuthCookies(res, session.tokens);
+    this.cookies.clearWebAuthnBindingCookie(res);
+    return { user: session.user };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("prompt")
+  async prompt(@CurrentUser() user: AuthUser): Promise<{ shouldPrompt: boolean }> {
+    return { shouldPrompt: await this.passkeys.shouldPrompt(user.sub) };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post("prompt/seen")
+  async markPromptSeen(
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ success: boolean }> {
+    await this.passkeys.markPromptSeen(user.sub);
+    return { success: true };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post("prompt/dismiss")
+  async dismissPrompt(
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ success: boolean }> {
+    await this.passkeys.dismissPrompt(user.sub);
+    return { success: true };
+  }
+}

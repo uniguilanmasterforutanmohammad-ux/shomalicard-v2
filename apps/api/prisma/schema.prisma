@@ -194,59 +194,63 @@ enum BannerAdEventType {
 }
 
 model User {
-  id                  String     @id @default(cuid())
-  email               String?    @unique
-  phone               String?    @unique
-  nationalId          String?    @unique
-  passwordHash        String?
-  fullName            String     @default("کاربر")
-  firstName           String?
-  lastName            String?
-  birthDate           String?
-  identityVerifiedAt  DateTime?
-  licenseVerifiedAt   DateTime?
-  licenseTrackingCode String?
-  avatarUrl           String?
-  role                UserRole   @default(USER)
-  status              UserStatus @default(PENDING)
-  lastLoginAt         DateTime?
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
-  deletedAt           DateTime?
+  id                       String     @id @default(cuid())
+  email                    String?    @unique
+  phone                    String?    @unique
+  nationalId               String?    @unique
+  passwordHash             String?
+  fullName                 String     @default("کاربر")
+  firstName                String?
+  lastName                 String?
+  birthDate                String?
+  identityVerifiedAt       DateTime?
+  licenseVerifiedAt        DateTime?
+  licenseTrackingCode      String?
+  avatarUrl                String?
+  role                     UserRole   @default(USER)
+  status                   UserStatus @default(PENDING)
+  lastLoginAt              DateTime?
+  passkeyUserHandle        String?    @unique
+  passkeyPromptSeenAt      DateTime?
+  passkeyPromptDismissedAt DateTime?
+  createdAt                DateTime   @default(now())
+  updatedAt                DateTime   @updatedAt
+  deletedAt                DateTime?
 
-  businesses           Business[]            @relation("BusinessOwner")
-  sentMessages         Message[]             @relation("MessageSender")
-  receivedMessages     Message[]             @relation("MessageReceiver")
-  store                Store?
-  storeSubscriptions   StoreSubscription[]
-  memberships          BusinessMember[]
-  payments             Payment[]
-  inquiryOrders        InquiryOrder[]
-  inquiryRequests      InquiryRequest[]
-  verifiedContacts     VerifiedContact[]
-  verifiedBankAccounts VerifiedBankAccount[]
-  phones               UserPhone[]
-  wallet               Wallet?
-  walletTransactions   WalletTransaction[]
-  supportTickets       SupportTicket[]
-  chatConversations    ChatConversation[]
-  notifications        Notification[]
-  outboundMessages     OutboundMessage[]
-  reviews              Review[]
-  businessFavorites    BusinessFavorite[]
-  businessLikes        BusinessLike[]
-  businessReports      BusinessReport[]
-  businessBoosts       BusinessBoost[]
-  bannerAds            BannerAd[]
-  delegatedAdmins      BusinessAdmin[]        @relation("BusinessAdminUser")
-  invitedBusinessAdmins BusinessAdmin[]       @relation("BusinessAdminInviter")
-  businessPosts        BusinessPost[]          @relation("BusinessPostAuthor")
+  businesses            Business[]             @relation("BusinessOwner")
+  sentMessages          Message[]              @relation("MessageSender")
+  receivedMessages      Message[]              @relation("MessageReceiver")
+  store                 Store?
+  storeSubscriptions    StoreSubscription[]
+  memberships           BusinessMember[]
+  payments              Payment[]
+  inquiryOrders         InquiryOrder[]
+  inquiryRequests       InquiryRequest[]
+  verifiedContacts      VerifiedContact[]
+  verifiedBankAccounts  VerifiedBankAccount[]
+  phones                UserPhone[]
+  wallet                Wallet?
+  walletTransactions    WalletTransaction[]
+  supportTickets        SupportTicket[]
+  chatConversations     ChatConversation[]
+  notifications         Notification[]
+  outboundMessages      OutboundMessage[]
+  reviews               Review[]
+  businessFavorites     BusinessFavorite[]
+  businessLikes         BusinessLike[]
+  businessReports       BusinessReport[]
+  businessBoosts        BusinessBoost[]
+  bannerAds             BannerAd[]
+  delegatedAdmins       BusinessAdmin[]        @relation("BusinessAdminUser")
+  invitedBusinessAdmins BusinessAdmin[]        @relation("BusinessAdminInviter")
+  businessPosts         BusinessPost[]         @relation("BusinessPostAuthor")
   reviewedBusinessPosts BusinessPost[]         @relation("BusinessPostReviewer")
-  businessPostLikes    BusinessPostLike[]
-  businessPostComments BusinessPostComment[]
-  businessPostShares   BusinessPostShare[]
+  businessPostLikes     BusinessPostLike[]
+  businessPostComments  BusinessPostComment[]
+  businessPostShares    BusinessPostShare[]
   businessPostBookmarks BusinessPostBookmark[]
-  businessFollows      BusinessFollow[]
+  businessFollows       BusinessFollow[]
+  passkeys              PasskeyCredential[]
 
   @@index([role])
   @@index([status])
@@ -254,38 +258,57 @@ model User {
   @@map("users")
 }
 
+model PasskeyCredential {
+  id           String    @id @default(cuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    String
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  deviceType   String?
+  backedUp     Boolean   @default(false)
+  name         String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkey_credentials")
+}
+
 model Business {
-  id                String         @id @default(cuid())
-  slug              String         @unique
-  publicCode        String?        @unique
-  name              String
-  managerName       String?
-  description       String?
-  logoUrl           String?
-  coverUrl          String?
-  phone             String?
-  phones            Json?
-  website           String?
-  address           String?
-  latitude          Float?
-  longitude         Float?
-  socialLinks       Json?
+  id                    String         @id @default(cuid())
+  slug                  String         @unique
+  publicCode            String?        @unique
+  name                  String
+  managerName           String?
+  description           String?
+  logoUrl               String?
+  coverUrl              String?
+  phone                 String?
+  phones                Json?
+  website               String?
+  address               String?
+  latitude              Float?
+  longitude             Float?
+  socialLinks           Json?
   requestedCityName     String?
   requestedCategoryName String?
-  status            BusinessStatus @default(PENDING)
-  rejectionReason   String?
-  reviewedAt        DateTime?
-  isVerified        Boolean        @default(false)
-  licenseVerifiedAt DateTime?
-  ratingAverage     Float          @default(0)
-  reviewCount       Int            @default(0)
-  viewCount         Int            @default(0)
-  ownerId           String
-  categoryId        String?
-  cityId            String?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-  deletedAt         DateTime?
+  status                BusinessStatus @default(PENDING)
+  rejectionReason       String?
+  reviewedAt            DateTime?
+  isVerified            Boolean        @default(false)
+  licenseVerifiedAt     DateTime?
+  ratingAverage         Float          @default(0)
+  reviewCount           Int            @default(0)
+  viewCount             Int            @default(0)
+  ownerId               String
+  categoryId            String?
+  cityId                String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  deletedAt             DateTime?
 
   owner                User                          @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   category             Category?                     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -372,22 +395,22 @@ enum PlatformAccountKind {
 }
 
 model PlatformAccount {
-  id           String              @id @default(cuid())
-  title        String
-  kind         PlatformAccountKind @default(OTHER)
-  username     String?
-  secretCipher String?
-  phone        String?
-  url          String?
-  loginUrl     String?
+  id            String              @id @default(cuid())
+  title         String
+  kind          PlatformAccountKind @default(OTHER)
+  username      String?
+  secretCipher  String?
+  phone         String?
+  url           String?
+  loginUrl      String?
   usernameField String?
   passwordField String?
-  notes        String?
-  isActive     Boolean             @default(true)
-  createdById  String?
-  lastViewedAt DateTime?
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  notes         String?
+  isActive      Boolean             @default(true)
+  createdById   String?
+  lastViewedAt  DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   @@index([kind])
   @@map("platform_accounts")
@@ -397,18 +420,18 @@ model PlatformAccount {
 // The owner always has full access. Delegated admins must match both the
 // invited phone and national ID and must have completed identity verification.
 model BusinessAdmin {
-  id          String                   @id @default(cuid())
-  businessId  String
-  userId      String?
-  phone       String
-  nationalId  String
-  permissions BusinessAdminPermission[]
-  status      BusinessAdminStatus      @default(PENDING)
-  invitedById String
-  verifiedAt  DateTime?
+  id           String                    @id @default(cuid())
+  businessId   String
+  userId       String?
+  phone        String
+  nationalId   String
+  permissions  BusinessAdminPermission[]
+  status       BusinessAdminStatus       @default(PENDING)
+  invitedById  String
+  verifiedAt   DateTime?
   lastAccessAt DateTime?
-  createdAt   DateTime                 @default(now())
-  updatedAt   DateTime                 @updatedAt
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
 
   business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   user      User?    @relation("BusinessAdminUser", fields: [userId], references: [id], onDelete: SetNull)
@@ -442,13 +465,13 @@ model BusinessPost {
   updatedAt       DateTime           @updatedAt
   deletedAt       DateTime?
 
-  business  Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  createdBy User                  @relation("BusinessPostAuthor", fields: [createdById], references: [id], onDelete: Restrict)
-  reviewedBy User?                @relation("BusinessPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  likes     BusinessPostLike[]
-  comments  BusinessPostComment[]
-  shares    BusinessPostShare[]
-  bookmarks BusinessPostBookmark[]
+  business   Business               @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdBy  User                   @relation("BusinessPostAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy User?                  @relation("BusinessPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  likes      BusinessPostLike[]
+  comments   BusinessPostComment[]
+  shares     BusinessPostShare[]
+  bookmarks  BusinessPostBookmark[]
 
   @@index([businessId, status, publishedAt])
   @@index([status, createdAt])
@@ -632,7 +655,7 @@ model BusinessView {
   view       String   @default("business")
   createdAt  DateTime @default(now())
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
   boost    BusinessBoost? @relation(fields: [boostId], references: [id], onDelete: SetNull)
 
   @@index([businessId, createdAt])
@@ -647,7 +670,7 @@ model BusinessClick {
   source     String   @default("directory")
   createdAt  DateTime @default(now())
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
   boost    BusinessBoost? @relation(fields: [boostId], references: [id], onDelete: SetNull)
 
   @@index([businessId, createdAt])
@@ -695,9 +718,9 @@ model BusinessBoost {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  package  BoostPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  package  BoostPackage    @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   views    BusinessView[]
   clicks   BusinessClick[]
 
@@ -724,12 +747,12 @@ model HomeSectionSetting {
 // Stores the randomly selected city/category pair for the daily exclusive box
 // so every visitor sees the same pair throughout the day.
 model HomeSectionDailySelection {
-  id          String   @id @default(cuid())
-  sectionKey  String   @default("exclusive")
-  dayKey      String
-  cityId      String
-  categoryId  String
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  sectionKey String   @default("exclusive")
+  dayKey     String
+  cityId     String
+  categoryId String
+  createdAt  DateTime @default(now())
 
   city     City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -784,40 +807,40 @@ model BannerPromptTemplate {
 }
 
 model BannerAdSetting {
-  id           String   @id @default("default")
-  isEnabled    Boolean  @default(true)
-  price        Int      @default(150000)
-  durationDays Int      @default(7)
-  insertEvery  Int      @default(5)
-  usdRateToman    Int?
+  id               String    @id @default("default")
+  isEnabled        Boolean   @default(true)
+  price            Int       @default(150000)
+  durationDays     Int       @default(7)
+  insertEvery      Int       @default(5)
+  usdRateToman     Int?
   usdRateUpdatedAt DateTime?
   pricingUpdatedAt DateTime?
-  updatedBy    String?
-  updatedAt    DateTime @updatedAt
+  updatedBy        String?
+  updatedAt        DateTime  @updatedAt
 
   @@map("banner_ad_settings")
 }
 
 model BannerAd {
-  id                  String          @id @default(cuid())
-  businessId          String
-  userId              String
-  promptTemplateId    String?
-  title               String
-  topic               String?
-  slogan              String?
-  ctaLabel            String?
-  targetUrl           String?
-  html                String
-  promptUsed          String?
-  aiModel             String?
-  primaryColor        String          @default("#0a66c2")
-  secondaryColor      String          @default("#eaf2ff")
-  cityId              String?
-  categoryId          String?
-  status              BannerAdStatus  @default(DRAFT)
-  price               Int             @default(0)
-  durationDays        Int             @default(7)
+  id                        String         @id @default(cuid())
+  businessId                String
+  userId                    String
+  promptTemplateId          String?
+  title                     String
+  topic                     String?
+  slogan                    String?
+  ctaLabel                  String?
+  targetUrl                 String?
+  html                      String
+  promptUsed                String?
+  aiModel                   String?
+  primaryColor              String         @default("#0a66c2")
+  secondaryColor            String         @default("#eaf2ff")
+  cityId                    String?
+  categoryId                String?
+  status                    BannerAdStatus @default(DRAFT)
+  price                     Int            @default(0)
+  durationDays              Int            @default(7)
   estimatedPromptTokens     Int?
   estimatedCompletionTokens Int?
   estimatedCostUsd          Float?
@@ -830,20 +853,20 @@ model BannerAd {
   actualCostUsd             Float?
   actualCostToman           Int?
   generationError           String?
-  paymentMethod       String          @default("GATEWAY")
-  paymentReference    String?
-  paidAt              DateTime?
-  approvedAt          DateTime?
-  rejectedAt          DateTime?
-  rejectionReason     String?
-  refundedAt          DateTime?
-  refundTransactionId String?
-  startedAt           DateTime?
-  expiresAt           DateTime?
-  impressionCount     Int             @default(0)
-  clickCount          Int             @default(0)
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
+  paymentMethod             String         @default("GATEWAY")
+  paymentReference          String?
+  paidAt                    DateTime?
+  approvedAt                DateTime?
+  rejectedAt                DateTime?
+  rejectionReason           String?
+  refundedAt                DateTime?
+  refundTransactionId       String?
+  startedAt                 DateTime?
+  expiresAt                 DateTime?
+  impressionCount           Int            @default(0)
+  clickCount                Int            @default(0)
+  createdAt                 DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
 
   business       Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
   user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -896,8 +919,8 @@ model City {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  businesses Business[]
-  bannerAds  BannerAd[]
+  businesses            Business[]
+  bannerAds             BannerAd[]
   homeSectionSelections HomeSectionDailySelection[]
 
   @@map("cities")
@@ -913,10 +936,10 @@ model Category {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children   Category[] @relation("CategoryTree")
-  businesses Business[]
-  bannerAds  BannerAd[]
+  parent                Category?                   @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children              Category[]                  @relation("CategoryTree")
+  businesses            Business[]
+  bannerAds             BannerAd[]
   homeSectionSelections HomeSectionDailySelection[]
 
   @@index([parentId])
@@ -984,9 +1007,9 @@ model StoreSubscription {
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
 
-  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  package StorePackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  package  StorePackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
 
   @@index([userId])
   @@index([businessId])
@@ -1583,7 +1606,7 @@ model SupportTicket {
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
-  user     User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
   messages SupportTicketMessage[]
 
   @@index([userId, status])
@@ -1593,13 +1616,13 @@ model SupportTicket {
 }
 
 model SupportTicketMessage {
-  id         String            @id @default(cuid())
-  ticketId   String
-  authorId   String?
-  authorRole SupportAuthorRole @default(USER)
-  body       String
+  id          String            @id @default(cuid())
+  ticketId    String
+  authorId    String?
+  authorRole  SupportAuthorRole @default(USER)
+  body        String
   attachments Json?
-  createdAt  DateTime          @default(now())
+  createdAt   DateTime          @default(now())
 
   ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
@@ -1676,7 +1699,7 @@ enum NotificationBillingStatus {
 }
 
 model Notification {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   userId     String
   eventKey   String?
   title      String
@@ -1685,7 +1708,7 @@ model Notification {
   readAt     DateTime?
   archivedAt DateTime?
   metadata   Json?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1751,28 +1774,28 @@ model NotificationEventTemplate {
 }
 
 model OutboundMessage {
-  id                String                    @id @default(cuid())
-  userId            String
-  channel           NotificationChannel
-  eventKey          String?
-  templateId        String?
-  recipient         String
-  subject           String?
-  body              String
-  status            OutboundMessageStatus     @default(PENDING)
-  provider          String?
-  providerMessageId String?
-  error             String?
-  price             Int                       @default(0)
-  billingStatus     NotificationBillingStatus @default(PENDING)
-  billingDueAt      DateTime?
-  chargedAt         DateTime?
-  invoiceNumber     String?                   @unique
+  id                  String                    @id @default(cuid())
+  userId              String
+  channel             NotificationChannel
+  eventKey            String?
+  templateId          String?
+  recipient           String
+  subject             String?
+  body                String
+  status              OutboundMessageStatus     @default(PENDING)
+  provider            String?
+  providerMessageId   String?
+  error               String?
+  price               Int                       @default(0)
+  billingStatus       NotificationBillingStatus @default(PENDING)
+  billingDueAt        DateTime?
+  chargedAt           DateTime?
+  invoiceNumber       String?                   @unique
   walletTransactionId String?
-  metadata          Json?
-  sentAt            DateTime?
-  createdAt         DateTime                  @default(now())
-  updatedAt         DateTime                  @updatedAt
+  metadata            Json?
+  sentAt              DateTime?
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
@@ -1784,16 +1807,16 @@ model OutboundMessage {
 
 // Single-row global notification configuration (id = "default").
 model NotificationSetting {
-  id                    String   @id @default("default")
-  smsEnabled            Boolean  @default(true)
-  emailEnabled          Boolean  @default(true)
-  smsPrice              Int      @default(0)
-  emailPrice            Int      @default(0)
-  billingDelayMinutes   Int      @default(60)
-  stopSmsOnNegative     Boolean  @default(false)
-  stopEmailOnNegative   Boolean  @default(false)
-  updatedBy             String?
-  updatedAt             DateTime @updatedAt
+  id                  String   @id @default("default")
+  smsEnabled          Boolean  @default(true)
+  emailEnabled        Boolean  @default(true)
+  smsPrice            Int      @default(0)
+  emailPrice          Int      @default(0)
+  billingDelayMinutes Int      @default(60)
+  stopSmsOnNegative   Boolean  @default(false)
+  stopEmailOnNegative Boolean  @default(false)
+  updatedBy           String?
+  updatedAt           DateTime @updatedAt
 
   @@map("notification_settings")
 }
@@ -1852,14 +1875,14 @@ model AuditLog {
 
 // Single-row global audit-log configuration (id = "default").
 model AuditLogSetting {
-  id               String   @id @default("default")
+  id                 String   @id @default("default")
   // How many months of history to keep; older rows are purged automatically.
-  retentionMonths  Int      @default(6)
+  retentionMonths    Int      @default(6)
   // Categories/actions the admin turned off. Empty = everything is recorded.
   disabledCategories String[] @default([])
   disabledActions    String[] @default([])
-  updatedBy        String?
-  updatedAt        DateTime @updatedAt
+  updatedBy          String?
+  updatedAt          DateTime @updatedAt
 
   @@map("audit_log_settings")
 }

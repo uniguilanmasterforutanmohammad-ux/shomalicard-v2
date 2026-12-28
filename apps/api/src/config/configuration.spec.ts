@@ -31,6 +31,7 @@ describe("configuration security guards", () => {
       NODE_ENV: "production",
       ...PROD_SECRETS,
       INQUIRY_MODE: "simulate",
+      APP_ORIGIN: "https://shomalicard.ir",
     };
     expect(() => configuration()).toThrow(/INQUIRY_MODE/);
   });
@@ -41,6 +42,7 @@ describe("configuration security guards", () => {
       ...PROD_SECRETS,
       INQUIRY_MODE: "live",
       OTP_DEV_MODE: "true",
+      APP_ORIGIN: "https://shomalicard.ir",
     };
     expect(() => configuration()).toThrow(/OTP_DEV_MODE/);
   });
@@ -50,9 +52,36 @@ describe("configuration security guards", () => {
       NODE_ENV: "production",
       ...PROD_SECRETS,
       INQUIRY_MODE: "live",
+      APP_ORIGIN: "https://shomalicard.ir,https://www.shomalicard.ir",
     };
     const config = configuration();
     expect(config.otpDevMode).toBe(false);
     expect(config.inquiry.mode).toBe("live");
+    expect(config.passkey.rpId).toBe("shomalicard.ir");
+    expect(config.passkey.origins).toEqual([
+      "https://shomalicard.ir",
+      "https://www.shomalicard.ir",
+    ]);
+  });
+
+  it("refuses non-HTTPS passkey origins in production", () => {
+    process.env = {
+      NODE_ENV: "production",
+      ...PROD_SECRETS,
+      INQUIRY_MODE: "live",
+      APP_ORIGIN: "http://shomalicard.ir",
+    };
+    expect(() => configuration()).toThrow(/PASSKEY_ORIGINS must use https/);
+  });
+
+  it("refuses a passkey RP ID that does not cover the configured origin", () => {
+    process.env = {
+      NODE_ENV: "production",
+      ...PROD_SECRETS,
+      INQUIRY_MODE: "live",
+      APP_ORIGIN: "https://shomalicard.ir",
+      PASSKEY_RP_ID: "example.com",
+    };
+    expect(() => configuration()).toThrow(/PASSKEY_RP_ID/);
   });
 });

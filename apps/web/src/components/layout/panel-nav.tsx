@@ -101,6 +101,11 @@ const navByVariant: Record<Exclude<Variant, "business">, NavGroup[]> = {
           matchPrefix: true,
         },
         { href: "/dashboard/profile", label: "پروفایل", icon: User },
+        {
+          href: "/dashboard/profile#security",
+          label: "امنیت",
+          icon: ShieldCheck,
+        },
       ],
     },
   ],

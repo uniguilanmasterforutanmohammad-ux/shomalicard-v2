@@ -1,0 +1,367 @@
+# احراز هویت با کلید عبور (Passkey / WebAuthn) — وضعیت پیاده‌سازی‌شده
+
+این سند **وضعیت واقعی و as-built** پیاده‌سازی Passkey در `shomalicard-v2` را
+ثبت می‌کند: مدل داده، پیکربندی، جریان‌ها، کنترل‌های امنیتی، کلیدهای Redis،
+نقشهٔ فایل‌ها و وضعیت تست. Passkey به‌عنوان یک **روش ورود/ثبت تکمیلی** به
+احراز هویت موجود (OTP پیامکی/بله/ایمیل + نشست JWT کوکی) اضافه شده است و
+هیچ‌کدام از مسیرهای قبلی بازنویسی نشده‌اند.
+
+> 🔒 **قانون طلایی:** هر تغییر در منطق، پیکربندی، کنترل‌های امنیتی یا
+> قرارداد این قابلیت باید در همین فایل و در `docs/auth-changelog.md` ثبت شود.
+> راهنمای قابل‌انتقال برای پیاده‌سازی روی سایر پلتفرم‌ها:
+> `docs/passkey-agent-guide.md`.
+
+---
+
+## ۰) خلاصه
+
+- **کتابخانه‌ها:** `@simplewebauthn/server@14.2.1` (API) و
+  `@simplewebauthn/browser@14.2.0` (وب). اعتبارسنجی WebAuthn یا امضا **دستی**
+  پیاده نشده؛ همه از API رسمی کتابخانه استفاده می‌کنند.
+- **ثبت کلید (Activation):** فقط پس از کلیک کاربر روی «فعال‌سازی کلید عبور» و
+  **فقط در مرورگرهای دارای WebOTP** (عملاً Chrome اندروید). کد پیامکی تازه و
+  مخصوص همین عملیات به شمارهٔ تأییدشدهٔ حساب ارسال می‌شود. **در فرم فعال‌سازی
+  هیچ فیلد ورود دستی کد وجود ندارد.**
+- **ورود با Passkey:** از کلیدهای قابل‌کشف (`allowCredentials: []`) با
+  `userVerification: "required"` استفاده می‌شود؛ ورود بین‌دستگاهی (QR) با
+  همان جریان استاندارد WebAuthn و بدون تولید QR اختصاصی توسط سایت.
+- **پیشنهاد پس از ورود پیامکی:** پس از تأیید OTP توسط سرور، اگر حساب Passkey
+  ندارد و قبلاً پیشنهاد را ندیده/رد نکرده باشد، یک پاپ‌آپ نمایش داده می‌شود.
+  وضعیت دیدن/رد در `User.passkeyPromptSeenAt` / `passkeyPromptDismissedAt`
+  نگه داشته می‌شود.
+- **SMS جایگزین باقی می‌ماند.** تا وقتی ورود با پیامک فعال است، امنیت کل حساب
+  به امنیت همان مسیر هم وابسته است (ریسک SIM-swap/OTP).
+- **محدودیت Safari آیفون:** Safari راه قابل‌اتکایی برای تشخیص «AutoFill در
+  برابر تایپ دستی» نمی‌دهد؛ بنابراین ثبت خودکار Passkey روی Safari آیفون فعال
+  نیست و پیام محدودیت صریح نمایش داده می‌شود.
+
+---
+
+## ۱) مدل داده (Prisma)
+
+فایل: `apps/api/prisma/schema.prisma`.
+
+### `User` (فیلدهای افزوده‌شده)
+
+| فیلد | نوع | توضیح |
+|---|---|---|
+| `passkeyUserHandle` | `String? @unique` | شناسهٔ ثابت و **غیرشخصی** (۳۲ بایت تصادفی base64url) که به‌عنوان `userID`/`userHandle` WebAuthn استفاده می‌شود؛ هرگز شماره موبایل یا ایمیل نیست. |
+| `passkeyPromptSeenAt` | `DateTime?` | زمان نمایش پاپ‌آپ پیشنهاد برای این حساب. |
+| `passkeyPromptDismissedAt` | `DateTime?` | زمان رد کردن پیشنهاد («فعلاً نه»). |
+| `passkeys` | `PasskeyCredential[]` | رابطهٔ یک‌به‌چند؛ چند Passkey برای یک حساب پشتیبانی می‌شود. |
+
+### `PasskeyCredential`
+
+| فیلد | نوع | توضیح |
+|---|---|---|
+| `id` | `String @id @default(cuid())` | شناسهٔ داخلی ردیف. |
+| `userId` | `String` | مالک کلید (FK به `User`، `onDelete: Cascade`). |
+| `credentialId` | `String @unique` | شناسهٔ یکتای credential (base64url) که مرورگر برمی‌گرداند. |
+| `publicKey` | `String` | کلید عمومی به‌صورت base64url (خروجی `Uint8Array` کتابخانه). |
+| `counter` | `BigInt @default(0)` | شمارندهٔ امضا؛ مقدار صفر مجاز و پذیرفته است. |
+| `transports` | `String[] @default([])` | transports گزارش‌شده (`internal`, `hybrid`, `usb`, …). |
+| `deviceType` | `String?` | `singleDevice` یا `multiDevice`. |
+| `backedUp` | `Boolean @default(false)` | آیا کلید همگام‌سازی/پشتیبان‌گیری شده است. |
+| `name` | `String?` | نام نمایشی («کلید عبور این دستگاه» / «کلید عبور همگام‌شده»). |
+| `createdAt` / `lastUsedAt` | `DateTime` / `DateTime?` | زمان ثبت و آخرین ورود موفق. |
+
+**نکته:** کلید خصوصی، دادهٔ بیومتریک یا پاسخ کامل WebAuthn هرگز ذخیره یا لاگ
+نمی‌شود؛ فقط کلید عمومی، شناسه، شمارنده، transports و متادیتای دستگاه.
+
+---
+
+## ۲) پیکربندی (متغیرهای محیطی)
+
+منبع حقیقت: `apps/api/src/config/configuration.ts` و نمونه در `.env.example`.
+در `docker-compose.prod.yml` پیش‌فرض‌های production هم ست شده‌اند.
+
+| کلید | پیش‌فرض | توضیح |
+|---|---|---|
+| `PASSKEY_RP_ID` | مشتق از `PASSKEY_ORIGINS` (یا `localhost`) | دامنهٔ ثبت‌شده بدون scheme/مسیر. در production باید دامنهٔ واقعی باشد و همهٔ originها را پوشش دهد. |
+| `PASSKEY_RP_NAME` | `شمالی‌کارت` | نام نمایشی RP در پنجرهٔ مرورگر. |
+| `PASSKEY_ORIGINS` | `APP_ORIGIN` | فهرست originهای مجاز با کاما. در production همه باید `https` باشند. |
+| `PASSKEY_WEBOTP_DOMAIN` | برابر `PASSKEY_RP_ID` | دامنهٔ خط آخر پیامک WebOTP (`@domain #code`). |
+| `PASSKEY_SMS_BODY_ID` | خالی | شناسهٔ قالب خط خدماتی اشتراکی ملی‌پیامک برای افزودن کلید؛ در نبود آن از `SMS_SEND_URL` (متن آزاد) استفاده می‌شود. |
+| `PASSKEY_DELETE_SMS_BODY_ID` | برابر `PASSKEY_SMS_BODY_ID` | شناسهٔ قالب پیامک حذف کلید. |
+| `PASSKEY_CHALLENGE_TTL_SECONDS` | `300` | عمر challenge ثبت/ورود. |
+| `PASSKEY_CODE_TTL_SECONDS` | `120` | عمر کد پیامکی مخصوص Passkey. |
+| `PASSKEY_GRANT_TTL_SECONDS` | `300` | عمر مجوز ثبت (grant) پس از تأیید کد. |
+| `PASSKEY_REQUEST_LIMIT` | `5` | سقف درخواست کد به‌ازای هر کاربر در پنجره. |
+| `PASSKEY_VERIFY_LIMIT` | `10` | سقف تأیید/حذف به‌ازای هر کاربر در پنجره. |
+| `PASSKEY_LOGIN_LIMIT` | `20` | سقف ورود به‌ازای هر IP در پنجره. |
+| `PASSKEY_RATE_WINDOW_SECONDS` | `600` | پنجرهٔ محدودیت نرخ. |
+
+**اعتبارسنجی production (fail-fast):** در `NODE_ENV=production`:
+- هر `PASSKEY_ORIGINS` باید `https` باشد.
+- `PASSKEY_RP_ID` باید hostname هر origin را پوشش دهد (`hostname === rpId` یا
+  `hostname.endsWith("." + rpId)`).
+- `PASSKEY_RP_ID` نباید `localhost` یا `127.0.0.1` باشد.
+
+`expectedOrigin` و `expectedRPID` همیشه از همین پیکربندی مورد اعتماد خوانده
+می‌شوند، **نه از هدر `Host`/`Origin` درخواست**.
+
+---
+
+## ۳) جریان ثبت کلید (Activation)
+
+### ۳-۱) پیشنهاد پس از ورود پیامکی
+
+1. `POST /api/auth/otp/verify` (یا `/email/otp/verify`) پس از ساخت نشست،
+   `passkeyPrompt = await PasskeyService.shouldPrompt(userId)` را برمی‌گرداند.
+2. `shouldPrompt` فقط وقتی `true` است که: کاربر فعال/غیرمعلق باشد، هیچ
+   `PasskeyCredential` نداشته باشد، `passkeyPromptSeenAt` و
+   `passkeyPromptDismissedAt` خالی باشند و شمارهٔ تأییدشده داشته باشد.
+3. فرانت‌اند `sessionStorage.passkeyPromptPending = "1"` را ست می‌کند. پس از
+   ناوبری به پنل، `PasskeyPromptGate` پاپ‌آپ را نمایش می‌دهد و بلافاصله
+   `POST /api/auth/passkey/prompt/seen` را صدا می‌زند تا با رفرش/ورود بعدی
+   تکرار نشود.
+4. متن پاپ‌آپ: «دفعهٔ بعد بدون پیامک وارد شوید. با کلید عبور می‌توانید با
+   چهره، اثر انگشت یا رمز قفل دستگاه وارد شوید.» دکمه‌ها: «فعال‌سازی کلید
+   عبور» و «فعلاً نه».
+5. «فعلاً نه» → `POST /api/auth/passkey/prompt/dismiss` (ثبت
+   `passkeyPromptDismissedAt` + رویداد `auth.passkey.prompt.dismiss`).
+6. در این مرحله **هیچ پیامکی ارسال و هیچ WebAuthn شروع نمی‌شود.**
+
+### ۳-۲) فعال‌سازی (WebOTP-only، بدون ورود دستی کد)
+
+فقط پس از کلیک «فعال‌سازی کلید عبور» (در پاپ‌آپ یا در تنظیمات ← امنیت):
+
+1. کلاینت `browserSupportsWebAuthn()` و پشتیبانی `OTPCredential`/WebOTP را
+   بررسی می‌کند. در Safari آیفون یا مرورگر ناسازگار، پیام محدودیت صریح نمایش
+   داده می‌شود و **ثبت انجام نمی‌شود** (دکمه‌های «بعداً» و «تلاش دوباره»).
+2. کلاینت هم‌زمان `navigator.credentials.get({ otp: { transport: ["sms"] },
+   signal })` را شروع می‌کند و `POST /api/auth/passkey/register/request` را
+   می‌زند.
+3. سرور (با نشست معتبر):
+   - شمارهٔ تأییدشدهٔ **حساب** را (نه شمارهٔ ارسالی کلاینت) تعیین می‌کند.
+   - `attemptId` تصادفی و کد ۵ رقمی می‌سازد، هش HMAC را در Redis با کلید
+     `passkey:code:register:{userId}:{sid}:{attemptId}` (TTL کد) ذخیره می‌کند.
+   - پیامک را با هدف روشن و خط WebOTP می‌فرستد:
+     «کد افزودن کلید عبور به حساب شما: … . اگر درخواست نداده‌اید، کد را وارد
+     یا برای کسی ارسال نکنید.» + خط آخر `@domain #code`.
+   - در `OTP_DEV_MODE=true` (فقط توسعه) `devCode` برمی‌گرداند.
+4. کاربر اجازهٔ خواندن خودکار کد را در پنجرهٔ مرورگر می‌دهد؛ WebOTP کد را
+   برمی‌گرداند (بدون فیلد ورودی دستی).
+5. `POST /api/auth/passkey/register/options` با `{ attemptId, code }`:
+   - کد با اسکریپت Lua اتمی مصرف می‌شود (یک‌بارمصرف، سقف ۵ تلاش).
+   - `generateRegistrationOptions` با:
+     `residentKey: "required"`, `userVerification: "required"`,
+     `attestationType: "none"`, `userID` = `passkeyUserHandle` (ایجاد تصادفی
+     در صورت نبود)، `excludeCredentials` = همهٔ کلیدهای همان حساب.
+   - `grantId` و challenge در Redis ذخیره می‌شوند:
+     `passkey:grant:reg:{userId}:{sid}:{attemptId}` و
+     `passkey:challenge:register:{userId}:{sid}:{attemptId}`.
+6. کلاینت `startRegistration({ optionsJSON })` را اجرا می‌کند (بعد از تأیید
+   کد؛ مرورگر/سیستم‌عامل روش تأیید را انتخاب می‌کند و سایت نمی‌تواند اثر
+   انگشت/چهره را اجباری یا تضمین کند).
+7. `POST /api/auth/passkey/register/verify` با `{ attemptId, grantId, response }`:
+   - challenge و grant به‌صورت اتمی (`GETDEL`) مصرف می‌شوند.
+   - `verifyRegistrationResponse` با `expectedChallenge`, `expectedOrigin`,
+     `expectedRPID`, `requireUserVerification: true`.
+   - فقط پس از `verified` بودن، `PasskeyCredential` ذخیره می‌شود (چند کلید
+     مجاز؛ تعارض `P2002` → خطای عمومی).
+   - رویداد `auth.passkey.register` + اعلان امنیتی (اعلان درون‌برنامه‌ای و
+     در صورت فعال‌بودن SMS/ایمیل).
+8. پیام موفقیت **فقط پس از ذخیرهٔ موفق در سرور** نمایش داده می‌شود.
+
+**لغو/خطا:** بستن پنجره، لغو WebAuthn، نبود WebOTP یا خطای ثبت، نشست فعلی و
+ورود پیامکی را بدون تغییر باقی می‌گذارد. اگر WebOTP در دسترس نبود/لغو شد/زمان
+تمام شد، ثبت انجام نمی‌شود و «تلاش دوباره»/«بعداً» نمایش داده می‌شود.
+
+---
+
+## ۴) جریان ورود با Passkey
+
+1. دکمهٔ «ورود با کلید عبور» در صفحهٔ ورود (کنار ورود پیامکی). راهنمای متنی:
+   «کلید عبورتان روی گوشی است؟ در پنجرهٔ مرورگر، “استفاده از دستگاه دیگر” را
+   انتخاب کنید و QR را با گوشی اسکن کنید.»
+   و اگر کاربر هنوز کلید ندارد: «برای ساخت اولین کلید عبور، سایت را روی گوشی
+   سازگار باز کنید.»
+2. `POST /api/auth/passkey/login/options` (عمومی):
+   - `generateAuthenticationOptions({ rpID, allowCredentials: [], userVerification: "required" })`.
+   - challenge زیر کلید `passkey:challenge:login:{bindingId}` (TTL) ذخیره
+     می‌شود.
+   - کوکی bind مرورگر `sc_webauthn` (HttpOnly، `SameSite=Lax`،
+     `Path=/api/auth/passkey`) ست می‌شود تا challenge به همان مرورگر گره بخورد.
+3. کلاینت `startAuthentication({ optionsJSON })` را اجرا می‌کند. برای ورود
+   بین‌دستگاهی، کاربر در پنجرهٔ مرورگر «استفاده از دستگاه دیگر» را انتخاب و
+   QR را با گوشی دارای Passkey اسکن می‌کند (QR را مرورگر/سیستم‌عامل می‌سازد،
+   نه سایت؛ Passkey روی کامپیوتر کپی نمی‌شود).
+4. `POST /api/auth/passkey/login/verify` با `{ response }`:
+   - challenge با `GETDEL` اتمی مصرف می‌شود؛ `bindingId` از کوکی
+     `sc_webauthn` خوانده می‌شود (نبود/ناهماهنگی → خطای عمومی).
+   - credential با `credentialId` از DB پیدا می‌شود؛ فعال بودن حساب
+     (غیر `SUSPENDED` و بدون `deletedAt`) و تطابق `userHandle` پاسخ با
+     `User.passkeyUserHandle` مالک بررسی می‌شود.
+   - `verifyAuthenticationResponse` با `expectedChallenge`, `expectedOrigin`,
+     `expectedRPID`, `requireUserVerification: true`, `credential` (کلید عمومی،
+     شمارنده، transports).
+   - شمارنده **طبق خروجی کتابخانه** (`authenticationInfo.newCounter`) به‌روز
+     می‌شود؛ شرط دستی «بزرگ‌تر از صفر» وجود ندارد (شمارندهٔ صفر مجاز است).
+   - حساب از credential تأییدشده تعیین می‌شود، نه از شناسهٔ اعلامی کلاینت.
+   - نشست تازه از مسیر استاندارد `AuthService.issueSessionForUser` صادر و
+     کوکی‌های احراز هویت ست و کوکی `sc_webauthn` پاک می‌شود.
+   - رویداد `auth.passkey.login` ثبت می‌شود.
+5. خطای ورود همیشه پیام عمومی «ورود با کلید عبور ناموفق بود» است تا وجود
+   حساب/کلید افشا نشود.
+
+---
+
+## ۵) مدیریت و حذف کلید
+
+تنظیمات حساب ← امنیت (`/dashboard/profile#security`، آیتم ناوبری «امنیت»):
+
+- `GET /api/users/me/passkeys` — فهرست کلیدهای کاربر (نام، نوع دستگاه،
+  همگام‌سازی، transports، زمان ثبت و آخرین استفاده).
+- افزودن کلید: همان دیالوگ WebOTP-only.
+- حذف کلید: `POST /api/users/me/passkeys/:id/delete/request` کد پیامکی تازهٔ
+  مخصوص حذف می‌فرستد؛ `DELETE /api/users/me/passkeys/:id` با `{ attemptId, code }`
+  کد را اتمی مصرف و کلید را حذف می‌کند (`deleteMany` با شرط مالکیت).
+  رویداد `auth.passkey.delete` + اعلان امنیتی.
+- افزودن و حذف هر دو به کد پیامکی تازه (احراز هویت تازه) نیاز دارند و
+  از طریق کانال تأییدشدهٔ موجود (اعلان/SMS/ایمیل) به کاربر اطلاع داده می‌شود.
+- کارت تنظیمات صریحاً هشدار می‌دهد: «ورود با پیامک همچنان فعال است. تا زمانی
+  که پیامک به‌عنوان روش جایگزین باقی است، امنیت کل حساب به امنیت همان مسیر هم
+  وابسته است.»
+
+---
+
+## ۶) کنترل‌های امنیتی مشترک
+
+| کنترل | پیاده‌سازی |
+|---|---|
+| Challenge | تولید و نگهداری سمت سرور در Redis، کوتاه‌عمر، یک‌بارمصرف با `GETDEL`/Lua اتمی؛ در ثبت به `userId + sid + attemptId`، در ورود به کوکی `sc_webauthn` گره خورده. |
+| کد پیامکی ثبت/حذف | تازه، هدف‌دار، کوتاه‌عمر، یک‌بارمصرف، محدود به حساب + نشست + تلاش، هش HMAC با `OTP_PEPPER`، سقف ۵ تلاش، مصرف اتمی Lua. |
+| Origin / RP ID | از پیکربندی مورد اعتماد (`PASSKEY_ORIGINS` / `PASSKEY_RP_ID`)؛ هرگز از هدر درخواست. در production فقط HTTPS و RP ID معتبر. |
+| CSRF | میان‌افزار سراسری `security.middleware.ts` همهٔ متدهای غیر امن (از جمله مسیرهای Passkey) را با توکن `x-csrf-token` + بررسی `Origin` محافظت می‌کند. |
+| محدودیت نرخ | Redis `incr`/`expire` برای request/verify/login (به‌ازای کاربر و IP). |
+| پیام خطا | ورود: «ورود با کلید عبور ناموفق بود»؛ ثبت: «ثبت کلید عبور ناموفق بود»؛ بدون افشای وجود حساب/کلید. |
+| اندازهٔ پاسخ | سقف ۶۴KB برای پاسخ WebAuthn پیش از پردازش. |
+| نشست | صدور از مسیر استاندارد پروژه؛ `JwtStrategy` ابطال نشست را زنده بررسی می‌کند. |
+| لاگ/حریم خصوصی | کلید خصوصی/بیومتریک/پاسخ کامل WebAuthn ذخیره یا لاگ نمی‌شود؛ فقط نام خطا لاگ می‌شود. |
+| Audit | `auth.passkey.register`, `auth.passkey.login`, `auth.passkey.delete`, `auth.passkey.prompt.dismiss` در `audit-log.catalog.ts`. |
+
+---
+
+## ۷) کلیدهای Redis
+
+| کلید | کاربرد | TTL |
+|---|---|---|
+| `passkey:code:register:{userId}:{sid}:{attemptId}` | کد پیامکی افزودن کلید (هش + attempts) | `PASSKEY_CODE_TTL_SECONDS` |
+| `passkey:code:delete:{userId}:{sid}:{attemptId}` | کد پیامکی حذف کلید (هش + attempts + targetId) | `PASSKEY_CODE_TTL_SECONDS` |
+| `passkey:grant:reg:{userId}:{sid}:{attemptId}` | مجوز ثبت پس از تأیید کد | `PASSKEY_GRANT_TTL_SECONDS` |
+| `passkey:challenge:register:{userId}:{sid}:{attemptId}` | challenge ثبت + `grantId` | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `passkey:challenge:login:{bindingId}` | challenge ورود (مقید به کوکی `sc_webauthn`) | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `passkey:req:user:{userId}` / `passkey:req:ip:{ip}` | محدودیت نرخ درخواست | پنجره |
+| `passkey:verify:user:{userId}` / `passkey:verify:ip:{ip}` | محدودیت نرخ تأیید/حذف | پنجره |
+| `passkey:login:ip:{ip}` | محدودیت نرخ ورود | پنجره |
+
+---
+
+## ۸) اندپوینت‌ها
+
+| متد | مسیر | احراز هویت | کار |
+|---|---|---|---|
+| `POST` | `/api/auth/passkey/register/request` | JWT (نشست) | ارسال کد پیامکی مخصوص افزودن کلید |
+| `POST` | `/api/auth/passkey/register/options` | JWT (نشست) | مصرف کد + ساخت گزینه‌های ثبت + grant/challenge |
+| `POST` | `/api/auth/passkey/register/verify` | JWT (نشست) | اعتبارسنجی پاسخ ثبت + ذخیرهٔ کلید |
+| `POST` | `/api/auth/passkey/login/options` | عمومی | ساخت گزینه‌های ورود + کوکی bind |
+| `POST` | `/api/auth/passkey/login/verify` | عمومی (کوکی bind) | اعتبارسنجی ورود + صدور نشست |
+| `GET` | `/api/auth/passkey/prompt` | JWT | آیا پاپ‌آپ پیشنهاد نمایش داده شود |
+| `POST` | `/api/auth/passkey/prompt/seen` | JWT | ثبت دیده‌شدن پیشنهاد |
+| `POST` | `/api/auth/passkey/prompt/dismiss` | JWT | ثبت رد پیشنهاد |
+| `GET` | `/api/users/me/passkeys` | JWT | فهرست کلیدها |
+| `POST` | `/api/users/me/passkeys/:id/delete/request` | JWT | ارسال کد پیامکی حذف |
+| `DELETE` | `/api/users/me/passkeys/:id` | JWT | حذف کلید با کد تازه |
+
+---
+
+## ۹) نقشهٔ فایل‌ها
+
+**بک‌اند**
+- `apps/api/src/modules/auth/passkey.service.ts` — منطق کامل Passkey.
+- `apps/api/src/modules/auth/passkey.controller.ts` — اندپوینت‌های `/auth/passkey/*`.
+- `apps/api/src/modules/auth/passkeys.controller.ts` — اندپوینت‌های `/users/me/passkeys/*`.
+- `apps/api/src/modules/auth/dto/passkey-*.dto.ts` — DTOها.
+- `apps/api/src/modules/auth/passkey.service.spec.ts` — تست‌های واحد.
+- `apps/api/src/modules/auth/auth.controller.ts` — افزودن `passkeyPrompt` به پاسخ verify.
+- `apps/api/src/modules/auth/auth-cookies.service.ts` — کوکی `sc_webauthn`.
+- `apps/api/src/common/auth/auth.constants.ts` — `WEBAUTHN_COOKIE` و مسیر.
+- `apps/api/src/common/redis/redis.service.ts` — `getDel` و `eval` اتمی.
+- `apps/api/src/config/configuration.ts` — `PasskeyConfig` + اعتبارسنجی production.
+- `apps/api/src/modules/audit-log/audit-log.catalog.ts` — رویدادهای Passkey.
+- `apps/api/prisma/schema.prisma` — `PasskeyCredential` و فیلدهای `User`.
+
+**فرانت‌اند**
+- `apps/web/src/components/auth/passkey-activation-dialog.tsx` — دیالوگ WebOTP-only.
+- `apps/web/src/components/auth/passkey-prompt-gate.tsx` — پاپ‌آپ پس از ورود پیامکی.
+- `apps/web/src/components/auth/otp-auth.tsx` — دکمهٔ «ورود با کلید عبور» + راهنمای QR.
+- `apps/web/src/components/dashboard/passkeys-card.tsx` — مدیریت کلیدها در امنیت.
+- `apps/web/src/app/dashboard/profile/page.tsx` — بخش `#security`.
+- `apps/web/src/components/layout/panel-layout.tsx` — مانت `PasskeyPromptGate`.
+- `apps/web/src/components/layout/panel-nav.tsx` — آیتم «امنیت».
+- `apps/web/src/lib/api.ts` — تایپ `PasskeyData`.
+
+---
+
+## ۱۰) تست و وضعیت تحویل
+
+### تست‌های خودکار (سبز)
+
+`apps/api/src/modules/auth/passkey.service.spec.ts` (۲۴ تست) و
+`apps/api/src/config/configuration.spec.ts` پوشش می‌دهند:
+
+- پیشنهاد فقط برای حساب بدون Passkey و ندیده/ردنشده؛ ثبت رد + audit.
+- ارسال کد هدف‌دار با خط WebOTP و گره‌خوردن به نشست؛ حالت dev.
+- رد کد متعلق به نشست دیگر.
+- تولید گزینه‌های `residentKey: required` + `userVerification: required` +
+  `attestationType: none` + `excludeCredentials` + ذخیرهٔ grant/challenge.
+- رد challenge تکراری/منقضی و grant ناهماهنگ.
+- اعتبارسنجی با origin/RP مورد اعتماد و `requireUserVerification: true` +
+  ذخیرهٔ کلید.
+- رد پاسخ تأییدنشده (نبود UV / origin اشتباه) و credential تکراری.
+- ورود با `allowCredentials: []` + `userVerification: required`؛ پذیرش
+  شمارندهٔ صفر و به‌روزرسانی از خروجی کتابخانه.
+- رد credential حذف‌شده، userHandle ناهماهنگ، challenge تکراری/بدون binding،
+  و assertion تأییدنشده.
+- حذف با کد تازهٔ گره‌خورده به Passkey و رد کد متعلق به کلید دیگر.
+- اعتبارسنجی پیکربندی production (HTTPS، پوشش RP ID، رد localhost).
+
+اجرا: `npm test` → ۱۶۰ تست سبز؛ `npm run lint` و `npm run build` سبز.
+
+### تست دستگاه واقعی — **انجام نشده**
+
+- **Safari آیفون واقعی:** انجام نشده (دستگاه در دسترس نبود).
+- **Chrome اندروید واقعی:** انجام نشده (دستگاه در دسترس نبود).
+- **ورود بین‌دستگاهی با QR (کامپیوتر بدون Passkey + گوشی دارای Passkey):**
+  انجام نشده.
+
+این موارد باید پیش از اعلام عمومی روی دستگاه واقعی بررسی شوند.
+
+---
+
+## ۱۱) استقرار و Migration
+
+- مخزن **پوشهٔ migration ندارد**؛ اسکیمای Prisma در شروع کانتینر API با
+  `npx prisma db push` اعمال می‌شود (`apps/api/Dockerfile`). تغییرات
+  `PasskeyCredential` و فیلدهای `User` با همان `db push` اعمال می‌شوند.
+- متغیرهای `PASSKEY_*` باید در `.env` پروداکشن ست شوند (پیش‌فرض‌های
+  `docker-compose.prod.yml` برای `shomalicard.ir` آماده است).
+- برای ارسال پیامک Passkey یا `SMS_SEND_URL` (متن آزاد) باید فعال باشد یا
+  `MELIPAYAMAK_SHARED_URL` + `PASSKEY_SMS_BODY_ID` ست شود؛ وگرنه درخواست کد
+  با `503` («سرویس ارسال پیامک در دسترس نیست») رد می‌شود.
+- HTTPS در محیط واقعی الزامی است (WebAuthn و WebOTP فقط در secure context).
+
+---
+
+## ۱۲) محدودیت‌ها و ریسک‌های شناخته‌شده
+
+- **وابستگی به SMS:** تا وقتی ورود پیامکی جایگزین است، امنیت کل حساب به امنیت
+  همان مسیر (SIM-swap/OTP) وابسته است. حذف SMS یک تصمیم محصولی جداگانه است.
+- **Safari آیفون:** ثبت خودکار WebOTP پشتیبانی نمی‌شود؛ ثبت روی Safari فعال
+  نیست. اگر فعال‌سازی روی آیفون الزامی شود، باید روش تأیید دیگری (مثلاً کد
+  دستی در فرم مخصوص) انتخاب شود.
+- **WebOTP ثابت نمی‌کند** Passkey روی گوشی صاحب سیم‌کارت ذخیره شده است؛ کنترل
+  سمت سرور همان کد تازهٔ مخصوص عملیات + مجوز یک‌بارمصرف است.
+- **QR ورود ≠ QR ثبت:** QR استاندارد ورود فقط با کلیدی کار می‌کند که از قبل
+  روی گوشی در دسترس است؛ جایگزین تأیید پیامکیِ ثبت نیست.

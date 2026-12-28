@@ -108,6 +108,24 @@ export interface PaypingConfig {
   };
 }
 
+export interface PasskeyConfig {
+  rpId: string;
+  rpName: string;
+  origins: string[];
+  webOtpDomain: string;
+  smsBodyId: string;
+  deleteSmsBodyId: string;
+  challengeTtlSeconds: number;
+  codeTtlSeconds: number;
+  grantTtlSeconds: number;
+  rateLimit: {
+    requestLimit: number;
+    verifyLimit: number;
+    loginLimit: number;
+    windowSeconds: number;
+  };
+}
+
 export interface AppConfig {
   nodeEnv: string;
   port: number;
@@ -130,6 +148,7 @@ export interface AppConfig {
       windowSeconds: number;
     };
   };
+  passkey: PasskeyConfig;
   minio: MinioConfig;
   sms: SmsConfig;
   ai: AiConfig;
@@ -193,6 +212,107 @@ function resolveOtpDevMode(): boolean {
   return requested || !isProduction();
 }
 
+function parseOrigins(value: string): string[] {
+  return value
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+}
+
+function deriveRpIdFromOrigins(origins: string[]): string {
+  for (const origin of origins) {
+    try {
+      const hostname = new URL(origin).hostname.toLowerCase();
+      if (!hostname) {
+        continue;
+      }
+      return hostname.startsWith("www.") ? hostname.slice(4) : hostname;
+    } catch {
+      continue;
+    }
+  }
+  return "localhost";
+}
+
+function resolvePasskeyConfig(appOrigins: string[]): PasskeyConfig {
+  const configuredOrigins = process.env.PASSKEY_ORIGINS?.trim()
+    ? parseOrigins(process.env.PASSKEY_ORIGINS)
+    : appOrigins;
+  const origins = configuredOrigins.length > 0 ? configuredOrigins : ["http://localhost:3000"];
+  const rpId = (process.env.PASSKEY_RP_ID?.trim() || deriveRpIdFromOrigins(origins)).toLowerCase();
+  const rpName = process.env.PASSKEY_RP_NAME?.trim() || "شمالی‌کارت";
+  const webOtpDomain = (process.env.PASSKEY_WEBOTP_DOMAIN?.trim() || rpId).toLowerCase();
+
+  if (isProduction()) {
+    for (const origin of origins) {
+      let parsed: URL;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        throw new Error(`PASSKEY_ORIGINS contains an invalid origin: ${origin}`);
+      }
+      if (parsed.protocol !== "https:") {
+        throw new Error(
+          `PASSKEY_ORIGINS must use https when NODE_ENV=production (got ${origin})`,
+        );
+      }
+      const hostname = parsed.hostname.toLowerCase();
+      if (hostname !== rpId && !hostname.endsWith(`.${rpId}`)) {
+        throw new Error(
+          `PASSKEY_RP_ID (${rpId}) does not cover origin host ${hostname}`,
+        );
+      }
+    }
+    if (rpId === "localhost" || rpId === "127.0.0.1") {
+      throw new Error(
+        "PASSKEY_RP_ID must be a real domain when NODE_ENV=production",
+      );
+    }
+  }
+
+  return {
+    rpId,
+    rpName,
+    origins,
+    webOtpDomain,
+    smsBodyId: process.env.PASSKEY_SMS_BODY_ID?.trim() ?? "",
+    deleteSmsBodyId:
+      process.env.PASSKEY_DELETE_SMS_BODY_ID?.trim() ??
+      process.env.PASSKEY_SMS_BODY_ID?.trim() ??
+      "",
+    challengeTtlSeconds: Number.parseInt(
+      process.env.PASSKEY_CHALLENGE_TTL_SECONDS ?? "300",
+      10,
+    ),
+    codeTtlSeconds: Number.parseInt(
+      process.env.PASSKEY_CODE_TTL_SECONDS ?? "120",
+      10,
+    ),
+    grantTtlSeconds: Number.parseInt(
+      process.env.PASSKEY_GRANT_TTL_SECONDS ?? "300",
+      10,
+    ),
+    rateLimit: {
+      requestLimit: Number.parseInt(
+        process.env.PASSKEY_REQUEST_LIMIT ?? "5",
+        10,
+      ),
+      verifyLimit: Number.parseInt(
+        process.env.PASSKEY_VERIFY_LIMIT ?? "10",
+        10,
+      ),
+      loginLimit: Number.parseInt(
+        process.env.PASSKEY_LOGIN_LIMIT ?? "20",
+        10,
+      ),
+      windowSeconds: Number.parseInt(
+        process.env.PASSKEY_RATE_WINDOW_SECONDS ?? "600",
+        10,
+      ),
+    },
+  };
+}
+
 export default (): AppConfig => {
   const jwtSecret =
     process.env.JWT_ACCESS_SECRET?.trim() ||
@@ -203,6 +323,10 @@ export default (): AppConfig => {
     process.env.BALE_API_SHOMALICARDBOT ??
     "";
   const baleBotId = process.env.BALE_BOT_ID ?? process.env.BOT_ID ?? "";
+  const appOrigins = parseOrigins(
+    process.env.APP_ORIGIN ??
+      "http://localhost:3000,http://localhost,http://127.0.0.1:3000,http://127.0.0.1",
+  );
   return {
     nodeEnv: process.env.NODE_ENV ?? "development",
     port: Number.parseInt(process.env.API_PORT ?? "4000", 10),
@@ -228,13 +352,7 @@ export default (): AppConfig => {
       ),
       cookieSecure: process.env.AUTH_COOKIE_SECURE === "true",
       cookieDomain: process.env.AUTH_COOKIE_DOMAIN || undefined,
-      appOrigins: (
-        process.env.APP_ORIGIN ??
-        "http://localhost:3000,http://localhost,http://127.0.0.1:3000,http://127.0.0.1"
-      )
-        .split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean),
+      appOrigins,
       otpPepper: secretOrFallback("OTP_PEPPER", jwtSecret),
       otpRate: {
         requestPhoneLimit: Number.parseInt(
@@ -255,6 +373,7 @@ export default (): AppConfig => {
         ),
       },
     },
+    passkey: resolvePasskeyConfig(appOrigins),
     minio: {
       endPoint: process.env.MINIO_ENDPOINT ?? "localhost",
       port: Number.parseInt(process.env.MINIO_PORT ?? "9000", 10),
