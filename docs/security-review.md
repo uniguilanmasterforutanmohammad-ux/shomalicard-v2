@@ -131,10 +131,11 @@ OWASP توصیه‌شده در انتهای سند است و یافته‌ها �
 - **اصلاح**: افزودن CSP در Nginx برای HTML با سیاست کارا (شامل
   `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, و allowlist
   میزبان‌های لازم مثل `static.neshan.org` و کاشی‌های نقشه).
-- **کاهش ریسک**: مهاجرت تدریجی به nonce-based CSP در Next.
-- **نکتهٔ مثبت کاذب**: Next 16 برای bootstrap/RSC و اسکریپت تم نیاز به
-  `'unsafe-inline'` دارد مگر nonce؛ لذا فعلاً `'unsafe-inline'` در `script-src`
-  پذیرفته می‌شود.
+- **کاهش ریسک**: CSP مبتنی بر nonce در `apps/web/src/proxy.ts` پیاده شد
+  (`script-src`/`style-src` بدون `'unsafe-inline'`).
+- **وضعیت فعلی**: Next 16 nonce را به اسکریپت‌های فریم‌ورک می‌دهد و اسکریپت
+  تم/JSON-LD هم `nonce={nonce}` می‌گیرند؛ چون nonce رندر پویا می‌خواهد، همهٔ
+  مسیرها پویا هستند.
 
 ---
 

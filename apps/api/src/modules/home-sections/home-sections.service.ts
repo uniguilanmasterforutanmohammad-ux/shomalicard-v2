@@ -19,24 +19,14 @@ const homeBusinessCardSelect = {
   slug: true,
   publicCode: true,
   name: true,
-  managerName: true,
-  description: true,
   logoUrl: true,
   coverUrl: true,
-  phone: true,
-  phones: true,
-  address: true,
-  status: true,
   isVerified: true,
-  licenseVerifiedAt: true,
-  ratingAverage: true,
-  reviewCount: true,
-  createdAt: true,
-  category: { select: { id: true, name: true, slug: true, icon: true } },
+  category: { select: { id: true, name: true, slug: true } },
   city: { select: { id: true, name: true, slug: true } },
 } as const;
 
-type HomeBusinessCard = Prisma.BusinessGetPayload<{
+export type HomeBusinessCard = Prisma.BusinessGetPayload<{
   select: typeof homeBusinessCardSelect;
 }>;
 
@@ -49,12 +39,12 @@ export interface HomeBoostInfo {
   placement: string;
 }
 
-type HomeSectionItem = HomeBusinessCard & {
+export type HomeSectionItem = HomeBusinessCard & {
   boost?: HomeBoostInfo | null;
   adPlacement?: "top" | "in-list" | null;
 };
 
-interface PublicHomeSection {
+export interface PublicHomeSection {
   key: string;
   title: string;
   subtitle: string | null;
@@ -135,8 +125,20 @@ const DEFAULT_HOME_SECTIONS = [
   },
 ] as const;
 
+// Short-lived in-memory cache for the public homepage payload. The homepage is
+// the busiest public surface and `getPublicSections` runs several queries per
+// call; a 30s TTL keeps TTFB low without making admin edits feel stale (admin
+// updates invalidate the cache immediately).
+const PUBLIC_SECTIONS_CACHE_TTL_MS = 30_000;
+
 @Injectable()
 export class HomeSectionsService implements OnModuleInit {
+  private defaultsEnsured = false;
+  private publicCache: {
+    data: PublicHomeSection[];
+    expiresAt: number;
+  } | null = null;
+
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit() {
@@ -144,6 +146,9 @@ export class HomeSectionsService implements OnModuleInit {
   }
 
   async getPublicSections() {
+    if (this.publicCache && this.publicCache.expiresAt > Date.now()) {
+      return this.publicCache.data;
+    }
     await this.ensureDefaultSettings();
     const now = new Date();
     const [settings, featuredPackage] = await Promise.all([
@@ -165,13 +170,18 @@ export class HomeSectionsService implements OnModuleInit {
       new Set(sections.flatMap((section) => section.items.map((item) => item.id))),
     );
     const boostMap = await this.getActiveBoostMap(businessIds, now);
-    return sections.map((section) => ({
+    const result = sections.map((section) => ({
       ...section,
       items: section.items.map((item) => ({
         ...item,
         boost: item.boost ?? boostMap.get(item.id) ?? null,
       })),
     }));
+    this.publicCache = {
+      data: result,
+      expiresAt: Date.now() + PUBLIC_SECTIONS_CACHE_TTL_MS,
+    };
+    return result;
   }
 
   async getAdminSections() {
@@ -258,11 +268,15 @@ export class HomeSectionsService implements OnModuleInit {
       });
     }
 
+    this.publicCache = null;
     const sections = await this.getAdminSections();
     return sections.find((section) => section.key === key) ?? null;
   }
 
   private async ensureDefaultSettings() {
+    if (this.defaultsEnsured) {
+      return;
+    }
     const existingKeys = new Set(
       (
         await this.prisma.homeSectionSetting
@@ -291,6 +305,7 @@ export class HomeSectionsService implements OnModuleInit {
         })
         .catch(() => undefined);
     }
+    this.defaultsEnsured = true;
   }
 
   private async buildPublicSection(

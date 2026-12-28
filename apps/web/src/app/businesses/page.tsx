@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { BusinessDirectory } from "@/components/business/business-directory";
 import { Container } from "@/components/layout/container";
 import { DirectoryFooter } from "@/components/layout/directory-footer";
@@ -9,7 +10,7 @@ import {
   buildItemListJsonLd,
   businessPath,
 } from "@/lib/seo";
-import { serverGet } from "@/lib/server-api";
+import { serverGet, serverGetPublic } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
 import { jsonLdScript } from "@/lib/json-ld";
 
@@ -30,9 +31,9 @@ export async function generateMetadata({
   const params = await searchParams;
   const [categories, cities] = await Promise.all([
     params.category
-      ? serverGet<CategoryData[]>("/categories")
+      ? serverGetPublic<CategoryData[]>("/categories")
       : Promise.resolve(null),
-    params.city ? serverGet<CityData[]>("/cities") : Promise.resolve(null),
+    params.city ? serverGetPublic<CityData[]>("/cities") : Promise.resolve(null),
   ]);
   const cityName = cities?.find((item) => item.slug === params.city)?.name;
   const categoryName = categories?.find(
@@ -89,9 +90,10 @@ export default async function BusinessesPage({
   }>;
 }) {
   const params = await searchParams;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const [categories, cities] = await Promise.all([
-    serverGet<CategoryData[]>("/categories"),
-    serverGet<CityData[]>("/cities"),
+    serverGetPublic<CategoryData[]>("/categories"),
+    serverGetPublic<CityData[]>("/cities"),
   ]);
 
   const query = new URLSearchParams({ page: "1", pageSize: "10" });
@@ -128,10 +130,12 @@ export default async function BusinessesPage({
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: jsonLdScript(itemListJsonLd) }}
         />
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: jsonLdScript(breadcrumbJsonLd),
           }}

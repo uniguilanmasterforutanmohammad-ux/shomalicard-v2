@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { FeedClient } from "@/components/posts/feed-client";
@@ -40,6 +41,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FeedPage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const [feed, businesses] = await Promise.all([
     serverGet<FeedPostsResponse>("/feed/posts?tab=all&page=1&pageSize=10"),
     serverGet<Paginated<BusinessCardData>>("/businesses?page=1&pageSize=5"),
@@ -69,10 +71,12 @@ export default async function FeedPage() {
       <main className="flex-1">
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: jsonLdScript(itemListJsonLd) }}
         />
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: jsonLdScript(breadcrumbJsonLd),
           }}

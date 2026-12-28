@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { BackToListButton } from "@/components/business/back-to-list-button";
 import { BusinessProfileCard } from "@/components/business/business-profile-card";
 import { BusinessReviews } from "@/components/business/business-reviews";
@@ -63,6 +64,7 @@ export default async function BusinessDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const business = await serverGet<BusinessDetailData>(
     `/businesses/${slug}?view=business`,
   );
@@ -91,12 +93,14 @@ export default async function BusinessDetailPage({
         <Container className="py-8">
           <script
             type="application/ld+json"
+            nonce={nonce}
             dangerouslySetInnerHTML={{
               __html: jsonLdScript(businessJsonLd),
             }}
           />
           <script
             type="application/ld+json"
+            nonce={nonce}
             dangerouslySetInnerHTML={{
               __html: jsonLdScript(breadcrumbJsonLd),
             }}

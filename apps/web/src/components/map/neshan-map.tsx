@@ -30,16 +30,10 @@ export interface MapPoint {
 const DEFAULT_CENTER: [number, number] = [37.2808, 49.5832];
 
 function pinHtml(accent: boolean, large = false): string {
-  const box = large ? 26 : 20;
-  const dot = large ? 9 : 7;
-  const color = accent ? "var(--brand)" : "#334155";
-  return [
-    `<span style="display:flex;align-items:center;justify-content:center;`,
-    `width:${box}px;height:${box}px;border-radius:9999px;background:${color};`,
-    `border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">`,
-    `<span style="width:${dot}px;height:${dot}px;border-radius:9999px;background:#fff"></span>`,
-    `</span>`,
-  ].join("");
+  const classes = ["neshan-pin"];
+  if (accent) classes.push("neshan-pin--accent");
+  if (large) classes.push("neshan-pin--large");
+  return `<span class="${classes.join(" ")}"><span class="neshan-pin__dot"></span></span>`;
 }
 
 export function NeshanMap({

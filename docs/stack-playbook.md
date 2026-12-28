@@ -189,6 +189,10 @@ modules/<domain>/
   (`app.disable("x-powered-by")`) و Next.js (`poweredByHeader: false`) خاموش و
   در Nginx با `proxy_hide_header X-Powered-By` هم پنهان کنید؛ `server_tokens off`
   نسخهٔ Nginx را پنهان می‌کند.
+- CSP برای HTML: در Next.js App Router از CSP مبتنی بر nonce استفاده کنید
+  (`apps/web/src/proxy.ts`؛ `script-src 'self' 'nonce-…' 'strict-dynamic'`،
+  بدون `'unsafe-inline'`) و هدر CSP را در Nginx ست نکنید تا دو سیاست تداخل
+  نکنند. توجه: nonce رندر پویا می‌خواهد (صفحه‌های استاتیک nonce نمی‌گیرند).
 - CSRF double-submit: کوکی `sc_csrf` (غیر HttpOnly) + هدر `x-csrf-token` برای
   همهٔ متدهای تغییردهنده.
 - Origin allowlist: اگر `Origin` ارسال شد و در `APP_ORIGIN` نبود → `403`.

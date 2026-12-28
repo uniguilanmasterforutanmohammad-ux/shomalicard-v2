@@ -70,8 +70,8 @@ retire.js، `npm audit`) و علاوه بر آن، کنترل‌های لبه م
 
 | یافته | شدت ZAP | دلیل پذیرش |
 | --- | --- | --- |
-| `CSP: script-src 'unsafe-inline'` | متوسط | نکست بوت‌استرپ/RSC را inline می‌فرستد؛ مهاجرت به nonce در برنامهٔ دورهٔ فصلی (بخش ۸ سند هاردنینگ). |
-| `CSP: style-src 'unsafe-inline'` | متوسط | استایل‌های inline نکست/تم؛ با nonce هم‌زمان بررسی می‌شود. |
+| `CSP: script-src 'unsafe-inline'` | متوسط | ✔ رفع‌شده: CSP مبتنی بر nonce در `apps/web/src/proxy.ts`؛ `'unsafe-inline'` حذف شد. |
+| `CSP: style-src 'unsafe-inline'` | متوسط | ✔ رفع‌شده: `style-src` بدون `'unsafe-inline'`؛ استایل inline نشانگرهای نقشه به کلاس CSS منتقل شد. |
 | `CSP: Wildcard Directive` | متوسط | `img-src`/`connect-src` شامل `https:` برای کاشی‌های نقشه و تصاویر میزبان‌های متعدد؛ محدودسازی پس از شناسایی کامل میزبان‌ها. |
 | `Cookie No HttpOnly Flag` (`sc_csrf`) | پایین | توکن CSRF باید توسط JS خوانده شود (double-submit عمدی و مستند در `docs/auth-security.md`)؛ کوکی‌های نشست `HttpOnly`. |
 | `Big Redirect Detected` (`/register`→`/login`) | پایین | ریدایرکت استاندارد بدون افشای داده‌ی حساس. |
@@ -169,17 +169,20 @@ ssh root@95.38.186.227 'fail2ban-client status sshd; sshd -T | grep -E "permitro
 
 | یافته | شدت | تصمیم |
 | --- | --- | --- |
-| `CSP: unsafe-inline` | هشدار | پذیرفته (SEC-03): Next.js بوت‌استرپ/RSC/تم را inline می‌فرستد؛ مهاجرت به nonce در برنامهٔ فصلی. |
+| `CSP: unsafe-inline` | هشدار | ✔ رفع‌شده: CSP مبتنی بر nonce در `apps/web/src/proxy.ts` (بدون `'unsafe-inline'`). |
 | `Cross-Origin-Opener-Policy` غایب | قرمز | ✔ اصلاح‌شده: `same-origin` در `infra/nginx/locations.inc` (بلوک HTML). |
 | `/.well-known/security.txt` غایب | قرمز | ✔ اصلاح‌شده: `infra/nginx/security.txt` + `location = /.well-known/security.txt`. |
 | `og:image` ناقص | هشدار | ✔ اصلاح‌شده: `apps/web/public/og-image.png` (۱۲۰۰×۶۳۰) + `openGraph.images`/`twitter.images` در `apps/web/src/app/layout.tsx`. |
 | اسکریپت مسدودکنندهٔ رندر (`/_next/static/chunks/*.js`) | قرمز | کاذب: `noModule` (پلی‌فیل مرورگرهای قدیمی)؛ مرورگرهای مدرن اجرا نمی‌کنند. |
 | تصاویر بدون `width/height` | قرمز | ✔ اصلاح‌شده: همهٔ `<img>`های `apps/web/src` ابعاد گرفتند. |
 | تصاویر بدون `loading=lazy` | قرمز | ✔ اصلاح‌شده: تصاویر فهرست/کارت `loading="lazy" decoding="async"`؛ پیش‌نمایش‌های آپلود eager. |
-| TTFB ۱۵۹۱ms / HTML ۱۰۴KB / JS ۴۴۵KB | هشدار | پذیرفته (پیگیری پرفورمنس): صفحهٔ اصلی پویا؛ کش CDN/بهینه‌سازی کوئری در برنامهٔ بعدی. |
+| TTFB ۱۵۹۱ms | هشدار | ✔ بهبود: `serverGetPublic` (کش Data Cache ۶۰ث) + کش درون‌حافظه‌ای ۳۰ث در `HomeSectionsService`. |
+| HTML ۱۰۴KB | هشدار | ✔ بهبود: محدودکردن `homeBusinessCardSelect` به فیلدهای کارت صفحهٔ اصلی. |
+| JS ۴۴۵KB | هشدار | ◻ جزئی: `SupportWidget` با `next/dynamic` جدا شد؛ بخش عمده فریم‌ورک (react-dom/next) است. |
 
 ```bash
 curl -sI https://shomalicard.ir/ | grep -Ei "cross-origin-opener|cross-origin-resource"
 curl -s  https://shomalicard.ir/.well-known/security.txt
 curl -s  https://shomalicard.ir/ | grep -Eo '<meta property="og:image"[^>]*>'
+curl -sI https://shomalicard.ir/ | grep -i content-security-policy   # باید nonce داشته باشد و unsafe-inline نداشته باشد
 ```

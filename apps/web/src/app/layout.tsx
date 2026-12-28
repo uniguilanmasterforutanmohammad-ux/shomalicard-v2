@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Vazirmatn } from "next/font/google";
-import { SupportWidget } from "@/components/support/support-widget";
+import { headers } from "next/headers";
+import { SupportWidgetLazy } from "@/components/support/support-widget-lazy";
 import { ThemeProvider } from "@/lib/theme";
 import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site";
 import "./globals.css";
@@ -67,9 +68,10 @@ const themeScript = `
 (function(){try{var t=localStorage.getItem('theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(!t&&d)){document.documentElement.classList.add('dark');}}catch(e){}})();
 `;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="fa"
@@ -78,7 +80,7 @@ export default function RootLayout({
       className={vazirmatn.variable}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link
           rel="alternate"
           type="text/plain"
@@ -89,7 +91,7 @@ export default function RootLayout({
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider>
           {children}
-          <SupportWidget />
+          <SupportWidgetLazy />
         </ThemeProvider>
       </body>
     </html>

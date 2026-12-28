@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -70,6 +71,7 @@ export default async function PostDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const post = await serverGet<BusinessPostData>(
     `/posts/${encodeURIComponent(id)}`,
   );
@@ -96,10 +98,12 @@ export default async function PostDetailPage({
         <Container className="max-w-2xl py-6">
           <script
             type="application/ld+json"
+            nonce={nonce}
             dangerouslySetInnerHTML={{ __html: jsonLdScript(postJsonLd) }}
           />
           <script
             type="application/ld+json"
+            nonce={nonce}
             dangerouslySetInnerHTML={{
               __html: jsonLdScript(breadcrumbJsonLd),
             }}

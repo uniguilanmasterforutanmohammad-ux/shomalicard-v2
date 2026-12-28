@@ -88,10 +88,16 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
   `infra/nginx/security.txt` (فیلدهای `Contact`/`Expires`/`Preferred-Languages`/
   `Canonical`) سرو می‌شود؛ لوکیشن `location = /.well-known/security.txt` در
   `infra/nginx/locations.inc` (alias به `/etc/nginx/conf.d/security.txt`).
-- **CSP**: `default-src 'self'`، `base-uri 'self'`، `object-src 'none'`،
-  `frame-ancestors 'none'`، `form-action 'self'`، اسکریپت/استایل با
-  `'unsafe-inline'` (بوت‌استرپ/RSC نکست) و allowlist `static.neshan.org`؛
-  `img-src` شامل `data: blob: https:` و `worker-src 'self' blob:`.
+- **CSP (nonce-based، بدون `'unsafe-inline'`)**: در `apps/web/src/proxy.ts`
+  برای هر درخواست یک nonce تازه تولید و هدر `Content-Security-Policy` ست
+  می‌شود (`script-src 'self' 'nonce-…' 'strict-dynamic' https://static.neshan.org`،
+  `style-src 'self' 'nonce-…' https://static.neshan.org`، `object-src 'none'`،
+  `base-uri 'self'`، `frame-ancestors 'none'`، `form-action 'self'`،
+  `img-src 'self' data: blob: https:`، `worker-src 'self' blob:`). نکست خودش
+  nonce را به اسکریپت‌های فریم‌ورک می‌دهد؛ اسکریپت تم (`layout.tsx`) و
+  JSON-LDها هم `nonce={nonce}` می‌گیرند. چون nonce نیازمند رندر پویا است، همهٔ
+  مسیرها پویا شدند (trade-off مستند در Next.js CSP guide). `location /` در
+  nginx دیگر CSP ست نمی‌کند (دو هدر CSP هم‌زمان یکدیگر را قطع می‌کنند).
   باثبات: در پاسخ زنده‌ی `https://shomalicard.ir/` دیده می‌شود.
 - **لایه‌بندی XSS**: پذیرش هر محتوای کاربر در DOM ممنوع است؛ تنها منبعِ
   `dangerouslySetInnerHTML` تگ‌های JSON-LD است که با
@@ -390,8 +396,8 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 
 | یافته‌ی ZAP | شدت | تصمیم |
 | --- | --- | --- |
-| `CSP: script-src 'unsafe-inline'` | متوسط | پذیرفته: نکست بوت‌استرپ/RSC را inline می‌فرستد؛ مهاجرت به nonce در بخش ۸ (فصلی) برنامه‌ریزی شده. |
-| `CSP: style-src 'unsafe-inline'` | متوسط | پذیرفته: استایل‌های inline نکست/تم؛ به‌همراه nonce بررسی می‌شود. |
+| `CSP: script-src 'unsafe-inline'` | متوسط | ✔ رفع‌شده: CSP مبتنی بر nonce در `apps/web/src/proxy.ts`؛ `'unsafe-inline'` حذف شد. |
+| `CSP: style-src 'unsafe-inline'` | متوسط | ✔ رفع‌شده: `style-src` بدون `'unsafe-inline'`؛ استایل‌های inline نقشه به کلاس CSS منتقل شدند. |
 | `CSP: Wildcard Directive` (`img-src`/`connect-src` شامل `https:`) | متوسط | پذیرفته: کاشی‌های نقشه و منابع تصویری می‌توانند میزبان‌های متعدد باشند؛ محدودسازی پس از شناسایی کامل میزبان‌ها. |
 | `Cookie No HttpOnly Flag` (کوکی `sc_csrf`) | پایین | طرّاحی عمدی: توکن CSRF باید توسط JS خوانده شود (double-submit)؛ کوکی‌های نشست (`sc_access`/`sc_refresh`) `HttpOnly`اند. |
 | `Big Redirect`/`Content-Type Missing` روی `307/308` و مسیرهای دایرکتوری | اطلاعی | غیرمسئله: پاسخ بدون بدنه، هدر نوع لازم ندارد. |
@@ -464,7 +470,7 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 
 | ابزار (نسخه) | دامنه | نتیجه |
 | --- | --- | --- |
-| **OWASP ZAP** (2.17.1؛ spider + passive + active scan) | `https://shomalicard.ir` | ۰ یافته‌ی بالا؛ ۳ یافته‌ی متوسط CSP (`unsafe-inline`/wildcard) و چند یافته‌ی پایین/اطلاعی. تنها مورد قابل‌اقدام (هدرهای `/_next/static/*`) با SEC-22 اصلاح شد؛ بقیه پذیرفته (جدول بالای بخش ۷). |
+| **OWASP ZAP** (2.17.1؛ spider + passive + active scan) | `https://shomalicard.ir` | ۰ یافته‌ی بالا؛ ۳ یافته‌ی متوسط CSP (`unsafe-inline`/wildcard) و چند یافته‌ی پایین/اطلاعی. هدرهای `/_next/static/*` با SEC-22 و `unsafe-inline` با CSP مبتنی بر nonce رفع شد؛ wildcard پذیرفته (جدول بالای بخش ۷). |
 | **nuclei** (3.11.1 + ۳۹۱۸ تمپلیت، ۱۰٬۰۶۸ درخواست) | سایت زنده | **۰ یافته**؛ ۵۵ خطا همه ۴۲۹ (نتیجه‌ی مطلوب محدودیت نرخ خودمان) |
 | **testssl.sh** (v3.2) | لبه‌ی CDN (`185.143.23x.235`) | TLS 1.2/1.3 فقط، HSTS ۳۶۵روزه + includeSubDomains، HTTP/2، گواهی ECDSA P-256؛ ۱ یافته‌ی متوسط (BREACH) و ۱۲ یافته‌ی پایین (سیفرهای CBC)؛ بدون critical/high |
 | **testssl.sh** | اوریجین `95.38.186.227:443` | TLS 1.2/1.3 (تنظیم خودمان)، بدون پروتکل منسوخ |
@@ -480,14 +486,16 @@ city-electric، taranom، netdata، استک قدیمی shomalicard). هر تغ�
 
 | یافته | شدت | تصمیم |
 | --- | --- | --- |
-| `CSP: unsafe-inline` | هشدار | پذیرفته (همان SEC-03): Next.js بوت‌استرپ/RSC و اسکریپت تم را inline می‌فرستد؛ مهاجرت به nonce در برنامهٔ فصلی. |
+| `CSP: unsafe-inline` | هشدار | ✔ رفع‌شده: CSP مبتنی بر nonce در `apps/web/src/proxy.ts` (بدون `'unsafe-inline'` در `script-src`/`style-src`). |
 | `Cross-Origin-Opener-Policy` غایب | قرمز | ✔ اصلاح‌شده: `same-origin` در `location /` (بلوک HTML). |
 | `/.well-known/security.txt` غایب | قرمز | ✔ اصلاح‌شده: `infra/nginx/security.txt` + لوکیشن nginx. |
 | `og:image` ناقص | هشدار | ✔ اصلاح‌شده: `apps/web/public/og-image.png` (۱۲۰۰×۶۳۰) + `openGraph.images`/`twitter.images` در `layout.tsx`. |
 | اسکریپت مسدودکنندهٔ رندر (`/_next/static/chunks/*.js`) | قرمز | کاذب: اسکریپت تگ‌دار `noModule` (پلی‌فیل مرورگرهای قدیمی) است و مرورگرهای مدرن آن را بارگذاری/اجرا نمی‌کنند. |
 | تصاویر بدون `width/height` | قرمز | ✔ اصلاح‌شده: همهٔ `<img>`های `apps/web/src` ابعاد گرفتند (CLS). |
 | تصاویر بدون `loading=lazy` | قرمز | ✔ اصلاح‌شده: تصاویر فهرست/کارت `loading="lazy" decoding="async"`؛ پیش‌نمایش‌های آپلود عمداً eager. |
-| TTFB ۱۵۹۱ms / HTML ۱۰۴KB / JS ۴۴۵KB | هشدار | پذیرفته (پیگیری پرفورمنس): صفحهٔ اصلی پویا است؛ کش CDN/بهینه‌سازی کوئری در برنامهٔ بعدی. |
+| TTFB ۱۵۹۱ms | هشدار | ✔ بهبود: `serverGetPublic` با کش Data Cache (۶۰ث) برای داده‌های عمومی + کش درون‌حافظه‌ای ۳۰ث در `HomeSectionsService`؛ رندر پویا (اجبار nonce) باقی می‌ماند. |
+| HTML ۱۰۴KB | هشدار | ✔ بهبود: `homeBusinessCardSelect` به فیلدهای واقعی کارت صفحهٔ اصلی محدود شد (کاهش payload RSC). |
+| JS ۴۴۵KB | هشدار | ◻ جزئی: `SupportWidget` با `next/dynamic` از باندل اولیه جدا شد؛ بخش عمده (react-dom/next) فریم‌ورک است و قابل کاهش نیست. |
 
 **نحوه‌ی بازتولید (خلاصه)**
 
@@ -518,8 +526,9 @@ ssh root@95.38.186.227 'fail2ban-client status sshd; sshd -T | grep -E "permitro
   احتیاط و بازآزمایی سلامت؛ بررسی `apt list --upgradable` و آپدیت‌های امنیتی.
 - **ماهانه (DNS/ایمیل)**: پایش گزارش `rua` دامنه و راستی‌آزمایی
   `dkim=pass`/`spf=pass`؛ ارتقای DMARC به `p=reject` پس از اطمینان (SEC-18/19).
-- **فصلی**: اجرای ZAP + nuclei + testssl و ثبت گزارش؛ بازبینی CSP (مهاجرت به
-  nonce برای حذف `'unsafe-inline'`)، بازبینی ماندگاری لاگ و مجوز داده‌های PII.
+- **فصلی**: اجرای ZAP + nuclei + testssl و ثبت گزارش؛ بازبینی CSP (nonce
+  پیاده شد؛ پایش `strict-dynamic`/allowlist و بازبینی `style-src`)، بازبینی
+  ماندگاری لاگ و مجوز داده‌های PII.
 - **سالانه/پس از حادثه**: چرخش رازها (JWT، `SECRETS_KEY`، رمزهای DB/MinIO،
   توکن‌های ملی‌پیامک/استعلام/پرداخت)، بازبینی دسترسی‌های ادمین و ABAC.
 - **پس از هر استقرار**: راستی‌آزمایی هدرهای زنده، سلامت `api`, `web`, `nginx`،

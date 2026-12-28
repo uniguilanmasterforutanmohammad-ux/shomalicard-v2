@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { ArrowLeft, CheckCircle2, Sparkles, Store, Users } from "lucide-react";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { HomeBusinessSection } from "@/components/home/home-business-section";
@@ -13,7 +14,7 @@ import type {
   CityData,
   HomeSectionData,
 } from "@/lib/api";
-import { serverGet } from "@/lib/server-api";
+import { serverGetPublic } from "@/lib/server-api";
 import { getSiteUrl } from "@/lib/site";
 import { jsonLdScript } from "@/lib/json-ld";
 
@@ -28,10 +29,11 @@ const highlights = [
 ];
 
 export default async function HomePage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const [categories, cities, homeSections] = await Promise.all([
-    serverGet<CategoryData[]>("/categories"),
-    serverGet<CityData[]>("/cities"),
-    serverGet<HomeSectionData[]>("/home-sections"),
+    serverGetPublic<CategoryData[]>("/categories"),
+    serverGetPublic<CityData[]>("/cities"),
+    serverGetPublic<HomeSectionData[]>("/home-sections"),
   ]);
 
   const sections = (homeSections ?? []).filter(
@@ -57,6 +59,7 @@ export default async function HomePage() {
       <main className="flex-1">
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd) }}
         />
         <section className="flex min-h-[calc(100dvh-4rem)] flex-col justify-center border-b border-border bg-gradient-to-b from-accent/50 to-background">
