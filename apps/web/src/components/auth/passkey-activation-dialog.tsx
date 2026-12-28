@@ -9,11 +9,15 @@ import {
 import { Loader2, ShieldCheck, Smartphone } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Button } from "../ui/button";
+import { Input, Label } from "@/components/ui/input";
+
+type SmsMode = "otp" | "webotp";
 
 interface RegisterRequestResult {
   sent: boolean;
   expiresIn: number;
   attemptId: string;
+  mode?: SmsMode;
   devCode?: string;
 }
 
@@ -108,6 +112,10 @@ export function PasskeyActivationDialog({
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
+  const [mode, setMode] = useState<SmsMode | null>(null);
+  const [attemptId, setAttemptId] = useState("");
+  const [devCode, setDevCode] = useState("");
+  const [code, setCode] = useState("");
   const startedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -118,6 +126,10 @@ export function PasskeyActivationDialog({
       abortRef.current = null;
       setStatus("idle");
       setError("");
+      setMode(null);
+      setAttemptId("");
+      setDevCode("");
+      setCode("");
       return;
     }
     if (startedRef.current) {
@@ -147,16 +159,42 @@ export function PasskeyActivationDialog({
 
   async function begin() {
     setError("");
+    setCode("");
+    setAttemptId("");
+    setDevCode("");
+    setMode(null);
+
     if (!browserSupportsWebAuthn()) {
-      setStatus("unsupported");
-      return;
-    }
-    if (!supportsWebOtp()) {
       setStatus("unsupported");
       return;
     }
 
     setStatus("sending");
+
+    let resolvedMode: SmsMode = "otp";
+    try {
+      const config = await apiRequest<{ mode: SmsMode }>(
+        "/auth/passkey/config",
+      );
+      resolvedMode = config.mode === "webotp" ? "webotp" : "otp";
+    } catch {
+      resolvedMode = "otp";
+    }
+    setMode(resolvedMode);
+
+    if (resolvedMode === "webotp") {
+      await beginWebOtp();
+    } else {
+      await beginManualOtp();
+    }
+  }
+
+  async function beginWebOtp() {
+    if (!supportsWebOtp()) {
+      setStatus("unsupported");
+      return;
+    }
+
     const otpAbort = new AbortController();
     abortRef.current = otpAbort;
     const otpPromise = readWebOtpCode(otpAbort);
@@ -170,46 +208,85 @@ export function PasskeyActivationDialog({
         },
       );
 
-      let code: string;
+      let otpCode: string;
       if (requestResult.devCode) {
         otpAbort.abort();
         void otpPromise.catch(() => undefined);
-        code = requestResult.devCode;
+        otpCode = requestResult.devCode;
       } else {
         setStatus("waiting-otp");
-        code = await otpPromise;
+        otpCode = await otpPromise;
       }
 
-      setStatus("registering");
-      const optionsResult = await apiRequest<RegisterOptionsResult>(
-        "/auth/passkey/register/options",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            attemptId: requestResult.attemptId,
-            code,
-          }),
-        },
-      );
-      const response = await startRegistration({
-        optionsJSON: optionsResult.options,
-      });
-      await apiRequest("/auth/passkey/register/verify", {
-        method: "POST",
-        body: JSON.stringify({
-          attemptId: optionsResult.attemptId,
-          grantId: optionsResult.grantId,
-          response,
-        }),
-      });
-      setStatus("success");
-      onSuccess?.();
+      await completeRegistration(requestResult.attemptId, otpCode);
     } catch (caught) {
       otpAbort.abort();
       setError(friendlyActivationError(caught));
       setStatus("error");
     } finally {
       abortRef.current = null;
+    }
+  }
+
+  async function beginManualOtp() {
+    try {
+      const requestResult = await apiRequest<RegisterRequestResult>(
+        "/auth/passkey/register/request",
+        {
+          method: "POST",
+          body: "{}",
+        },
+      );
+      setAttemptId(requestResult.attemptId);
+      setDevCode(requestResult.devCode ?? "");
+      setStatus("waiting-otp");
+    } catch (caught) {
+      setError(friendlyActivationError(caught));
+      setStatus("error");
+    }
+  }
+
+  async function completeRegistration(currentAttemptId: string, otpCode: string) {
+    setStatus("registering");
+    const optionsResult = await apiRequest<RegisterOptionsResult>(
+      "/auth/passkey/register/options",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          attemptId: currentAttemptId,
+          code: otpCode,
+        }),
+      },
+    );
+    const response = await startRegistration({
+      optionsJSON: optionsResult.options,
+    });
+    await apiRequest("/auth/passkey/register/verify", {
+      method: "POST",
+      body: JSON.stringify({
+        attemptId: optionsResult.attemptId,
+        grantId: optionsResult.grantId,
+        response,
+      }),
+    });
+    setStatus("success");
+    onSuccess?.();
+  }
+
+  async function submitManualCode() {
+    if (status !== "waiting-otp" || mode !== "otp") {
+      return;
+    }
+    if (!/^\d{5}$/.test(code)) {
+      setError("کد ۵ رقمی پیامک‌شده را وارد کنید.");
+      return;
+    }
+    setError("");
+    try {
+      await completeRegistration(attemptId, code);
+    } catch (caught) {
+      setError(friendlyActivationError(caught));
+      setStatus("error");
     }
   }
 
@@ -230,6 +307,8 @@ export function PasskeyActivationDialog({
   const unsupportedMessage = isIosSafari()
     ? "در Safari آیفون امکان تأیید خودکار کد پیامکی برای فعال‌سازی کلید عبور وجود ندارد. برای ساخت کلید عبور، سایت را روی Chrome اندروید باز کنید."
     : "ثبت کلید عبور فقط در مرورگرهایی که WebOTP را پشتیبانی می‌کنند (مثلاً Chrome اندروید) ممکن است. برای ساخت اولین کلید عبور، سایت را روی گوشی سازگار باز کنید.";
+
+  const isManualOtp = mode === "otp";
 
   return (
     <div
@@ -265,6 +344,44 @@ export function PasskeyActivationDialog({
               <Loader2 className="size-4 animate-spin" />
               در حال ارسال کد تأیید به شمارهٔ تأییدشدهٔ حساب...
             </p>
+          ) : status === "waiting-otp" && isManualOtp ? (
+            <div className="space-y-3">
+              <p className="flex items-center gap-2">
+                <Smartphone className="size-4 shrink-0" strokeWidth={1.75} />
+                کد ۵ رقمی به شمارهٔ تأییدشدهٔ حساب پیامک شد. آن را وارد کنید.
+              </p>
+              <div>
+                <Label htmlFor="passkey-activation-code">کد تأیید</Label>
+                <Input
+                  id="passkey-activation-code"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={5}
+                  placeholder="-----"
+                  value={code}
+                  onChange={(event) =>
+                    setCode(
+                      event.target.value.replace(/\D/g, "").slice(0, 5),
+                    )
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void submitManualCode();
+                    }
+                  }}
+                />
+                {devCode ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    کد آزمایشی: {devCode}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className="mt-2 text-xs text-destructive">{error}</p>
+                ) : null}
+              </div>
+            </div>
           ) : status === "waiting-otp" ? (
             <p className="flex items-center gap-2">
               <Smartphone className="size-4 shrink-0" strokeWidth={1.75} />
@@ -289,7 +406,19 @@ export function PasskeyActivationDialog({
         </div>
 
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          {status === "error" ? (
+          {status === "waiting-otp" && isManualOtp ? (
+            <>
+              <Button variant="ghost" onClick={close}>
+                بعداً
+              </Button>
+              <Button
+                onClick={() => void submitManualCode()}
+                disabled={code.length !== 5}
+              >
+                تأیید کد و ادامه
+              </Button>
+            </>
+          ) : status === "error" ? (
             <>
               <Button variant="ghost" onClick={close}>
                 بعداً

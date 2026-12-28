@@ -113,6 +113,10 @@ export interface PasskeyConfig {
   rpName: string;
   origins: string[];
   webOtpDomain: string;
+  /** How the activation code is delivered: `otp` (existing OTP endpoint + manual entry) or `webotp`. */
+  smsMode: "otp" | "webotp";
+  /** Optional MeliPayamak OTP record id (`with`) dedicated to passkey activation. */
+  otpWith: string;
   smsBodyId: string;
   deleteSmsBodyId: string;
   challengeTtlSeconds: number;
@@ -242,6 +246,12 @@ function resolvePasskeyConfig(appOrigins: string[]): PasskeyConfig {
   const rpId = (process.env.PASSKEY_RP_ID?.trim() || deriveRpIdFromOrigins(origins)).toLowerCase();
   const rpName = process.env.PASSKEY_RP_NAME?.trim() || "شمالی‌کارت";
   const webOtpDomain = (process.env.PASSKEY_WEBOTP_DOMAIN?.trim() || rpId).toLowerCase();
+  const smsModeRaw = (process.env.PASSKEY_SMS_MODE ?? "otp").trim().toLowerCase();
+  if (smsModeRaw !== "otp" && smsModeRaw !== "webotp") {
+    throw new Error(
+      `PASSKEY_SMS_MODE must be "otp" or "webotp" (got ${smsModeRaw || "empty"})`,
+    );
+  }
 
   if (isProduction()) {
     for (const origin of origins) {
@@ -275,6 +285,8 @@ function resolvePasskeyConfig(appOrigins: string[]): PasskeyConfig {
     rpName,
     origins,
     webOtpDomain,
+    smsMode: smsModeRaw,
+    otpWith: process.env.PASSKEY_OTP_WITH?.trim() ?? "",
     smsBodyId: process.env.PASSKEY_SMS_BODY_ID?.trim() ?? "",
     deleteSmsBodyId:
       process.env.PASSKEY_DELETE_SMS_BODY_ID?.trim() ??

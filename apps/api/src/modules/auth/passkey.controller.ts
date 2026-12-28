@@ -25,6 +25,7 @@ import {
   PasskeyService,
   type PasskeyRegistrationOptionsResult,
   type PasskeyRegistrationRequestResult,
+  type PasskeySmsMode,
 } from "./passkey.service";
 
 function readUserAgent(req: Request): string | null {
@@ -39,6 +40,11 @@ export class PasskeyController {
     private readonly auth: AuthService,
     private readonly cookies: AuthCookiesService,
   ) {}
+
+  @Get("config")
+  config(): { mode: PasskeySmsMode } {
+    return { mode: this.passkeys.getSmsMode() };
+  }
 
   @UseGuards(JwtAuthGuard)
   @Post("register/request")

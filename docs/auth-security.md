@@ -38,10 +38,11 @@
 - ایمیل: **SMTP چابکان**.
 - **کلید عبور (Passkey / WebAuthn):** روش ورود/ثبت تکمیلی اضافه شده است
   (`@simplewebauthn/*`). ثبت کلید فقط پس از کد پیامکی **تازه و مخصوص عملیات**
-  و در مرورگرهای دارای WebOTP (عملاً Chrome اندروید) انجام می‌شود؛ در فرم
-  فعال‌سازی هیچ فیلد ورود دستی کد نیست. ورود با Passkey از کلیدهای قابل‌کشف و
-  استاندارد WebAuthn (از جمله QR بین‌دستگاهی) استفاده می‌کند. جزئیات در
-  `docs/passkey-auth.md`.
+  انجام می‌شود. تحویل کد با `PASSKEY_SMS_MODE` دو حالت دارد: `otp` (پیش‌فرض؛
+  سرویس OTP آمادهٔ ملی‌پیامک + ورود دستی کد، سازگار با Safari/Chrome/دسکتاپ)
+  و `webotp` (اختیاری؛ خط WebOTP + خواندن خودکار در Chrome اندروید، بدون فیلد
+  ورود دستی). ورود با Passkey از کلیدهای قابل‌کشف و استاندارد WebAuthn (از
+  جمله QR بین‌دستگاهی) استفاده می‌کند. جزئیات در `docs/passkey-auth.md`.
 - **SMS جایگزین باقی می‌ماند:** تا وقتی ورود پیامکی فعال است، امنیت کل حساب
   همچنان به امنیت همان مسیر (SIM-swap/OTP) هم وابسته است.
 - نشست: **JWT دوتایی** (اکسس کوتاه + رفرش چرخشی) در کوکی‌های HttpOnly.
@@ -80,8 +81,10 @@
 | `PASSKEY_RP_NAME` | نام نمایشی RP | `شمالی‌کارت` |
 | `PASSKEY_ORIGINS` | Originهای مجاز WebAuthn (کاما-جدا) | `APP_ORIGIN`؛ **production: فقط `https`** |
 | `PASSKEY_WEBOTP_DOMAIN` | دامنهٔ خط آخر WebOTP (`@domain #code`) | برابر `PASSKEY_RP_ID` |
-| `PASSKEY_SMS_BODY_ID` | شناسهٔ قالب خط خدماتی برای پیامک افزودن کلید (خالی = متن آزاد `SMS_SEND_URL`) | خالی |
-| `PASSKEY_DELETE_SMS_BODY_ID` | شناسهٔ قالب پیامک حذف کلید | برابر `PASSKEY_SMS_BODY_ID` |
+| `PASSKEY_SMS_MODE` | حالت تحویل کد فعال‌سازی: `otp` (سرویس OTP آماده + ورود دستی) یا `webotp` (خط WebOTP + خواندن خودکار) | `otp` |
+| `PASSKEY_OTP_WITH` | شناسهٔ رکورد OTP ملی‌پیامک مخصوص Passkey در حالت `otp` | خالی (fallback: `MELIPAYAMAK_OTP_WITH`) |
+| `PASSKEY_SMS_BODY_ID` | (فقط `webotp`) شناسهٔ قالب خط خدماتی برای پیامک افزودن کلید (خالی = متن آزاد `SMS_SEND_URL`) | خالی |
+| `PASSKEY_DELETE_SMS_BODY_ID` | (فقط `webotp`) شناسهٔ قالب پیامک حذف کلید | برابر `PASSKEY_SMS_BODY_ID` |
 | `PASSKEY_CHALLENGE_TTL_SECONDS` | عمر challenge ثبت/ورود | `300` |
 | `PASSKEY_CODE_TTL_SECONDS` | عمر کد پیامکی مخصوص Passkey | `120` |
 | `PASSKEY_GRANT_TTL_SECONDS` | عمر مجوز ثبت پس از تأیید کد | `300` |
@@ -172,15 +175,17 @@
   را ندیده/رد نکرده باشد، پاسخ verify فیلد `passkeyPrompt: true` دارد و
   فرانت‌اند پاپ‌آپ را یک‌بار نشان می‌دهد (`passkeyPromptSeenAt` /
   `passkeyPromptDismissedAt`). با نمایش پاپ‌آپ پیامکی ارسال نمی‌شود.
-- **ثبت کلید (WebOTP-only):** فقط پس از کلیک «فعال‌سازی کلید عبور»،
+- **ثبت کلید (دو حالت `otp`/`webotp`):** فقط پس از کلیک «فعال‌سازی کلید عبور»،
   `POST /api/auth/passkey/register/request` کد پیامکی تازه و مخصوص همین عملیات
-  را به شمارهٔ تأییدشدهٔ حساب می‌فرستد (نه شمارهٔ کلاینت). سپس
+  را به شمارهٔ تأییدشدهٔ حساب می‌فرستد (نه شمارهٔ کلاینت). در حالت `otp`
+  (پیش‌فرض) از `MELIPAYAMAK_OTP_URL` استفاده می‌شود و کاربر کد ۵ رقمی را دستی
+  وارد می‌کند؛ در حالت `webotp` کد با خط WebOTP ارسال و در Chrome اندروید
+  خودکار خوانده می‌شود (Safari آیفون پیام محدودیت صریح می‌بیند). سپس
   `register/options` (مصرف اتمی کد + `generateRegistrationOptions` با
   `residentKey:"required"`, `userVerification:"required"`,
   `attestationType:"none"`, `excludeCredentials`) و `register/verify`
   (`verifyRegistrationResponse` با origin/RP مورد اعتماد و
-  `requireUserVerification:true`) کلید را ذخیره می‌کند. در فرم فعال‌سازی هیچ
-  فیلد ورود دستی کد نیست؛ Safari آیفون به‌دلیل نبود WebOTP پشتیبانی نمی‌شود.
+  `requireUserVerification:true`) کلید را ذخیره می‌کند.
 - **ورود:** `POST /api/auth/passkey/login/options` (عمومی) گزینه‌های
   `allowCredentials: []` + `userVerification:"required"` می‌سازد و challenge را
   به کوکی bind مرورگر `sc_webauthn` گره می‌زند؛ `login/verify` با
@@ -483,7 +488,7 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 
 **فرانت‌اند**
 - `apps/web/src/components/auth/otp-auth.tsx` — سوییچ موبایل/ایمیل، اعتبارسنجی خودکار، Enter.
-- `apps/web/src/components/auth/passkey-activation-dialog.tsx` — فعال‌سازی WebOTP-only.
+- `apps/web/src/components/auth/passkey-activation-dialog.tsx` — فعال‌سازی دوحالته (`otp` ورود دستی / `webotp` خواندن خودکار).
 - `apps/web/src/components/auth/passkey-prompt-gate.tsx` — پاپ‌آپ پیشنهاد پس از ورود پیامکی.
 - `apps/web/src/components/dashboard/passkeys-card.tsx` — مدیریت کلیدها در امنیت.
 - `apps/web/src/components/admin/{admin-gate.tsx,user-detail.tsx}`
@@ -628,7 +633,9 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 - [ ] اندپوینت‌های `businesses/mine/*` مالکیت کسب‌وکار و فعال‌بودن بسته را بررسی می‌کنند.
 - [ ] شمارهٔ کارت بانکی در پاسخ‌ها ماسک می‌شود.
 - [ ] ثبت Passkey فقط با کد پیامکی تازهٔ مخصوص عملیات و مجوز یک‌بارمصرف است؛
-      نشست باز یا OTP ورود عادی کافی نیست و فرم فعال‌سازی فیلد ورود دستی کد ندارد.
+      نشست باز یا OTP ورود عادی کافی نیست. در حالت `webotp` فرم فعال‌سازی فیلد
+      ورود دستی کد ندارد؛ در حالت `otp` ورود دستی مجاز و کنترل سمت سرور همان
+      کد تازه + مجوز یک‌بارمصرف است.
 - [ ] `PASSKEY_ORIGINS`/`PASSKEY_RP_ID` از پیکربندی مورد اعتماد (نه هدر درخواست)
       خوانده می‌شوند و در production فقط HTTPS و RP ID معتبر است.
 - [ ] challenge و کد Passkey اتمی/یک‌بارمصرف‌اند؛ `userHandle` غیرشخصی است و

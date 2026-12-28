@@ -45,13 +45,13 @@ export class OtpDeliveryService {
    * The provider generates the code, sends it by SMS and returns it so we can
    * store its hash for verification.
    */
-  async sendSmsOtp(phone: string): Promise<string> {
+  async sendSmsOtp(phone: string, withId?: string): Promise<string> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const requestBody = buildMelipayamakOtpPayload(
         phone,
-        this.melipayamakOtpWith,
+        withId ?? this.melipayamakOtpWith,
       );
       const response = await fetch(this.melipayamakOtpUrl, {
         method: "POST",

@@ -18,10 +18,15 @@
 - **کتابخانه‌ها:** `@simplewebauthn/server@14.2.1` (API) و
   `@simplewebauthn/browser@14.2.0` (وب). اعتبارسنجی WebAuthn یا امضا **دستی**
   پیاده نشده؛ همه از API رسمی کتابخانه استفاده می‌کنند.
-- **ثبت کلید (Activation):** فقط پس از کلیک کاربر روی «فعال‌سازی کلید عبور» و
-  **فقط در مرورگرهای دارای WebOTP** (عملاً Chrome اندروید). کد پیامکی تازه و
-  مخصوص همین عملیات به شمارهٔ تأییدشدهٔ حساب ارسال می‌شود. **در فرم فعال‌سازی
-  هیچ فیلد ورود دستی کد وجود ندارد.**
+- **ثبت کلید (Activation):** فقط پس از کلیک کاربر روی «فعال‌سازی کلید عبور»؛
+  سرور کد پیامکی **تازه و مخصوص همین عملیات** را به شمارهٔ تأییدشدهٔ حساب
+  می‌فرستد. تحویل کد دو حالت دارد (`PASSKEY_SMS_MODE`):
+  - **`otp` (پیش‌فرض):** همان سرویس OTP آمادهٔ ملی‌پیامک
+    (`MELIPAYAMAK_OTP_URL`) کد را می‌سازد و می‌فرستد و کاربر کد ۵ رقمی را
+    دستی وارد می‌کند. روی Safari آیفون، Chrome اندروید و دسکتاپ کار می‌کند.
+  - **`webotp` (اختیاری):** کد محلی با خط آخر WebOTP (`@domain #code`) ارسال
+    و در مرورگرهای دارای WebOTP (عملاً Chrome اندروید) خودکار خوانده می‌شود؛
+    در فرم فعال‌سازی فیلد ورود دستی وجود ندارد.
 - **ورود با Passkey:** از کلیدهای قابل‌کشف (`allowCredentials: []`) با
   `userVerification: "required"` استفاده می‌شود؛ ورود بین‌دستگاهی (QR) با
   همان جریان استاندارد WebAuthn و بدون تولید QR اختصاصی توسط سایت.
@@ -31,9 +36,10 @@
   نگه داشته می‌شود.
 - **SMS جایگزین باقی می‌ماند.** تا وقتی ورود با پیامک فعال است، امنیت کل حساب
   به امنیت همان مسیر هم وابسته است (ریسک SIM-swap/OTP).
-- **محدودیت Safari آیفون:** Safari راه قابل‌اتکایی برای تشخیص «AutoFill در
-  برابر تایپ دستی» نمی‌دهد؛ بنابراین ثبت خودکار Passkey روی Safari آیفون فعال
-  نیست و پیام محدودیت صریح نمایش داده می‌شود.
+- **حالت `otp` روی Safari آیفون فعال است** (ورود دستی کد). در حالت `webotp`،
+  Safari راه قابل‌اتکایی برای تشخیص «AutoFill در برابر تایپ دستی» نمی‌دهد؛
+  بنابراین ثبت خودکار روی Safari فعال نیست و پیام محدودیت صریح نمایش داده
+  می‌شود.
 
 ---
 
@@ -81,8 +87,10 @@
 | `PASSKEY_RP_NAME` | `شمالی‌کارت` | نام نمایشی RP در پنجرهٔ مرورگر. |
 | `PASSKEY_ORIGINS` | `APP_ORIGIN` | فهرست originهای مجاز با کاما. در production همه باید `https` باشند. |
 | `PASSKEY_WEBOTP_DOMAIN` | برابر `PASSKEY_RP_ID` | دامنهٔ خط آخر پیامک WebOTP (`@domain #code`). |
-| `PASSKEY_SMS_BODY_ID` | خالی | شناسهٔ قالب خط خدماتی اشتراکی ملی‌پیامک برای افزودن کلید؛ در نبود آن از `SMS_SEND_URL` (متن آزاد) استفاده می‌شود. |
-| `PASSKEY_DELETE_SMS_BODY_ID` | برابر `PASSKEY_SMS_BODY_ID` | شناسهٔ قالب پیامک حذف کلید. |
+| `PASSKEY_SMS_MODE` | `otp` | حالت تحویل کد فعال‌سازی: `otp` (سرویس OTP آماده + ورود دستی کد) یا `webotp` (خط WebOTP + خواندن خودکار). مقدار نامعتبر در بوت خطا می‌دهد. |
+| `PASSKEY_OTP_WITH` | خالی | شناسهٔ رکورد OTP ملی‌پیامک (`with`) مخصوص Passkey در حالت `otp`؛ در نبودش از `MELIPAYAMAK_OTP_WITH` استفاده می‌شود. |
+| `PASSKEY_SMS_BODY_ID` | خالی | (فقط حالت `webotp`) شناسهٔ قالب خط خدماتی اشتراکی ملی‌پیامک برای افزودن کلید؛ در نبود آن از `SMS_SEND_URL` (متن آزاد) استفاده می‌شود. |
+| `PASSKEY_DELETE_SMS_BODY_ID` | برابر `PASSKEY_SMS_BODY_ID` | (فقط حالت `webotp`) شناسهٔ قالب پیامک حذف کلید. |
 | `PASSKEY_CHALLENGE_TTL_SECONDS` | `300` | عمر challenge ثبت/ورود. |
 | `PASSKEY_CODE_TTL_SECONDS` | `120` | عمر کد پیامکی مخصوص Passkey. |
 | `PASSKEY_GRANT_TTL_SECONDS` | `300` | عمر مجوز ثبت (grant) پس از تأیید کد. |
@@ -122,27 +130,43 @@
    `passkeyPromptDismissedAt` + رویداد `auth.passkey.prompt.dismiss`).
 6. در این مرحله **هیچ پیامکی ارسال و هیچ WebAuthn شروع نمی‌شود.**
 
-### ۳-۲) فعال‌سازی (WebOTP-only، بدون ورود دستی کد)
+### ۳-۲) فعال‌سازی (دو حالت تحویل کد: `otp` پیش‌فرض / `webotp` اختیاری)
 
 فقط پس از کلیک «فعال‌سازی کلید عبور» (در پاپ‌آپ یا در تنظیمات ← امنیت):
 
-1. کلاینت `browserSupportsWebAuthn()` و پشتیبانی `OTPCredential`/WebOTP را
-   بررسی می‌کند. در Safari آیفون یا مرورگر ناسازگار، پیام محدودیت صریح نمایش
-   داده می‌شود و **ثبت انجام نمی‌شود** (دکمه‌های «بعداً» و «تلاش دوباره»).
-2. کلاینت هم‌زمان `navigator.credentials.get({ otp: { transport: ["sms"] },
-   signal })` را شروع می‌کند و `POST /api/auth/passkey/register/request` را
-   می‌زند.
-3. سرور (با نشست معتبر):
-   - شمارهٔ تأییدشدهٔ **حساب** را (نه شمارهٔ ارسالی کلاینت) تعیین می‌کند.
-   - `attemptId` تصادفی و کد ۵ رقمی می‌سازد، هش HMAC را در Redis با کلید
-     `passkey:code:register:{userId}:{sid}:{attemptId}` (TTL کد) ذخیره می‌کند.
-   - پیامک را با هدف روشن و خط WebOTP می‌فرستد:
+1. کلاینت `browserSupportsWebAuthn()` را بررسی می‌کند؛ در مرورگر ناسازگار پیام
+   محدودیت صریح نمایش داده می‌شود و **ثبت انجام نمی‌شود** (دکمه‌های «بعداً» و
+   «تلاش دوباره»).
+2. کلاینت `GET /api/auth/passkey/config` را می‌خواند تا حالت تحویل کد را بداند
+   (`{ mode: "otp" | "webotp" }`). در صورت خطا، حالت پیش‌فرض `otp` است.
+3. **حالت `otp` (پیش‌فرض — ورود دستی کد):**
+   - کلاینت `POST /api/auth/passkey/register/request` را می‌زند.
+   - سرور (با نشست معتبر) شمارهٔ تأییدشدهٔ **حساب** را (نه شمارهٔ ارسالی
+     کلاینت) تعیین می‌کند، `attemptId` تصادفی می‌سازد و از
+     `OtpDeliveryService.sendSmsOtp(phone, PASSKEY_OTP_WITH || MELIPAYAMAK_OTP_WITH)`
+     کد را از سرویس OTP آمادهٔ ملی‌پیامک می‌گیرد. فقط هش HMAC کد در Redis با
+     کلید `passkey:code:register:{userId}:{sid}:{attemptId}` (TTL کد) ذخیره
+     می‌شود.
+   - پاسخ `{ sent, expiresIn, attemptId, mode: "otp" }` است (در
+     `OTP_DEV_MODE=true` فقط توسعه `devCode` هم برمی‌گردد).
+   - کلاینت فیلد ورود کد ۵ رقمی (`autocomplete="one-time-code"`,
+     `inputmode="numeric"`) را نشان می‌دهد. کاربر کد را وارد و «تأیید کد و
+     ادامه» را می‌زند (تایپ و جای‌گذاری دستی هر دو مجاز است).
+4. **حالت `webotp` (اختیاری — خواندن خودکار کد):**
+   - کلاینت ابتدا پشتیبانی `OTPCredential`/WebOTP را بررسی می‌کند؛ در Safari
+     آیفون یا مرورگر ناسازگار پیام محدودیت صریح نمایش داده می‌شود و ثبت انجام
+     نمی‌شود (دکمه‌های «بعداً» و «تلاش دوباره»).
+   - کلاینت هم‌زمان `navigator.credentials.get({ otp: { transport: ["sms"] },
+     signal })` را شروع می‌کند و `POST /api/auth/passkey/register/request` را
+     می‌زند.
+   - سرور کد ۵ رقمی محلی می‌سازد، هش HMAC را در همان کلید Redis ذخیره می‌کند
+     و پیامک را با هدف روشن و خط WebOTP می‌فرستد:
      «کد افزودن کلید عبور به حساب شما: … . اگر درخواست نداده‌اید، کد را وارد
      یا برای کسی ارسال نکنید.» + خط آخر `@domain #code`.
-   - در `OTP_DEV_MODE=true` (فقط توسعه) `devCode` برمی‌گرداند.
-4. کاربر اجازهٔ خواندن خودکار کد را در پنجرهٔ مرورگر می‌دهد؛ WebOTP کد را
-   برمی‌گرداند (بدون فیلد ورودی دستی).
-5. `POST /api/auth/passkey/register/options` با `{ attemptId, code }`:
+   - کاربر اجازهٔ خواندن خودکار کد را در پنجرهٔ مرورگر می‌دهد؛ WebOTP کد را
+     برمی‌گرداند (بدون فیلد ورودی دستی).
+5. `POST /api/auth/passkey/register/options` با `{ attemptId, code }` (مشترک هر
+   دو حالت):
    - کد با اسکریپت Lua اتمی مصرف می‌شود (یک‌بارمصرف، سقف ۵ تلاش).
    - `generateRegistrationOptions` با:
      `residentKey: "required"`, `userVerification: "required"`,
@@ -164,9 +188,9 @@
      در صورت فعال‌بودن SMS/ایمیل).
 8. پیام موفقیت **فقط پس از ذخیرهٔ موفق در سرور** نمایش داده می‌شود.
 
-**لغو/خطا:** بستن پنجره، لغو WebAuthn، نبود WebOTP یا خطای ثبت، نشست فعلی و
-ورود پیامکی را بدون تغییر باقی می‌گذارد. اگر WebOTP در دسترس نبود/لغو شد/زمان
-تمام شد، ثبت انجام نمی‌شود و «تلاش دوباره»/«بعداً» نمایش داده می‌شود.
+**لغو/خطا:** بستن پنجره، لغو WebAuthn یا خطای ثبت، نشست فعلی و ورود پیامکی را
+بدون تغییر باقی می‌گذارد. در حالت `webotp` اگر WebOTP در دسترس نبود/لغو
+شد/زمان تمام شد، ثبت انجام نمی‌شود و «تلاش دوباره»/«بعداً» نمایش داده می‌شود.
 
 ---
 
@@ -213,7 +237,8 @@
 
 - `GET /api/users/me/passkeys` — فهرست کلیدهای کاربر (نام، نوع دستگاه،
   همگام‌سازی، transports، زمان ثبت و آخرین استفاده).
-- افزودن کلید: همان دیالوگ WebOTP-only.
+- افزودن کلید: همان دیالوگ فعال‌سازی (بسته به `PASSKEY_SMS_MODE`: ورود دستی
+  کد در حالت `otp`، یا خواندن خودکار WebOTP در حالت `webotp`).
 - حذف کلید: `POST /api/users/me/passkeys/:id/delete/request` کد پیامکی تازهٔ
   مخصوص حذف می‌فرستد؛ `DELETE /api/users/me/passkeys/:id` با `{ attemptId, code }`
   کد را اتمی مصرف و کلید را حذف می‌کند (`deleteMany` با شرط مالکیت).
@@ -265,6 +290,7 @@
 | `POST` | `/api/auth/passkey/register/request` | JWT (نشست) | ارسال کد پیامکی مخصوص افزودن کلید |
 | `POST` | `/api/auth/passkey/register/options` | JWT (نشست) | مصرف کد + ساخت گزینه‌های ثبت + grant/challenge |
 | `POST` | `/api/auth/passkey/register/verify` | JWT (نشست) | اعتبارسنجی پاسخ ثبت + ذخیرهٔ کلید |
+| `GET` | `/api/auth/passkey/config` | عمومی | حالت تحویل کد فعال‌سازی (`{ mode: "otp" \| "webotp" }`) |
 | `POST` | `/api/auth/passkey/login/options` | عمومی | ساخت گزینه‌های ورود + کوکی bind |
 | `POST` | `/api/auth/passkey/login/verify` | عمومی (کوکی bind) | اعتبارسنجی ورود + صدور نشست |
 | `GET` | `/api/auth/passkey/prompt` | JWT | آیا پاپ‌آپ پیشنهاد نمایش داده شود |
@@ -293,7 +319,7 @@
 - `apps/api/prisma/schema.prisma` — `PasskeyCredential` و فیلدهای `User`.
 
 **فرانت‌اند**
-- `apps/web/src/components/auth/passkey-activation-dialog.tsx` — دیالوگ WebOTP-only.
+- `apps/web/src/components/auth/passkey-activation-dialog.tsx` — دیالوگ فعال‌سازی دوحالته (`otp` ورود دستی / `webotp` خواندن خودکار).
 - `apps/web/src/components/auth/passkey-prompt-gate.tsx` — پاپ‌آپ پس از ورود پیامکی.
 - `apps/web/src/components/auth/otp-auth.tsx` — دکمهٔ «ورود با کلید عبور» + راهنمای QR.
 - `apps/web/src/components/dashboard/passkeys-card.tsx` — مدیریت کلیدها در امنیت.
@@ -308,11 +334,13 @@
 
 ### تست‌های خودکار (سبز)
 
-`apps/api/src/modules/auth/passkey.service.spec.ts` (۲۴ تست) و
+`apps/api/src/modules/auth/passkey.service.spec.ts` (۲۳ تست) و
 `apps/api/src/config/configuration.spec.ts` پوشش می‌دهند:
 
 - پیشنهاد فقط برای حساب بدون Passkey و ندیده/ردنشده؛ ثبت رد + audit.
-- ارسال کد هدف‌دار با خط WebOTP و گره‌خوردن به نشست؛ حالت dev.
+- حالت `webotp`: ارسال کد هدف‌دار با خط WebOTP و گره‌خوردن به نشست؛ حالت dev.
+- حالت `otp`: استفاده از سرویس OTP آماده (`sendSmsOtp`) با `PASSKEY_OTP_WITH`،
+  ذخیرهٔ هش کد و تأیید آن، و گزارش `mode: "otp"` بدون ارسال SMS اشتراکی.
 - رد کد متعلق به نشست دیگر.
 - تولید گزینه‌های `residentKey: required` + `userVerification: required` +
   `attestationType: none` + `excludeCredentials` + ذخیرهٔ grant/challenge.
@@ -327,7 +355,7 @@
 - حذف با کد تازهٔ گره‌خورده به Passkey و رد کد متعلق به کلید دیگر.
 - اعتبارسنجی پیکربندی production (HTTPS، پوشش RP ID، رد localhost).
 
-اجرا: `npm test` → ۱۶۰ تست سبز؛ `npm run lint` و `npm run build` سبز.
+اجرا: `npm test` → ۱۶۶ تست سبز؛ `npm run lint` و `npm run build` سبز.
 
 ### تست دستگاه واقعی — **انجام نشده**
 
@@ -347,9 +375,14 @@
   `PasskeyCredential` و فیلدهای `User` با همان `db push` اعمال می‌شوند.
 - متغیرهای `PASSKEY_*` باید در `.env` پروداکشن ست شوند (پیش‌فرض‌های
   `docker-compose.prod.yml` برای `shomalicard.ir` آماده است).
-- برای ارسال پیامک Passkey یا `SMS_SEND_URL` (متن آزاد) باید فعال باشد یا
-  `MELIPAYAMAK_SHARED_URL` + `PASSKEY_SMS_BODY_ID` ست شود؛ وگرنه درخواست کد
-  با `503` («سرویس ارسال پیامک در دسترس نیست») رد می‌شود.
+- **حالت `otp` (پیش‌فرض):** به `MELIPAYAMAK_OTP_URL` (همان سرویس ورود) نیاز
+  دارد؛ در نبودش درخواست کد با `503` («سرویس ارسال پیامک در دسترس نیست») رد
+  می‌شود. `PASSKEY_OTP_WITH` اختیاری است.
+- **حالت `webotp`:** یا `SMS_SEND_URL` (متن آزاد) باید فعال باشد یا
+  `MELIPAYAMAK_SHARED_URL` + `PASSKEY_SMS_BODY_ID` ست شود؛ وگرنه `503`.
+  ⚠️ ملی‌پیامک فعلاً قالب حاوی خط `@domain #code` را تأیید نمی‌کند؛ تا زمان
+  تأیید، حالت پیش‌فرض `otp` است. برای بازگشت به WebOTP کافی است
+  `PASSKEY_SMS_MODE=webotp` ست و قالب تأییدشده فعال شود.
 - HTTPS در محیط واقعی الزامی است (WebAuthn و WebOTP فقط در secure context).
 
 ---
@@ -358,9 +391,12 @@
 
 - **وابستگی به SMS:** تا وقتی ورود پیامکی جایگزین است، امنیت کل حساب به امنیت
   همان مسیر (SIM-swap/OTP) وابسته است. حذف SMS یک تصمیم محصولی جداگانه است.
-- **Safari آیفون:** ثبت خودکار WebOTP پشتیبانی نمی‌شود؛ ثبت روی Safari فعال
-  نیست. اگر فعال‌سازی روی آیفون الزامی شود، باید روش تأیید دیگری (مثلاً کد
-  دستی در فرم مخصوص) انتخاب شود.
+- **Safari آیفون:** در حالت `otp` ثبت با ورود دستی کد فعال است. در حالت
+  `webotp`، ثبت خودکار پشتیبانی نمی‌شود و پیام محدودیت صریح نمایش داده
+  می‌شود.
+- **تشخیص AutoFill در برابر تایپ دستی:** وب API قابل‌اتکایی برای تشخیص نمی‌دهد؛
+  در حالت `otp` هر دو مجازند و کنترل سمت سرور همان کد تازهٔ مخصوص عملیات +
+  مجوز یک‌بارمصرف است.
 - **WebOTP ثابت نمی‌کند** Passkey روی گوشی صاحب سیم‌کارت ذخیره شده است؛ کنترل
   سمت سرور همان کد تازهٔ مخصوص عملیات + مجوز یک‌بارمصرف است.
 - **QR ورود ≠ QR ثبت:** QR استاندارد ورود فقط با کلیدی کار می‌کند که از قبل

@@ -60,6 +60,10 @@ jest.mock("../audit-log/audit-log.service", () => ({
   AuditLogService: class AuditLogService {},
 }));
 
+jest.mock("./otp-delivery.service", () => ({
+  OtpDeliveryService: class OtpDeliveryService {},
+}));
+
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -69,6 +73,7 @@ import {
 import type { ConfigService } from "@nestjs/config";
 import { Prisma } from "../../generated/prisma/client";
 import { PasskeyService } from "./passkey.service";
+import type { OtpDeliveryService } from "./otp-delivery.service";
 
 const mockedGenerateRegistrationOptions =
   generateRegistrationOptions as jest.Mock;
@@ -83,7 +88,13 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-function createService(overrides: { otpDevMode?: boolean } = {}) {
+function createService(
+  overrides: {
+    otpDevMode?: boolean;
+    smsMode?: "otp" | "webotp";
+    otpWith?: string;
+  } = {},
+) {
   const prisma = {
     user: {
       findFirst: jest.fn(),
@@ -121,11 +132,17 @@ function createService(overrides: { otpDevMode?: boolean } = {}) {
     isEnabled: false,
     sendMessage: jest.fn().mockResolvedValue(undefined),
   };
+  const otpDelivery = {
+    smsConfigured: true,
+    sendSmsOtp: jest.fn().mockResolvedValue("54321"),
+  };
   const configValues: Record<string, unknown> = {
     "passkey.rpId": "shomalicard.ir",
     "passkey.rpName": "شمالی‌کارت",
     "passkey.origins": ["https://shomalicard.ir"],
     "passkey.webOtpDomain": "shomalicard.ir",
+    "passkey.smsMode": overrides.smsMode ?? "webotp",
+    "passkey.otpWith": overrides.otpWith ?? "",
     "passkey.smsBodyId": "",
     "passkey.deleteSmsBodyId": "",
     "passkey.challengeTtlSeconds": 300,
@@ -147,9 +164,10 @@ function createService(overrides: { otpDevMode?: boolean } = {}) {
     auditLog as never,
     sms as never,
     mail as never,
+    otpDelivery as unknown as OtpDeliveryService,
     config as unknown as ConfigService,
   );
-  return { service, prisma, redis, auditLog, sms, mail, config };
+  return { service, prisma, redis, auditLog, sms, mail, otpDelivery, config };
 }
 
 describe("PasskeyService prompt state", () => {
@@ -238,6 +256,112 @@ describe("PasskeyService registration", () => {
       `passkey:code:register:user-1:sid-1:${result.attemptId}`,
     );
     expect(redis.set.mock.calls[0][2]).toBe(120);
+  });
+
+  it("uses the ready-made OTP endpoint in otp mode and reports the mode", async () => {
+    const { service, prisma, redis, sms, otpDelivery } = createService({
+      smsMode: "otp",
+    });
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      fullName: "کاربر تست",
+      phone: "09120000000",
+      email: null,
+      status: "ACTIVE",
+      phones: [],
+    });
+
+    const result = await service.requestRegistrationCode(
+      "user-1",
+      "sid-1",
+      "1.1.1.1",
+    );
+
+    expect(result.sent).toBe(true);
+    expect(result.mode).toBe("otp");
+    expect(otpDelivery.sendSmsOtp).toHaveBeenCalledWith(
+      "09120000000",
+      undefined,
+    );
+    expect(sms.send).not.toHaveBeenCalled();
+    expect(sms.sendShared).not.toHaveBeenCalled();
+    expect(redis.set.mock.calls[0][0]).toBe(
+      `passkey:code:register:user-1:sid-1:${result.attemptId}`,
+    );
+  });
+
+  it("passes the dedicated PASSKEY_OTP_WITH record id to the OTP endpoint", async () => {
+    const { service, prisma, otpDelivery } = createService({
+      smsMode: "otp",
+      otpWith: "123456",
+    });
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      fullName: "کاربر تست",
+      phone: "09120000000",
+      email: null,
+      status: "ACTIVE",
+      phones: [],
+    });
+
+    await service.requestRegistrationCode("user-1", "sid-1", "1.1.1.1");
+
+    expect(otpDelivery.sendSmsOtp).toHaveBeenCalledWith("09120000000", "123456");
+  });
+
+  it("verifies the provider-generated OTP code against the stored hash", async () => {
+    const { service, prisma, redis } = createService({ smsMode: "otp" });
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      fullName: "کاربر تست",
+      phone: "09120000000",
+      email: null,
+      status: "ACTIVE",
+      phones: [],
+    });
+
+    const request = await service.requestRegistrationCode(
+      "user-1",
+      "sid-1",
+      "1.1.1.1",
+    );
+    const stored = JSON.parse(redis.set.mock.calls[0][1] as string) as {
+      hash: string;
+    };
+    expect(stored.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored.hash).not.toContain("54321");
+
+    redis.eval.mockResolvedValue(
+      JSON.stringify({ hash: stored.hash, attempts: 0 }),
+    );
+    prisma.user.findFirst.mockResolvedValue({
+      id: "user-1",
+      fullName: "کاربر تست",
+      phone: "09120000000",
+      status: "ACTIVE",
+      passkeyUserHandle: Buffer.from("stable-handle").toString("base64url"),
+      passkeys: [],
+    });
+    mockedGenerateRegistrationOptions.mockResolvedValue({
+      challenge: "challenge-1",
+    });
+
+    await service.createRegistrationOptions(
+      "user-1",
+      "sid-1",
+      request.attemptId,
+      "54321",
+      "1.1.1.1",
+    );
+
+    expect(redis.eval.mock.calls[0][2][0]).toBe(stored.hash);
+  });
+
+  it("reports the configured SMS mode through getSmsMode", () => {
+    expect(createService({ smsMode: "otp" }).service.getSmsMode()).toBe("otp");
+    expect(createService({ smsMode: "webotp" }).service.getSmsMode()).toBe(
+      "webotp",
+    );
   });
 
   it("returns a dev code without SMS when SMS is disabled in development", async () => {

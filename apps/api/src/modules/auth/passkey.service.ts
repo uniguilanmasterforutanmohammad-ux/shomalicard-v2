@@ -32,6 +32,7 @@ import { RedisService } from "../../common/redis/redis.service";
 import { SmsService } from "../../common/sms/sms.service";
 import { AuditLogCategory, Prisma } from "../../generated/prisma/client";
 import { AuditLogService } from "../audit-log/audit-log.service";
+import { OtpDeliveryService } from "./otp-delivery.service";
 
 const PASSKEY_CODE_MAX_ATTEMPTS = 5;
 const MAX_WEBAUTHN_RESPONSE_BYTES = 64 * 1024;
@@ -74,6 +75,7 @@ return false
 
 type PasskeyPurpose = "register" | "delete";
 type PasskeySmsAction = "add" | "delete";
+export type PasskeySmsMode = "otp" | "webotp";
 
 interface PasskeyCodeRecord {
   hash: string;
@@ -103,6 +105,7 @@ export interface PasskeyRegistrationRequestResult {
   sent: boolean;
   expiresIn: number;
   attemptId: string;
+  mode: PasskeySmsMode;
   devCode?: string;
 }
 
@@ -125,6 +128,8 @@ export class PasskeyService {
   private readonly rpName: string;
   private readonly origins: string[];
   private readonly webOtpDomain: string;
+  private readonly smsMode: PasskeySmsMode;
+  private readonly otpWith: string;
   private readonly smsBodyId: string;
   private readonly deleteSmsBodyId: string;
   private readonly challengeTtlSeconds: number;
@@ -143,6 +148,7 @@ export class PasskeyService {
     private readonly auditLog: AuditLogService,
     private readonly sms: SmsService,
     private readonly mail: MailService,
+    private readonly otpDelivery: OtpDeliveryService,
     config: ConfigService,
   ) {
     this.rpId = config.get<string>("passkey.rpId") ?? "localhost";
@@ -152,6 +158,8 @@ export class PasskeyService {
     ];
     this.webOtpDomain =
       config.get<string>("passkey.webOtpDomain") ?? this.rpId;
+    this.smsMode = config.get<PasskeySmsMode>("passkey.smsMode") ?? "otp";
+    this.otpWith = config.get<string>("passkey.otpWith") ?? "";
     this.smsBodyId = config.get<string>("passkey.smsBodyId") ?? "";
     this.deleteSmsBodyId =
       config.get<string>("passkey.deleteSmsBodyId") ?? this.smsBodyId;
@@ -232,6 +240,10 @@ export class PasskeyService {
     });
   }
 
+  getSmsMode(): PasskeySmsMode {
+    return this.smsMode;
+  }
+
   async requestRegistrationCode(
     userId: string,
     sid: string | undefined,
@@ -248,35 +260,19 @@ export class PasskeyService {
     }
 
     const attemptId = randomUUID();
-    const code = String(randomInt(10000, 100000));
-    const key = this.codeKey("register", userId, sessionId, attemptId);
-    await this.storeCode(key, {
-      hash: this.hashCode("register", userId, sessionId, attemptId, code),
-      attempts: 0,
+    const code = await this.issuePasskeyCode({
+      purpose: "register",
+      userId,
+      sessionId,
+      attemptId,
+      phone,
     });
-
-    try {
-      const sent = await this.sendPasskeyCode(phone, code, "add");
-      if (!sent && !this.otpDevMode) {
-        await this.redis.delete(key);
-        throw new ServiceUnavailableException(
-          "سرویس ارسال پیامک در دسترس نیست",
-        );
-      }
-    } catch (error) {
-      await this.redis.delete(key);
-      if (!this.otpDevMode) {
-        throw error;
-      }
-      this.logger.warn(
-        `Passkey SMS delivery failed in dev mode: ${this.safeErrorName(error)}`,
-      );
-    }
 
     return {
       sent: true,
       expiresIn: this.codeTtlSeconds,
       attemptId,
+      mode: this.smsMode,
       ...(this.otpDevMode ? { devCode: code } : {}),
     };
   }
@@ -620,36 +616,20 @@ export class PasskeyService {
     }
 
     const attemptId = randomUUID();
-    const code = String(randomInt(10000, 100000));
-    const key = this.codeKey("delete", userId, sessionId, attemptId);
-    await this.storeCode(key, {
-      hash: this.hashCode("delete", userId, sessionId, attemptId, code),
-      attempts: 0,
+    const code = await this.issuePasskeyCode({
+      purpose: "delete",
+      userId,
+      sessionId,
+      attemptId,
+      phone,
       targetId: passkeyId,
     });
-
-    try {
-      const sent = await this.sendPasskeyCode(phone, code, "delete");
-      if (!sent && !this.otpDevMode) {
-        await this.redis.delete(key);
-        throw new ServiceUnavailableException(
-          "سرویس ارسال پیامک در دسترس نیست",
-        );
-      }
-    } catch (error) {
-      await this.redis.delete(key);
-      if (!this.otpDevMode) {
-        throw error;
-      }
-      this.logger.warn(
-        `Passkey delete SMS failed in dev mode: ${this.safeErrorName(error)}`,
-      );
-    }
 
     return {
       sent: true,
       expiresIn: this.codeTtlSeconds,
       attemptId,
+      mode: this.smsMode,
       ...(this.otpDevMode ? { devCode: code } : {}),
     };
   }
@@ -762,6 +742,82 @@ export class PasskeyService {
       return name;
     }
     return "کاربر شمالی‌کارت";
+  }
+
+  private async issuePasskeyCode(params: {
+    purpose: PasskeyPurpose;
+    userId: string;
+    sessionId: string;
+    attemptId: string;
+    phone: string;
+    targetId?: string;
+  }): Promise<string> {
+    const { purpose, userId, sessionId, attemptId, phone, targetId } = params;
+    const key = this.codeKey(purpose, userId, sessionId, attemptId);
+
+    if (this.smsMode === "webotp") {
+      const code = String(randomInt(10000, 100000));
+      await this.storeCode(key, {
+        hash: this.hashCode(purpose, userId, sessionId, attemptId, code),
+        attempts: 0,
+        ...(targetId ? { targetId } : {}),
+      });
+      try {
+        const sent = await this.sendPasskeyCode(
+          phone,
+          code,
+          purpose === "delete" ? "delete" : "add",
+        );
+        if (!sent && !this.otpDevMode) {
+          await this.redis.delete(key);
+          throw new ServiceUnavailableException(
+            "سرویس ارسال پیامک در دسترس نیست",
+          );
+        }
+      } catch (error) {
+        await this.redis.delete(key);
+        if (!this.otpDevMode) {
+          throw error;
+        }
+        this.logger.warn(
+          `Passkey SMS delivery failed in dev mode: ${this.safeErrorName(error)}`,
+        );
+      }
+      return code;
+    }
+
+    // `otp` mode: reuse the same ready-made MeliPayamak OTP endpoint as login.
+    // The provider generates and sends the code; we only store its hash.
+    let code: string | null = null;
+    if (this.otpDelivery.smsConfigured) {
+      try {
+        code = await this.otpDelivery.sendSmsOtp(
+          phone,
+          this.otpWith || undefined,
+        );
+      } catch (error) {
+        if (!this.otpDevMode) {
+          throw error;
+        }
+        this.logger.warn(
+          `Passkey OTP delivery failed in dev mode: ${this.safeErrorName(error)}`,
+        );
+      }
+    }
+    if (!code) {
+      if (!this.otpDevMode) {
+        throw new ServiceUnavailableException(
+          "سرویس ارسال پیامک در دسترس نیست",
+        );
+      }
+      code = String(randomInt(10000, 100000));
+    }
+    await this.storeCode(key, {
+      hash: this.hashCode(purpose, userId, sessionId, attemptId, code),
+      attempts: 0,
+      ...(targetId ? { targetId } : {}),
+    });
+    return code;
   }
 
   private async sendPasskeyCode(

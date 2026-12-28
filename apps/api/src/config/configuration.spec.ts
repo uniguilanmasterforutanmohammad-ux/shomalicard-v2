@@ -84,4 +84,17 @@ describe("configuration security guards", () => {
     };
     expect(() => configuration()).toThrow(/PASSKEY_RP_ID/);
   });
+
+  it("defaults the passkey SMS mode to otp and accepts webotp", () => {
+    process.env = { NODE_ENV: "development" };
+    expect(configuration().passkey.smsMode).toBe("otp");
+
+    process.env = { NODE_ENV: "development", PASSKEY_SMS_MODE: "webotp" };
+    expect(configuration().passkey.smsMode).toBe("webotp");
+  });
+
+  it("refuses an unknown passkey SMS mode", () => {
+    process.env = { NODE_ENV: "development", PASSKEY_SMS_MODE: "carrier-pigeon" };
+    expect(() => configuration()).toThrow(/PASSKEY_SMS_MODE/);
+  });
 });
