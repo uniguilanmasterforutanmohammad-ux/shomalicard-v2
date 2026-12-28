@@ -122,10 +122,14 @@ export interface PasskeyConfig {
   challengeTtlSeconds: number;
   codeTtlSeconds: number;
   grantTtlSeconds: number;
+  /** Lifetime of a cross-device QR handoff (laptop → phone) in seconds. */
+  handoffTtlSeconds: number;
   rateLimit: {
     requestLimit: number;
     verifyLimit: number;
     loginLimit: number;
+    handoffLimit: number;
+    handoffPollLimit: number;
     windowSeconds: number;
   };
 }
@@ -304,6 +308,10 @@ function resolvePasskeyConfig(appOrigins: string[]): PasskeyConfig {
       process.env.PASSKEY_GRANT_TTL_SECONDS ?? "300",
       10,
     ),
+    handoffTtlSeconds: Number.parseInt(
+      process.env.PASSKEY_HANDOFF_TTL_SECONDS ?? "180",
+      10,
+    ),
     rateLimit: {
       requestLimit: Number.parseInt(
         process.env.PASSKEY_REQUEST_LIMIT ?? "5",
@@ -315,6 +323,14 @@ function resolvePasskeyConfig(appOrigins: string[]): PasskeyConfig {
       ),
       loginLimit: Number.parseInt(
         process.env.PASSKEY_LOGIN_LIMIT ?? "20",
+        10,
+      ),
+      handoffLimit: Number.parseInt(
+        process.env.PASSKEY_HANDOFF_LIMIT ?? "30",
+        10,
+      ),
+      handoffPollLimit: Number.parseInt(
+        process.env.PASSKEY_HANDOFF_POLL_LIMIT ?? "600",
         10,
       ),
       windowSeconds: Number.parseInt(

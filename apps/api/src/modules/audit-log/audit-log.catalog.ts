@@ -127,6 +127,12 @@ export const AUDIT_LOG_ACTIONS: AuditLogActionDefinition[] = [
     description: "ورود موفق به حساب با کلید عبور (Passkey)",
   },
   {
+    key: "auth.passkey.handoff.approve",
+    category: AuditLogCategory.AUTH,
+    label: "تأیید ورود با QR",
+    description: "تأیید ورود به حساب در دستگاه دیگر با اسکن QR و کلید عبور",
+  },
+  {
     key: "auth.passkey.delete",
     category: AuditLogCategory.AUTH,
     label: "حذف کلید عبور",

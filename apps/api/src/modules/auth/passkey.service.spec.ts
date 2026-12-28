@@ -117,6 +117,7 @@ function createService(
     incr: jest.fn().mockResolvedValue(1),
     expire: jest.fn().mockResolvedValue(1),
     set: jest.fn().mockResolvedValue("OK"),
+    get: jest.fn(),
     getDel: jest.fn(),
     delete: jest.fn().mockResolvedValue(1),
     eval: jest.fn(),
@@ -148,9 +149,12 @@ function createService(
     "passkey.challengeTtlSeconds": 300,
     "passkey.codeTtlSeconds": 120,
     "passkey.grantTtlSeconds": 300,
+    "passkey.handoffTtlSeconds": 180,
     "passkey.rateLimit.requestLimit": 5,
     "passkey.rateLimit.verifyLimit": 10,
     "passkey.rateLimit.loginLimit": 20,
+    "passkey.rateLimit.handoffLimit": 30,
+    "passkey.rateLimit.handoffPollLimit": 600,
     "passkey.rateLimit.windowSeconds": 600,
     "auth.otpPepper": "pepper",
     otpDevMode: overrides.otpDevMode ?? false,
@@ -866,5 +870,234 @@ describe("PasskeyService deletion", () => {
         "1.1.1.1",
       ),
     ).rejects.toThrow("درخواست حذف کلید عبور نامعتبر است");
+  });
+});
+
+describe("PasskeyService QR handoff", () => {
+  const handoffId = "handoffId1234567890";
+  const handoffResponse = {
+    id: "cred-1",
+    rawId: "cred-1",
+    type: "public-key",
+    response: {
+      clientDataJSON: "x",
+      authenticatorData: "y",
+      signature: "z",
+      userHandle: "stable-handle",
+    },
+    clientExtensionResults: {},
+  };
+
+  function mockValidCredential(prisma: ReturnType<typeof createService>["prisma"]) {
+    prisma.passkeyCredential.findUnique.mockResolvedValue({
+      id: "pk-1",
+      userId: "user-1",
+      credentialId: "cred-1",
+      publicKey: Buffer.from([1, 2, 3]).toString("base64url"),
+      counter: 0n,
+      transports: ["internal"],
+      user: {
+        id: "user-1",
+        status: "ACTIVE",
+        deletedAt: null,
+        passkeyUserHandle: "stable-handle",
+      },
+    });
+  }
+
+  it("starts a handoff with a public id, a hashed secret, and a short TTL", async () => {
+    const { service, redis } = createService();
+
+    const result = await service.startHandoff("1.1.1.1");
+
+    expect(result.handoffId).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+    expect(result.secret).toBeTruthy();
+    expect(result.expiresIn).toBe(180);
+    expect(redis.set).toHaveBeenCalledWith(
+      `passkey:handoff:${result.handoffId}`,
+      expect.stringContaining('"status":"pending"'),
+      180,
+    );
+    const stored = JSON.parse(redis.set.mock.calls[0][1] as string);
+    expect(stored.secretHash).not.toBe(result.secret);
+    expect(stored.secretHash).toHaveLength(64);
+  });
+
+  it("issues phone authentication options bound to the handoff challenge", async () => {
+    const { service, redis } = createService();
+    redis.get.mockResolvedValue(
+      JSON.stringify({ secretHash: "x", status: "pending", createdAt: 1 }),
+    );
+    mockedGenerateAuthenticationOptions.mockResolvedValue({
+      challenge: "handoff-challenge",
+      rpId: "shomalicard.ir",
+      allowCredentials: [],
+      userVerification: "required",
+    });
+
+    const result = await service.createHandoffAuthOptions(handoffId, "1.1.1.1");
+
+    expect(result.bindingId).toBeTruthy();
+    expect(redis.set).toHaveBeenCalledWith(
+      `passkey:challenge:login:${result.bindingId}`,
+      expect.stringContaining('"handoffId":"handoffId1234567890"'),
+      300,
+    );
+  });
+
+  it("rejects phone options for an expired or unknown handoff", async () => {
+    const { service, redis } = createService();
+    redis.get.mockResolvedValue(null);
+
+    await expect(
+      service.createHandoffAuthOptions(handoffId, "1.1.1.1"),
+    ).rejects.toThrow("درخواست ورود با QR منقضی شده است");
+  });
+
+  it("rejects an invalid handoff id before touching the database", async () => {
+    const { service, prisma } = createService();
+
+    await expect(
+      service.createHandoffAuthOptions("bad id!", "1.1.1.1"),
+    ).rejects.toThrow("درخواست ورود با QR نامعتبر است");
+    expect(prisma.passkeyCredential.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("approves the handoff only after a verified assertion bound to that handoff", async () => {
+    const { service, prisma, redis, auditLog } = createService();
+    redis.getDel.mockResolvedValue(
+      JSON.stringify({ challenge: "handoff-challenge", handoffId }),
+    );
+    mockValidCredential(prisma);
+    mockedVerifyAuthenticationResponse.mockResolvedValue({
+      verified: true,
+      authenticationInfo: {
+        newCounter: 0,
+        credentialDeviceType: "multiDevice",
+        credentialBackedUp: true,
+      },
+    });
+    redis.eval.mockResolvedValue(1);
+
+    const result = await service.verifyHandoffAuth(
+      handoffId,
+      handoffResponse,
+      "binding-1",
+      "1.1.1.1",
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(redis.eval).toHaveBeenCalledWith(
+      expect.stringContaining("record.status = 'approved'"),
+      [`passkey:handoff:${handoffId}`],
+      ["user-1", "180"],
+    );
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "auth.passkey.handoff.approve" }),
+    );
+  });
+
+  it("rejects a challenge that belongs to another handoff", async () => {
+    const { service, prisma, redis } = createService();
+    redis.getDel.mockResolvedValue(
+      JSON.stringify({
+        challenge: "handoff-challenge",
+        handoffId: "otherHandoff12345678",
+      }),
+    );
+    mockValidCredential(prisma);
+
+    await expect(
+      service.verifyHandoffAuth(
+        handoffId,
+        handoffResponse,
+        "binding-1",
+        "1.1.1.1",
+      ),
+    ).rejects.toThrow("ورود با کلید عبور ناموفق بود");
+    expect(mockedVerifyAuthenticationResponse).not.toHaveBeenCalled();
+  });
+
+  it("rejects a normal login that tries to reuse a handoff challenge", async () => {
+    const { service, prisma, redis } = createService();
+    redis.getDel.mockResolvedValue(
+      JSON.stringify({ challenge: "handoff-challenge", handoffId }),
+    );
+    mockValidCredential(prisma);
+
+    await expect(
+      service.verifyLogin(handoffResponse, "binding-1", "1.1.1.1"),
+    ).rejects.toThrow("ورود با کلید عبور ناموفق بود");
+    expect(mockedVerifyAuthenticationResponse).not.toHaveBeenCalled();
+  });
+
+  it("rejects approval when the handoff already expired or was consumed", async () => {
+    const { service, prisma, redis } = createService();
+    redis.getDel.mockResolvedValue(
+      JSON.stringify({ challenge: "handoff-challenge", handoffId }),
+    );
+    mockValidCredential(prisma);
+    mockedVerifyAuthenticationResponse.mockResolvedValue({
+      verified: true,
+      authenticationInfo: {
+        newCounter: 0,
+        credentialDeviceType: "multiDevice",
+        credentialBackedUp: true,
+      },
+    });
+    redis.eval.mockResolvedValue(0);
+
+    await expect(
+      service.verifyHandoffAuth(
+        handoffId,
+        handoffResponse,
+        "binding-1",
+        "1.1.1.1",
+      ),
+    ).rejects.toThrow("درخواست ورود با QR منقضی شده است");
+  });
+
+  it("reports pending while the phone has not approved yet", async () => {
+    const { service, redis } = createService();
+    redis.eval.mockResolvedValue("pending");
+
+    await expect(
+      service.pollHandoff(handoffId, "secret-1", "1.1.1.1"),
+    ).resolves.toEqual({ status: "pending" });
+  });
+
+  it("returns the approved user id exactly once on claim", async () => {
+    const { service, redis } = createService();
+    redis.eval.mockResolvedValue("approved:user-1");
+
+    await expect(
+      service.pollHandoff(handoffId, "secret-1", "1.1.1.1"),
+    ).resolves.toEqual({ status: "approved", userId: "user-1" });
+  });
+
+  it("reports expired for a missing handoff", async () => {
+    const { service, redis } = createService();
+    redis.eval.mockResolvedValue("expired");
+
+    await expect(
+      service.pollHandoff(handoffId, "secret-1", "1.1.1.1"),
+    ).resolves.toEqual({ status: "expired" });
+  });
+
+  it("rejects polling with the wrong laptop secret", async () => {
+    const { service, redis } = createService();
+    redis.eval.mockResolvedValue("forbidden");
+
+    await expect(
+      service.pollHandoff(handoffId, "wrong-secret", "1.1.1.1"),
+    ).rejects.toThrow("ورود با کلید عبور ناموفق بود");
+  });
+
+  it("rejects polling without the laptop cookie", async () => {
+    const { service } = createService();
+
+    await expect(
+      service.pollHandoff(handoffId, undefined, "1.1.1.1"),
+    ).rejects.toThrow("ورود با کلید عبور ناموفق بود");
   });
 });

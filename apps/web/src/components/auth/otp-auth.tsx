@@ -12,6 +12,7 @@ import {
   Fingerprint,
   Mail,
   MessageSquare,
+  QrCode,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { Button } from "../ui/button";
 import { Input, Label } from "../ui/input";
 import { SocialIcon } from "../ui/social-icon";
 import { cn, fa } from "@/lib/utils";
+import { PasskeyQrLogin } from "./passkey-qr-login";
 
 export type AuthRole = "USER" | "BUSINESS" | "ADMIN";
 
@@ -47,7 +49,7 @@ interface RequestResult {
   devCode?: string;
 }
 
-interface SessionUser {
+export interface SessionUser {
   id: string;
   fullName: string;
   role: AuthRole;
@@ -82,6 +84,7 @@ export function OtpAuth({
   const [channels, setChannels] = useState<OtpChannel[]>([]);
   const [lastChannel, setLastChannel] = useState<OtpChannel>("bale");
   const [seconds, setSeconds] = useState(0);
+  const [qrOpen, setQrOpen] = useState(false);
   const busyRef = useRef(false);
 
   useEffect(() => {
@@ -286,6 +289,17 @@ export function OtpAuth({
     }
   }
 
+  function handleQrAuthenticated(user: SessionUser) {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("passkeyPromptPending");
+    }
+    if (onAuthenticated) {
+      onAuthenticated(user);
+    } else {
+      router.push(redirects[user.role] ?? "/dashboard");
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === "input") {
@@ -455,9 +469,19 @@ export function OtpAuth({
               <Fingerprint className="size-4" strokeWidth={1.75} />
               ورود با کلید عبور
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => setQrOpen(true)}
+              disabled={loading}
+            >
+              <QrCode className="size-4" strokeWidth={1.75} />
+              ورود با QR از گوشی
+            </Button>
             <p className="rounded-xl bg-muted px-3 py-2 text-xs leading-6 text-muted-foreground">
-              کلید عبورتان روی گوشی است؟ در پنجرهٔ مرورگر، “استفاده از دستگاه
-              دیگر” را انتخاب کنید و QR را با گوشی اسکن کنید.
+              کلید عبورتان روی گوشی است؟ روی «ورود با QR از گوشی» بزنید و QR را
+              با دوربین گوشی اسکن کنید؛ این روش به بلوتوث نیاز ندارد.
             </p>
             <p className="text-xs leading-6 text-muted-foreground">
               اگر هنوز کلید عبور نساخته‌اید: برای ساخت اولین کلید عبور، سایت را
@@ -540,6 +564,12 @@ export function OtpAuth({
           </p>
         ) : null}
       </form>
+
+      <PasskeyQrLogin
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        onAuthenticated={handleQrAuthenticated}
+      />
     </div>
   );
 }

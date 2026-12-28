@@ -20,6 +20,7 @@ import {
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import {
+  createHash,
   createHmac,
   randomBytes,
   randomInt,
@@ -41,6 +42,62 @@ const GENERIC_REGISTER_ERROR = "ثبت کلید عبور ناموفق بود";
 const EXPIRED_REGISTRATION_ERROR =
   "درخواست ثبت کلید عبور منقضی شده است، دوباره تلاش کنید";
 const INVALID_CODE_ERROR = "کد تأیید نادرست یا منقضی شده است";
+const HANDOFF_EXPIRED_ERROR =
+  "درخواست ورود با QR منقضی شده است، دوباره تلاش کنید";
+
+/**
+ * Atomically marks a pending handoff as approved by the phone that completed a
+ * passkey assertion. Returns 1 on success, 0 when the handoff is missing,
+ * expired, or already approved.
+ */
+const APPROVE_HANDOFF_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then
+  return 0
+end
+local ok, record = pcall(cjson.decode, raw)
+if not ok then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+if record.status ~= 'pending' then
+  return 0
+end
+record.status = 'approved'
+record.userId = ARGV[1]
+local ttl = tonumber(ARGV[2])
+if not ttl or ttl < 1 then ttl = 180 end
+redis.call('SET', KEYS[1], cjson.encode(record), 'EX', ttl)
+return 1
+`;
+
+/**
+ * Atomically inspects a handoff for the laptop that started it. Verifies the
+ * laptop's secret hash, reports `pending`, or consumes an `approved` record
+ * exactly once and returns the owner's user id.
+ */
+const POLL_HANDOFF_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then
+  return 'expired'
+end
+local ok, record = pcall(cjson.decode, raw)
+if not ok then
+  redis.call('DEL', KEYS[1])
+  return 'expired'
+end
+if record.secretHash ~= ARGV[1] then
+  return 'forbidden'
+end
+if record.status == 'pending' then
+  return 'pending'
+end
+if record.status == 'approved' then
+  redis.call('DEL', KEYS[1])
+  return 'approved:' .. tostring(record.userId or '')
+end
+return 'expired'
+`;
 
 const CONSUME_CODE_SCRIPT = `
 local raw = redis.call('GET', KEYS[1])
@@ -86,10 +143,18 @@ interface PasskeyCodeRecord {
 interface PasskeyChallengeRecord {
   challenge: string;
   grantId?: string;
+  handoffId?: string;
 }
 
 interface PasskeyGrantRecord {
   grantId: string;
+}
+
+interface PasskeyHandoffRecord {
+  secretHash: string;
+  status: "pending" | "approved";
+  userId?: string;
+  createdAt: number;
 }
 
 interface UserWithPhone {
@@ -121,6 +186,17 @@ export interface PasskeyLoginOptionsResult {
   ttlSeconds: number;
 }
 
+export interface PasskeyHandoffStartResult {
+  handoffId: string;
+  secret: string;
+  expiresIn: number;
+}
+
+export type PasskeyHandoffPollResult =
+  | { status: "pending" }
+  | { status: "expired" }
+  | { status: "approved"; userId: string };
+
 @Injectable()
 export class PasskeyService {
   private readonly logger = new Logger(PasskeyService.name);
@@ -135,9 +211,12 @@ export class PasskeyService {
   private readonly challengeTtlSeconds: number;
   private readonly codeTtlSeconds: number;
   private readonly grantTtlSeconds: number;
+  private readonly handoffTtlSeconds: number;
   private readonly requestLimit: number;
   private readonly verifyLimit: number;
   private readonly loginLimit: number;
+  private readonly handoffLimit: number;
+  private readonly handoffPollLimit: number;
   private readonly rateWindowSeconds: number;
   private readonly otpPepper: string;
   private readonly otpDevMode: boolean;
@@ -167,10 +246,16 @@ export class PasskeyService {
       config.get<number>("passkey.challengeTtlSeconds") ?? 300;
     this.codeTtlSeconds = config.get<number>("passkey.codeTtlSeconds") ?? 120;
     this.grantTtlSeconds = config.get<number>("passkey.grantTtlSeconds") ?? 300;
+    this.handoffTtlSeconds =
+      config.get<number>("passkey.handoffTtlSeconds") ?? 180;
     this.requestLimit =
       config.get<number>("passkey.rateLimit.requestLimit") ?? 5;
     this.verifyLimit = config.get<number>("passkey.rateLimit.verifyLimit") ?? 10;
     this.loginLimit = config.get<number>("passkey.rateLimit.loginLimit") ?? 20;
+    this.handoffLimit =
+      config.get<number>("passkey.rateLimit.handoffLimit") ?? 30;
+    this.handoffPollLimit =
+      config.get<number>("passkey.rateLimit.handoffPollLimit") ?? 600;
     this.rateWindowSeconds =
       config.get<number>("passkey.rateLimit.windowSeconds") ?? 600;
     this.otpPepper = config.get<string>("auth.otpPepper") ?? "change-me";
@@ -494,6 +579,168 @@ export class PasskeyService {
     ip: string,
   ): Promise<{ userId: string }> {
     await this.enforceLoginRateLimit(ip);
+    const { userId, credentialId } = await this.verifyAssertion(
+      response,
+      bindingId,
+    );
+
+    await this.auditLog.record({
+      category: AuditLogCategory.AUTH,
+      action: "auth.passkey.login",
+      summary: "ورود موفق با کلید عبور",
+      actorId: userId,
+      targetType: "passkey",
+      targetId: credentialId,
+    });
+
+    return { userId };
+  }
+
+  /**
+   * Starts a cross-device QR handoff. The laptop receives a public `handoffId`
+   * (encoded in the QR) plus a private `secret` (kept in an HttpOnly cookie) so
+   * only the browser that started the handoff can claim the resulting session.
+   */
+  async startHandoff(ip: string): Promise<PasskeyHandoffStartResult> {
+    await this.enforceRateLimit(
+      `passkey:handoff:start:ip:${ip}`,
+      this.handoffLimit,
+      this.rateWindowSeconds,
+    );
+    const handoffId = randomBytes(24).toString("base64url");
+    const secret = randomBytes(32).toString("base64url");
+    await this.redis.set(
+      this.handoffKey(handoffId),
+      JSON.stringify({
+        secretHash: this.hashSecret(secret),
+        status: "pending",
+        createdAt: Date.now(),
+      } satisfies PasskeyHandoffRecord),
+      this.handoffTtlSeconds,
+    );
+    return { handoffId, secret, expiresIn: this.handoffTtlSeconds };
+  }
+
+  /**
+   * Builds authentication options for the phone that scanned the handoff QR.
+   * The challenge is bound to the phone's browser via `bindingId` and to the
+   * specific handoff so it cannot be replayed against another handoff.
+   */
+  async createHandoffAuthOptions(
+    handoffId: string,
+    ip: string,
+  ): Promise<PasskeyLoginOptionsResult> {
+    await this.enforceLoginRateLimit(ip);
+    this.assertHandoffId(handoffId);
+    const record = await this.readHandoff(handoffId);
+    if (!record || record.status !== "pending") {
+      throw new BadRequestException(HANDOFF_EXPIRED_ERROR);
+    }
+
+    const bindingId = randomUUID();
+    const options = await generateAuthenticationOptions({
+      rpID: this.rpId,
+      allowCredentials: [],
+      userVerification: "required",
+    });
+    await this.redis.set(
+      this.loginChallengeKey(bindingId),
+      JSON.stringify({
+        challenge: options.challenge,
+        handoffId,
+      } satisfies PasskeyChallengeRecord),
+      this.challengeTtlSeconds,
+    );
+    return {
+      options,
+      bindingId,
+      ttlSeconds: this.challengeTtlSeconds,
+    };
+  }
+
+  /**
+   * Verifies the phone's passkey assertion and marks the handoff approved. The
+   * account is derived from the verified credential, never from client input.
+   */
+  async verifyHandoffAuth(
+    handoffId: string,
+    response: Record<string, unknown>,
+    bindingId: string | undefined,
+    ip: string,
+  ): Promise<{ ok: boolean }> {
+    await this.enforceLoginRateLimit(ip);
+    this.assertHandoffId(handoffId);
+    const { userId, credentialId } = await this.verifyAssertion(
+      response,
+      bindingId,
+      handoffId,
+    );
+
+    const approved = await this.redis.eval<number>(
+      APPROVE_HANDOFF_SCRIPT,
+      [this.handoffKey(handoffId)],
+      [userId, String(this.handoffTtlSeconds)],
+    );
+    if (!approved) {
+      throw new UnauthorizedException(HANDOFF_EXPIRED_ERROR);
+    }
+
+    await this.auditLog.record({
+      category: AuditLogCategory.AUTH,
+      action: "auth.passkey.handoff.approve",
+      summary: "تأیید ورود با QR از دستگاه دیگر",
+      actorId: userId,
+      targetType: "passkey",
+      targetId: credentialId,
+    });
+
+    return { ok: true };
+  }
+
+  /**
+   * Polled by the laptop that started the handoff. Verifies the laptop's cookie
+   * secret, then atomically consumes an approved handoff exactly once.
+   */
+  async pollHandoff(
+    handoffId: string,
+    secret: string | undefined,
+    ip: string,
+  ): Promise<PasskeyHandoffPollResult> {
+    await this.enforceRateLimit(
+      `passkey:handoff:poll:ip:${ip}`,
+      this.handoffPollLimit,
+      this.rateWindowSeconds,
+    );
+    this.assertHandoffId(handoffId);
+    if (!secret) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const result = await this.redis.eval<string>(
+      POLL_HANDOFF_SCRIPT,
+      [this.handoffKey(handoffId)],
+      [this.hashSecret(secret)],
+    );
+    if (result === "forbidden") {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+    if (result === "pending") {
+      return { status: "pending" };
+    }
+    if (typeof result === "string" && result.startsWith("approved:")) {
+      const userId = result.slice("approved:".length);
+      if (userId) {
+        return { status: "approved", userId };
+      }
+    }
+    return { status: "expired" };
+  }
+
+  private async verifyAssertion(
+    response: Record<string, unknown>,
+    bindingId: string | undefined,
+    expectedHandoffId?: string,
+  ): Promise<{ userId: string; credentialId: string }> {
     this.assertResponseSize(response);
     if (!bindingId) {
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
@@ -505,6 +752,9 @@ export class PasskeyService {
     }
     const challenge = this.parseJson<PasskeyChallengeRecord>(raw);
     if (!challenge?.challenge) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+    if ((challenge.handoffId ?? null) !== (expectedHandoffId ?? null)) {
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
 
@@ -578,16 +828,7 @@ export class PasskeyService {
       },
     });
 
-    await this.auditLog.record({
-      category: AuditLogCategory.AUTH,
-      action: "auth.passkey.login",
-      summary: "ورود موفق با کلید عبور",
-      actorId: credential.userId,
-      targetType: "passkey",
-      targetId: credential.id,
-    });
-
-    return { userId: credential.userId };
+    return { userId: credential.userId, credentialId: credential.id };
   }
 
   async requestDeleteCode(
@@ -968,6 +1209,30 @@ export class PasskeyService {
 
   private loginChallengeKey(bindingId: string): string {
     return `passkey:challenge:login:${bindingId}`;
+  }
+
+  private handoffKey(handoffId: string): string {
+    return `passkey:handoff:${handoffId}`;
+  }
+
+  private hashSecret(secret: string): string {
+    return createHash("sha256").update(secret).digest("hex");
+  }
+
+  private assertHandoffId(handoffId: string): void {
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(handoffId)) {
+      throw new BadRequestException("درخواست ورود با QR نامعتبر است");
+    }
+  }
+
+  private async readHandoff(
+    handoffId: string,
+  ): Promise<PasskeyHandoffRecord | null> {
+    const raw = await this.redis.get(this.handoffKey(handoffId));
+    if (!raw) {
+      return null;
+    }
+    return this.parseJson<PasskeyHandoffRecord>(raw);
   }
 
   private requireSid(sid: string | undefined): string {

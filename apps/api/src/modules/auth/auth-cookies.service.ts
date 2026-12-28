@@ -3,6 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import type { CookieOptions, Response } from "express";
 import {
   ACCESS_COOKIE,
+  HANDOFF_COOKIE,
+  HANDOFF_COOKIE_PATH,
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
   WEBAUTHN_COOKIE,
@@ -78,6 +80,21 @@ export class AuthCookiesService {
     res.clearCookie(WEBAUTHN_COOKIE, {
       ...this.baseOptions(),
       path: WEBAUTHN_COOKIE_PATH,
+    });
+  }
+
+  setHandoffCookie(res: Response, secret: string, ttlSeconds: number): void {
+    res.cookie(HANDOFF_COOKIE, secret, {
+      ...this.baseOptions(),
+      path: HANDOFF_COOKIE_PATH,
+      maxAge: ttlSeconds * 1000,
+    });
+  }
+
+  clearHandoffCookie(res: Response): void {
+    res.clearCookie(HANDOFF_COOKIE, {
+      ...this.baseOptions(),
+      path: HANDOFF_COOKIE_PATH,
     });
   }
 }

@@ -42,7 +42,9 @@
   سرویس OTP آمادهٔ ملی‌پیامک + ورود دستی کد، سازگار با Safari/Chrome/دسکتاپ)
   و `webotp` (اختیاری؛ خط WebOTP + خواندن خودکار در Chrome اندروید، بدون فیلد
   ورود دستی). ورود با Passkey از کلیدهای قابل‌کشف و استاندارد WebAuthn (از
-  جمله QR بین‌دستگاهی) استفاده می‌کند. جزئیات در `docs/passkey-auth.md`.
+  جمله QR بین‌دستگاهی) استفاده می‌کند؛ علاوه بر آن یک **QR اختصاصی سایت
+  (handoff)** به‌عنوان جایگزین بدون بلوتوث برای وقتی hybrid استاندارد شکست
+  می‌خورد اضافه شده است. جزئیات در `docs/passkey-auth.md`.
 - **SMS جایگزین باقی می‌ماند:** تا وقتی ورود پیامکی فعال است، امنیت کل حساب
   همچنان به امنیت همان مسیر (SIM-swap/OTP) هم وابسته است.
 - نشست: **JWT دوتایی** (اکسس کوتاه + رفرش چرخشی) در کوکی‌های HttpOnly.
@@ -88,9 +90,12 @@
 | `PASSKEY_CHALLENGE_TTL_SECONDS` | عمر challenge ثبت/ورود | `300` |
 | `PASSKEY_CODE_TTL_SECONDS` | عمر کد پیامکی مخصوص Passkey | `120` |
 | `PASSKEY_GRANT_TTL_SECONDS` | عمر مجوز ثبت پس از تأیید کد | `300` |
+| `PASSKEY_HANDOFF_TTL_SECONDS` | عمر QR handoff (لپ‌تاپ → گوشی) | `180` |
 | `PASSKEY_REQUEST_LIMIT` | سقف درخواست کد به‌ازای هر کاربر | `5` |
 | `PASSKEY_VERIFY_LIMIT` | سقف تأیید/حذف به‌ازای هر کاربر | `10` |
 | `PASSKEY_LOGIN_LIMIT` | سقف ورود به‌ازای هر IP | `20` |
+| `PASSKEY_HANDOFF_LIMIT` | سقف شروع handoff به‌ازای هر IP | `30` |
+| `PASSKEY_HANDOFF_POLL_LIMIT` | سقف poll وضعیت handoff به‌ازای هر IP | `600` |
 | `PASSKEY_RATE_WINDOW_SECONDS` | پنجره محدودیت نرخ Passkey | `600` |
 | `MELIPAYAMAK_OTP_URL` | اندپوینت کد آماده ملی‌پیامک | خالی |
 | `MELIPAYAMAK_OTP_WITH` | شناسهٔ رکورد OTP در کنسول (پارامتر `with`، فقط برای حساب‌های چندرکوردی) | خالی |
@@ -192,6 +197,16 @@
   `verifyAuthenticationResponse` اعتبارسنجی، شمارنده را طبق خروجی کتابخانه
   به‌روز و نشست تازه را از مسیر استاندارد `issueSessionForUser` صادر می‌کند.
   حساب از credential تأییدشده تعیین می‌شود و خطای ورود عمومی است.
+- **ورود با QR اختصاصی سایت (handoff):** برای وقتی hybrid استاندارد مرورگر
+  شکست می‌خورد. لپ‌تاپ با `POST /api/auth/passkey/handoff/start` یک
+  `handoffId` عمومی (در QR) و `secret` خصوصی (در کوکی HttpOnly `sc_handoff`)
+  می‌گیرد؛ گوشی با اسکن QR صفحهٔ `/login/handoff/{id}` را باز و با Passkey
+  محلی خود تأیید می‌کند (`.../options` + `.../verify`)؛ لپ‌تاپ با
+  `GET .../status` و کوکی `sc_handoff` رکورد یک‌بارمصرف را claim و نشست می‌گیرد.
+  `handoffId` به‌تنهایی نشست نمی‌دهد؛ challenge مقید به `handoffId` است؛
+  approve/claim با Lua اتمی؛ محدودیت نرخ start/poll؛ CSRF روی POSTها؛ رویداد
+  `auth.passkey.handoff.approve`. این جریان استاندارد WebAuthn بین‌دستگاهی
+  نیست و جایگزین ساخت اولین Passkey هم نیست.
 - **مدیریت:** `GET /api/users/me/passkeys`، حذف با کد پیامکی تازه
   (`POST .../:id/delete/request` و `DELETE .../:id`)؛ تنظیمات ← امنیت در
   `/dashboard/profile#security`.
@@ -250,6 +265,7 @@ IP واقعی کاربر است (چون `real_ip` از رنج‌های CDN آر�
 | `sc_access` | JWT اکسس | `/` | ✅ | در پروداکشن | `lax` | `JWT_ACCESS_TTL_SECONDS` |
 | `sc_refresh` | JWT رفرش | `/api/auth` | ✅ | در پروداکشن | `lax` | `JWT_REFRESH_TTL_SECONDS` |
 | `sc_webauthn` | شناسهٔ bind challenge ورود Passkey | `/api/auth/passkey` | ✅ | در پروداکشن | `lax` | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `sc_handoff` | secret خصوصی handoff QR (فقط لپ‌تاپ شروع‌کننده) | `/api/auth/passkey` | ✅ | در پروداکشن | `lax` | `PASSKEY_HANDOFF_TTL_SECONDS` |
 | `sc_csrf` | توکن CSRF (64 hex) | `/` | ❌ (JS باید بخواند) | در پروداکشن | `lax` | ۲۴ ساعت |
 
 - در صورت تنظیم `AUTH_COOKIE_DOMAIN`، به همهٔ کوکی‌ها اضافه می‌شود.
@@ -452,9 +468,12 @@ prohibit-password`، `PasswordAuthentication no`، `PermitEmptyPasswords no` و
 | `passkey:grant:reg:{userId}:{sid}:{attemptId}` | مجوز ثبت پس از تأیید کد | `PASSKEY_GRANT_TTL_SECONDS` |
 | `passkey:challenge:register:{userId}:{sid}:{attemptId}` | challenge ثبت + `grantId` | `PASSKEY_CHALLENGE_TTL_SECONDS` |
 | `passkey:challenge:login:{bindingId}` | challenge ورود (مقید به کوکی `sc_webauthn`) | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `passkey:handoff:{handoffId}` | رکورد handoff QR (`secretHash`, `status`, `userId`) | `PASSKEY_HANDOFF_TTL_SECONDS` |
 | `passkey:req:user:{id}` / `passkey:req:ip:{ip}` | محدودیت نرخ درخواست کد | پنجره |
 | `passkey:verify:user:{id}` / `passkey:verify:ip:{ip}` | محدودیت نرخ تأیید/حذف | پنجره |
 | `passkey:login:ip:{ip}` | محدودیت نرخ ورود | پنجره |
+| `passkey:handoff:start:ip:{ip}` | محدودیت نرخ شروع handoff | پنجره |
+| `passkey:handoff:poll:ip:{ip}` | محدودیت نرخ poll وضعیت handoff | پنجره |
 
 ---
 

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Post,
   Req,
   Res,
@@ -9,7 +10,10 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/server";
-import { WEBAUTHN_COOKIE } from "../../common/auth/auth.constants";
+import {
+  HANDOFF_COOKIE,
+  WEBAUTHN_COOKIE,
+} from "../../common/auth/auth.constants";
 import { readCookie } from "../../common/auth/cookies";
 import {
   CurrentUser,
@@ -127,6 +131,77 @@ export class PasskeyController {
     this.cookies.setAuthCookies(res, session.tokens);
     this.cookies.clearWebAuthnBindingCookie(res);
     return { user: session.user };
+  }
+
+  @Post("handoff/start")
+  async handoffStart(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ handoffId: string; expiresIn: number }> {
+    const result = await this.passkeys.startHandoff(req.ip ?? "unknown");
+    this.cookies.setHandoffCookie(res, result.secret, result.expiresIn);
+    return { handoffId: result.handoffId, expiresIn: result.expiresIn };
+  }
+
+  @Get("handoff/:handoffId/status")
+  async handoffStatus(
+    @Param("handoffId") handoffId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<
+    | { status: "pending" }
+    | { status: "expired" }
+    | { status: "approved"; user: TokenUser }
+  > {
+    const secret = readCookie(req, HANDOFF_COOKIE);
+    const result = await this.passkeys.pollHandoff(
+      handoffId,
+      secret,
+      req.ip ?? "unknown",
+    );
+    if (result.status !== "approved") {
+      return result;
+    }
+    const session = await this.auth.issueSessionForUser(result.userId, {
+      ip: req.ip ?? null,
+      userAgent: readUserAgent(req),
+    });
+    this.cookies.setAuthCookies(res, session.tokens);
+    this.cookies.clearHandoffCookie(res);
+    return { status: "approved", user: session.user };
+  }
+
+  @Post("handoff/:handoffId/options")
+  async handoffOptions(
+    @Param("handoffId") handoffId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ options: PublicKeyCredentialRequestOptionsJSON }> {
+    const result = await this.passkeys.createHandoffAuthOptions(
+      handoffId,
+      req.ip ?? "unknown",
+    );
+    this.cookies.setWebAuthnBindingCookie(
+      res,
+      result.bindingId,
+      result.ttlSeconds,
+    );
+    return { options: result.options };
+  }
+
+  @Post("handoff/:handoffId/verify")
+  async handoffVerify(
+    @Param("handoffId") handoffId: string,
+    @Body() dto: PasskeyLoginVerifyDto,
+    @Req() req: Request,
+  ): Promise<{ ok: boolean }> {
+    const bindingId = readCookie(req, WEBAUTHN_COOKIE) ?? undefined;
+    return this.passkeys.verifyHandoffAuth(
+      handoffId,
+      dto.response,
+      bindingId,
+      req.ip ?? "unknown",
+    );
   }
 
   @UseGuards(JwtAuthGuard)

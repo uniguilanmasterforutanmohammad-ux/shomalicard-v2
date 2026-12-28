@@ -196,11 +196,15 @@
 
 ## ۴) جریان ورود با Passkey
 
-1. دکمهٔ «ورود با کلید عبور» در صفحهٔ ورود (کنار ورود پیامکی). راهنمای متنی:
-   «کلید عبورتان روی گوشی است؟ در پنجرهٔ مرورگر، “استفاده از دستگاه دیگر” را
-   انتخاب کنید و QR را با گوشی اسکن کنید.»
-   و اگر کاربر هنوز کلید ندارد: «برای ساخت اولین کلید عبور، سایت را روی گوشی
-   سازگار باز کنید.»
+1. دو دکمهٔ ورود در صفحهٔ ورود (کنار ورود پیامکی):
+   - **«ورود با کلید عبور»** — ورود محلی با Passkey همین دستگاه (یا پنجرهٔ
+     استاندارد مرورگر برای دستگاه دیگر / hybrid که به بلوتوث نیاز دارد).
+   - **«ورود با QR از گوشی»** — جریان QR اختصاصی سایت (بخش ۴-۱) که به بلوتوث
+     و Play Services hybrid نیاز ندارد.
+   راهنمای متنی: «کلید عبورتان روی گوشی است؟ روی «ورود با QR از گوشی» بزنید و
+   QR را با دوربین گوشی اسکن کنید؛ این روش به بلوتوث نیاز ندارد.» و اگر کاربر
+   هنوز کلید ندارد: «برای ساخت اولین کلید عبور، سایت را روی گوشی سازگار باز
+   کنید.»
 2. `POST /api/auth/passkey/login/options` (عمومی):
    - `generateAuthenticationOptions({ rpID, allowCredentials: [], userVerification: "required" })`.
    - challenge زیر کلید `passkey:challenge:login:{bindingId}` (TTL) ذخیره
@@ -229,6 +233,71 @@
 5. خطای ورود همیشه پیام عمومی «ورود با کلید عبور ناموفق بود» است تا وجود
    حساب/کلید افشا نشود.
 
+### ۴-۱) ورود با QR اختصاصی سایت (Handoff بدون بلوتوث)
+
+جریان استاندارد hybrid مرورگر (QR + بلوتوث + Play Services) در برخی
+دستگاه‌ها/مرورگرها شکست می‌خورد (مثلاً خطای «no passkeys available» وقتی گوشی
+کلید را دارد). برای همین یک جریان **QR اختصاصی سایت** اضافه شده که فقط از
+ورود محلی Passkey روی گوشی (که همیشه کار می‌کند) استفاده می‌کند و **به بلوتوث
+نیاز ندارد**. این جریان **استاندارد WebAuthn بین‌دستگاهی نیست** و QR را خود
+سایت می‌سازد.
+
+1. **لپ‌تاپ:** کاربر «ورود با QR از گوشی» را می‌زند →
+   `POST /api/auth/passkey/handoff/start` (عمومی، CSRF):
+   - `handoffId` عمومی (۲۴ بایت تصادفی base64url) و `secret` خصوصی (۳۲ بایت)
+     ساخته می‌شود.
+   - رکورد Redis `passkey:handoff:{handoffId}` = `{ secretHash, status: "pending", createdAt }`
+     با TTL `PASSKEY_HANDOFF_TTL_SECONDS` (پیش‌فرض ۱۸۰ ثانیه) ذخیره می‌شود.
+   - `secret` فقط در کوکی HttpOnly `sc_handoff` (مسیر `/api/auth/passkey`،
+     `SameSite=Lax`) قرار می‌گیرد؛ در پاسخ API برگردانده نمی‌شود.
+   - پاسخ: `{ handoffId, expiresIn }`. فرانت‌اند QR را از
+     `${origin}/login/handoff/{handoffId}` می‌سازد و هر ۲ ثانیه وضعیت را
+     poll می‌کند.
+2. **گوشی:** کاربر QR را با **دوربین عادی گوشی** اسکن می‌کند و صفحهٔ
+   `/login/handoff/{handoffId}` باز می‌شود (نیازی به Google Lens نیست).
+   - دکمهٔ «تأیید با کلید عبور» →
+     `POST /api/auth/passkey/handoff/{handoffId}/options` (عمومی، CSRF):
+     وجود و `pending` بودن handoff بررسی، `generateAuthenticationOptions`
+     (`allowCredentials: []`, `userVerification: "required"`, `rpID` مورد
+     اعتماد) ساخته و challenge زیر `passkey:challenge:login:{bindingId}` با
+     `handoffId` ذخیره و کوکی `sc_webauthn` ست می‌شود.
+   - کلاینت `startAuthentication` (ورود محلی همین گوشی) را اجرا می‌کند.
+   - `POST /api/auth/passkey/handoff/{handoffId}/verify` (عمومی، CSRF، کوکی
+     `sc_webauthn`): همان اعتبارسنجی `verifyAuthenticationResponse` با
+     `expectedOrigin`/`expectedRPID`/`requireUserVerification: true`؛ challenge
+     باید به **همان handoff** گره خورده باشد. پس از تأیید، اسکریپت Lua اتمی
+     رکورد را `approved` + `userId` می‌کند (فقط اگر هنوز `pending` باشد).
+     حساب از credential تأییدشده تعیین می‌شود، نه از ورودی کلاینت.
+     رویداد `auth.passkey.handoff.approve`.
+   - این گوشی **وارد حساب نمی‌شود**؛ فقط ورود دستگاه دیگر تأیید می‌شود.
+3. **لپ‌تاپ (poll):** `GET /api/auth/passkey/handoff/{handoffId}/status`
+   (عمومی، کوکی `sc_handoff`):
+   - اسکریپت Lua اتمی: نبود رکورد → `expired`؛ عدم تطابق `secretHash` →
+     `forbidden` (خطای عمومی)؛ `pending` → `{ status: "pending" }`؛
+     `approved` → رکورد **یک‌بارمصرف** حذف و `userId` برگردانده می‌شود.
+   - در صورت `approved`، کنترلر از مسیر استاندارد
+     `AuthService.issueSessionForUser` نشست صادر، کوکی‌های احراز هویت را ست و
+     کوکی `sc_handoff` را پاک می‌کند و `{ status: "approved", user }` را
+     برمی‌گرداند. فرانت‌اند کاربر را ذخیره و ریدایرکت می‌کند.
+4. **چرا امن است:**
+   - `handoffId` در QR عمومی است اما **به‌تنهایی** اجازهٔ گرفتن نشست نمی‌دهد؛
+     فقط مرورگری که `sc_handoff` (secret) را دارد می‌تواند claim کند (یعنی
+     همان لپ‌تاپی که handoff را شروع کرده). گوشی یا شخصی که QR را ببیند
+     نمی‌تواند نشست لپ‌تاپ را بدزدد.
+   - رکورد یک‌بارمصرف و کوتاه‌عمر است؛ دو poll هم‌زمان نمی‌توانند یک نشست
+     بگیرند (Lua اتمی).
+   - تأیید گوشی فقط با Passkey معتبر و `userVerification: required` ممکن است؛
+     نشست باز گوشی به‌تنهایی برای تأیید کافی نیست.
+   - challenge به `bindingId` (کوکی مرورگر گوشی) و `handoffId` گره خورده و
+     اتمی مصرف می‌شود؛ یک challenge برای handoff دیگر یا ورود عادی پذیرفته
+     نمی‌شود.
+   - محدودیت نرخ: `passkey:handoff:start:ip:{ip}` (پیش‌فرض ۳۰/پنجره) و
+     `passkey:handoff:poll:ip:{ip}` (پیش‌فرض ۶۰۰/پنجره) و `passkey:login:ip:{ip}`
+     برای options/verify گوشی.
+   - CSRF: `handoff/start`، `.../options` و `.../verify` همگی POST و تحت
+     میان‌افزار CSRF هستند؛ `.../status` فقط GET است و کوکی `SameSite=Lax` آن
+     را در برابر fetch بین‌سایتی محافظت می‌کند.
+
 ---
 
 ## ۵) مدیریت و حذف کلید
@@ -256,15 +325,16 @@
 | کنترل | پیاده‌سازی |
 |---|---|
 | Challenge | تولید و نگهداری سمت سرور در Redis، کوتاه‌عمر، یک‌بارمصرف با `GETDEL`/Lua اتمی؛ در ثبت به `userId + sid + attemptId`، در ورود به کوکی `sc_webauthn` گره خورده. |
+| Handoff QR | `handoffId` عمومی + `secret` خصوصی در کوکی HttpOnly `sc_handoff`؛ رکورد Redis کوتاه‌عمر و یک‌بارمصرف با Lua اتمی برای approve و claim؛ challenge مقید به `bindingId` + `handoffId`. |
 | کد پیامکی ثبت/حذف | تازه، هدف‌دار، کوتاه‌عمر، یک‌بارمصرف، محدود به حساب + نشست + تلاش، هش HMAC با `OTP_PEPPER`، سقف ۵ تلاش، مصرف اتمی Lua. |
 | Origin / RP ID | از پیکربندی مورد اعتماد (`PASSKEY_ORIGINS` / `PASSKEY_RP_ID`)؛ هرگز از هدر درخواست. در production فقط HTTPS و RP ID معتبر. |
 | CSRF | میان‌افزار سراسری `security.middleware.ts` همهٔ متدهای غیر امن (از جمله مسیرهای Passkey) را با توکن `x-csrf-token` + بررسی `Origin` محافظت می‌کند. |
-| محدودیت نرخ | Redis `incr`/`expire` برای request/verify/login (به‌ازای کاربر و IP). |
+| محدودیت نرخ | Redis `incr`/`expire` برای request/verify/login و handoff start/poll (به‌ازای کاربر و IP). |
 | پیام خطا | ورود: «ورود با کلید عبور ناموفق بود»؛ ثبت: «ثبت کلید عبور ناموفق بود»؛ بدون افشای وجود حساب/کلید. |
 | اندازهٔ پاسخ | سقف ۶۴KB برای پاسخ WebAuthn پیش از پردازش. |
 | نشست | صدور از مسیر استاندارد پروژه؛ `JwtStrategy` ابطال نشست را زنده بررسی می‌کند. |
 | لاگ/حریم خصوصی | کلید خصوصی/بیومتریک/پاسخ کامل WebAuthn ذخیره یا لاگ نمی‌شود؛ فقط نام خطا لاگ می‌شود. |
-| Audit | `auth.passkey.register`, `auth.passkey.login`, `auth.passkey.delete`, `auth.passkey.prompt.dismiss` در `audit-log.catalog.ts`. |
+| Audit | `auth.passkey.register`, `auth.passkey.login`, `auth.passkey.handoff.approve`, `auth.passkey.delete`, `auth.passkey.prompt.dismiss` در `audit-log.catalog.ts`. |
 
 ---
 
@@ -277,9 +347,12 @@
 | `passkey:grant:reg:{userId}:{sid}:{attemptId}` | مجوز ثبت پس از تأیید کد | `PASSKEY_GRANT_TTL_SECONDS` |
 | `passkey:challenge:register:{userId}:{sid}:{attemptId}` | challenge ثبت + `grantId` | `PASSKEY_CHALLENGE_TTL_SECONDS` |
 | `passkey:challenge:login:{bindingId}` | challenge ورود (مقید به کوکی `sc_webauthn`) | `PASSKEY_CHALLENGE_TTL_SECONDS` |
+| `passkey:handoff:{handoffId}` | رکورد handoff QR (`secretHash`, `status`, `userId`) | `PASSKEY_HANDOFF_TTL_SECONDS` |
 | `passkey:req:user:{userId}` / `passkey:req:ip:{ip}` | محدودیت نرخ درخواست | پنجره |
 | `passkey:verify:user:{userId}` / `passkey:verify:ip:{ip}` | محدودیت نرخ تأیید/حذف | پنجره |
 | `passkey:login:ip:{ip}` | محدودیت نرخ ورود | پنجره |
+| `passkey:handoff:start:ip:{ip}` | محدودیت نرخ شروع handoff | پنجره |
+| `passkey:handoff:poll:ip:{ip}` | محدودیت نرخ poll وضعیت handoff | پنجره |
 
 ---
 
@@ -293,6 +366,10 @@
 | `GET` | `/api/auth/passkey/config` | عمومی | حالت تحویل کد فعال‌سازی (`{ mode: "otp" \| "webotp" }`) |
 | `POST` | `/api/auth/passkey/login/options` | عمومی | ساخت گزینه‌های ورود + کوکی bind |
 | `POST` | `/api/auth/passkey/login/verify` | عمومی (کوکی bind) | اعتبارسنجی ورود + صدور نشست |
+| `POST` | `/api/auth/passkey/handoff/start` | عمومی (CSRF) | شروع QR handoff + کوکی `sc_handoff` |
+| `GET` | `/api/auth/passkey/handoff/:handoffId/status` | عمومی (کوکی `sc_handoff`) | poll وضعیت؛ در تأیید، صدور نشست لپ‌تاپ |
+| `POST` | `/api/auth/passkey/handoff/:handoffId/options` | عمومی (CSRF) | ساخت گزینه‌های ورود گوشی + کوکی bind |
+| `POST` | `/api/auth/passkey/handoff/:handoffId/verify` | عمومی (CSRF + کوکی bind) | تأیید Passkey گوشی + علامت‌گذاری handoff |
 | `GET` | `/api/auth/passkey/prompt` | JWT | آیا پاپ‌آپ پیشنهاد نمایش داده شود |
 | `POST` | `/api/auth/passkey/prompt/seen` | JWT | ثبت دیده‌شدن پیشنهاد |
 | `POST` | `/api/auth/passkey/prompt/dismiss` | JWT | ثبت رد پیشنهاد |
@@ -320,8 +397,10 @@
 
 **فرانت‌اند**
 - `apps/web/src/components/auth/passkey-activation-dialog.tsx` — دیالوگ فعال‌سازی دوحالته (`otp` ورود دستی / `webotp` خواندن خودکار).
+- `apps/web/src/components/auth/passkey-qr-login.tsx` — دیالوگ QR اختصاصی سایت (شروع handoff، نمایش QR، poll و ورود).
 - `apps/web/src/components/auth/passkey-prompt-gate.tsx` — پاپ‌آپ پس از ورود پیامکی.
-- `apps/web/src/components/auth/otp-auth.tsx` — دکمهٔ «ورود با کلید عبور» + راهنمای QR.
+- `apps/web/src/components/auth/otp-auth.tsx` — دکمه‌های «ورود با کلید عبور» و «ورود با QR از گوشی» + راهنمای QR.
+- `apps/web/src/app/(auth)/login/handoff/[handoffId]/page.tsx` — صفحهٔ گوشی برای تأیید ورود با Passkey.
 - `apps/web/src/components/dashboard/passkeys-card.tsx` — مدیریت کلیدها در امنیت.
 - `apps/web/src/app/dashboard/profile/page.tsx` — بخش `#security`.
 - `apps/web/src/components/layout/panel-layout.tsx` — مانت `PasskeyPromptGate`.
@@ -334,7 +413,7 @@
 
 ### تست‌های خودکار (سبز)
 
-`apps/api/src/modules/auth/passkey.service.spec.ts` (۲۳ تست) و
+`apps/api/src/modules/auth/passkey.service.spec.ts` (۳۶ تست) و
 `apps/api/src/config/configuration.spec.ts` پوشش می‌دهند:
 
 - پیشنهاد فقط برای حساب بدون Passkey و ندیده/ردنشده؛ ثبت رد + audit.
@@ -353,9 +432,14 @@
 - رد credential حذف‌شده، userHandle ناهماهنگ، challenge تکراری/بدون binding،
   و assertion تأییدنشده.
 - حذف با کد تازهٔ گره‌خورده به Passkey و رد کد متعلق به کلید دیگر.
+- handoff QR: شروع با `handoffId` عمومی + `secret` هش‌شده و TTL کوتاه؛
+  گزینه‌های گوشی مقید به `handoffId`؛ تأیید فقط با assertion معتبر و
+  `userVerification`؛ رد challenge متعلق به handoff دیگر یا ورود عادی؛
+  رد تأیید پس از انقضا/مصرف؛ poll با `pending`/`approved`/`expired`؛ رد
+  secret اشتباه یا نبود کوکی؛ claim یک‌بارمصرف.
 - اعتبارسنجی پیکربندی production (HTTPS، پوشش RP ID، رد localhost).
 
-اجرا: `npm test` → ۱۶۶ تست سبز؛ `npm run lint` و `npm run build` سبز.
+اجرا: `npm test` → ۱۷۹ تست سبز؛ `npm run lint` و `npm run build` سبز.
 
 ### تست دستگاه واقعی — **انجام نشده**
 
@@ -363,6 +447,8 @@
 - **Chrome اندروید واقعی:** انجام نشده (دستگاه در دسترس نبود).
 - **ورود بین‌دستگاهی با QR (کامپیوتر بدون Passkey + گوشی دارای Passkey):**
   انجام نشده.
+- **جریان QR اختصاصی سایت (handoff):** تست خودکار دارد؛ تست دستگاه واقعی
+  (لپ‌تاپ + گوشی دارای Passkey) انجام نشده.
 
 این موارد باید پیش از اعلام عمومی روی دستگاه واقعی بررسی شوند.
 
@@ -391,6 +477,11 @@
 
 - **وابستگی به SMS:** تا وقتی ورود پیامکی جایگزین است، امنیت کل حساب به امنیت
   همان مسیر (SIM-swap/OTP) وابسته است. حذف SMS یک تصمیم محصولی جداگانه است.
+- **QR handoff غیراستاندارد:** جریان QR اختصاصی سایت (بخش ۴-۱) استاندارد
+  WebAuthn بین‌دستگاهی نیست و QR را خود سایت می‌سازد. امنیت آن به
+  `handoffId` عمومی + `secret` در کوکی HttpOnly + یک‌بارمصرف بودن رکورد +
+  تأیید Passkey گوشی وابسته است. گوشی باید از قبل Passkey حساب را داشته باشد؛
+  این جریان جایگزین ساخت اولین Passkey نیست.
 - **Safari آیفون:** در حالت `otp` ثبت با ورود دستی کد فعال است. در حالت
   `webotp`، ثبت خودکار پشتیبانی نمی‌شود و پیام محدودیت صریح نمایش داده
   می‌شود.
