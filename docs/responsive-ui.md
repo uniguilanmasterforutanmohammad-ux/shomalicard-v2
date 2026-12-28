@@ -465,18 +465,24 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
   در انتخابگر موقعیت `h-64` و در صفحهٔ نقشه `min-h-[22rem] w-full flex-1` تا
   بیشترِ فضا را بگیرد و اسکرول افقی ایجاد نکند.
 - `.leaflet-container` با `z-index: 0` تعریف شده تا روی هدر چسبان و منوها نریزد.
-- فیلترهای صفحهٔ نقشه (`/businesses/map`) در یک نوار `grid gap-2 sm:grid-cols-2
-  lg:grid-cols-[1fr_1fr_1.4fr]` می‌نشینند (تک‌ستونی در موبایل) و از
-  `panel-tabs`/`responsive-table` تبعیت می‌کنند.
-- صفحهٔ نقشهٔ کسب‌وکارها (`/businesses/map`) در `lg+` دو ستون است
-  (`lg:grid-cols-[minmax(0,1fr)_22rem]`): نقشه در ستون اصلی (با `min-h-0` و
-  `overflow` داخلی) و کنار آن پنل جزئیات/فهرست نتایج در ستون کناری
-  (`22rem`, اسکرول داخلی). در موبایل تک‌ستونی می‌شود و پنل جزئیات زیر نقشه
-  قرار می‌گیرد و با اسکرول صفحه دیده می‌شود.
-- با کلیک روی هر نشانگر، جزئیات همان کسب‌وکار در پنل کناری باز می‌شود
-  (`BusinessMapDetails`) و نشانگر فعال بزرگ‌تر و پن/فوکوس می‌شود
-  (`activeMarkerId` + `focus` در `NeshanMap`)؛ پیش از انتخاب، پنل کناری
-  فهرست اسکرول‌شوندهٔ نتایج (`MapResultsList`) را نشان می‌دهد.
+- صفحهٔ نقشهٔ کسب‌وکارها (`/businesses/map`) از نظر نوار جست‌وجو و چیدمان دقیقاً
+  مانند `/businesses` است: همان `BusinessSearchBar` مشترک (جست‌وجوی نام +
+  شهر + دسته‌بندی + دکمهٔ جست‌وجو) و همان گرید دو ستونه
+  (`md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]` و در `lg`
+  `lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]`). به‌جای ستون راست (لیست)
+  نقشه (`NeshanMap` با `min-h-[22rem] w-full flex-1`) قرار دارد و ستون چپ
+  (جزئیات) همان پنل `/businesses` است.
+- با کلیک روی هر نشانگر، جزئیات همان کسب‌وکار در ستون چپ باز می‌شود (همان
+  `BusinessProfileCard` که از `GET /businesses/{code}?view=business` گرفته
+  می‌شود) و نشانگر فعال بزرگ‌تر و پن/فوکوس می‌شود (`activeMarkerId` + `focus`
+  در `NeshanMap`)؛ پیش از انتخاب، placeholder «یک مکان را روی نقشه انتخاب
+  کنید» نمایش داده می‌شود.
+- در موبایل (`<md`) ستون جزئیات پنهان است و با کلیک روی نشانگر، جزئیات در همان
+  شیت پایین‌چسبیدهٔ `/businesses` (`role="dialog"`, `aria-modal="true"`) باز
+  می‌شود؛ فیلترها با پارامترهای `search`/`city`/`category` در URL نگه داشته
+  می‌شوند و دادهٔ اولیه سمت سرور از `GET /businesses/map` می‌آید.
+- بدون کلید نقشه، `NeshanMap` به‌جای نقشه یک placeholder نشان می‌دهد، پس
+  چیدمان در هیچ عرضی نمی‌شکند.
 - بدون کلید نقشه، `NeshanMap` به‌جای نقشه یک placeholder نشان می‌دهد، پس
   چیدمان در هیچ عرضی نمی‌شکند.
 
@@ -541,8 +547,7 @@ Tailwind پیش‌فرض؛ مرزهای پروژه:
 - `apps/web/src/components/layout/site-footer.tsx` / `directory-footer.tsx` — فوتر دسکتاپ + فاصله‌گذار موبایل.
 - `apps/web/src/components/ui/bottom-nav.tsx` — نوار ناوبری پایین موبایل/تبلت.
 - `apps/web/src/components/map/neshan-map.tsx` / `location-picker.tsx` — نقشه و انتخاب موقعیت.
-- `apps/web/src/components/business/business-map-explorer.tsx` — صفحهٔ نقشهٔ کسب‌وکارها.
-- `apps/web/src/components/business/business-map-details.tsx` — پنل جزئیات کسب‌وکار انتخاب‌شده روی نقشه.
+- `apps/web/src/components/business/business-map-explorer.tsx` — صفحهٔ نقشهٔ کسب‌وکارها (هم‌چیدمان با `/businesses`).
 - `apps/web/src/components/ui/payment-methods.tsx` — انتخاب روش پرداخت.
 - `apps/web/src/components/ui/birthday-picker.tsx` — انتخاب تاریخ تولد شمسی.
 - `apps/web/src/components/ui/sidebar.tsx` — نوار کناری.
