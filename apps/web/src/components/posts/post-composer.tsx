@@ -1,10 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, Loader2, Send, X } from "lucide-react";
+import { ImagePlus, Loader2, Phone, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { apiRequest, type BusinessPostData } from "@/lib/api";
+import { Progress } from "@/components/ui/progress";
+import { SocialIcon } from "@/components/ui/social-icon";
+import {
+  apiRequest,
+  uploadWithProgress,
+  type BusinessPostData,
+} from "@/lib/api";
+import type { SocialLinkItem } from "@/lib/social";
 import { fa } from "@/lib/utils";
 
 export function PostComposer({
@@ -14,6 +21,8 @@ export function PostComposer({
   maxContentLength,
   allowImages,
   autoApprove,
+  verifiedLinks = [],
+  verifiedPhones = [],
   onCreated,
 }: {
   businessId: string;
@@ -22,12 +31,15 @@ export function PostComposer({
   maxContentLength: number;
   allowImages: boolean;
   autoApprove?: boolean;
+  verifiedLinks?: SocialLinkItem[];
+  verifiedPhones?: string[];
   onCreated: (post: BusinessPostData) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,15 +55,22 @@ export function PostComposer({
       return;
     }
     setUploading(true);
+    setUploadProgress(0);
     try {
       const uploaded: string[] = [];
-      for (const file of selected) {
+      for (let index = 0; index < selected.length; index += 1) {
+        const file = selected[index];
         const body = new FormData();
         body.append("file", file);
-        const result = await apiRequest<{ url: string }>("/uploads?context=post", {
-          method: "POST",
+        const result = await uploadWithProgress<{ url: string }>(
+          "/uploads?context=post",
           body,
-        });
+          (percent) => {
+            setUploadProgress(
+              Math.round(((index + percent / 100) / selected.length) * 100),
+            );
+          },
+        );
         uploaded.push(result.url);
       }
       setImages((current) => [...current, ...uploaded]);
@@ -59,10 +78,18 @@ export function PostComposer({
       setError((caught as Error).message);
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       if (inputRef.current) {
         inputRef.current.value = "";
       }
     }
+  }
+
+  function appendValue(value: string) {
+    setContent((current) => {
+      const next = current ? `${current}\n${value}` : value;
+      return next.slice(0, maxContentLength);
+    });
   }
 
   async function submit(event: React.FormEvent) {
@@ -111,6 +138,48 @@ export function PostComposer({
         {fa(content.length)} / {fa(maxContentLength)}
       </div>
 
+      {verifiedLinks.length > 0 || verifiedPhones.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
+          <p className="text-xs font-medium">
+            افزودن از اطلاعات تأییدشدهٔ کسب‌وکار
+          </p>
+          <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
+            درج لینک یا شمارهٔ تماس در متن پست فقط از موارد تأییدشدهٔ همین
+            کسب‌وکار مجاز است.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {verifiedLinks.map((link) => (
+              <button
+                key={link.key}
+                type="button"
+                onClick={() => appendValue(link.url)}
+                disabled={submitting}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs transition-colors hover:bg-accent disabled:opacity-50"
+              >
+                <SocialIcon
+                  name={link.key}
+                  className="size-5"
+                  iconClassName="size-3"
+                />
+                {link.label}
+              </button>
+            ))}
+            {verifiedPhones.map((phone) => (
+              <button
+                key={phone}
+                type="button"
+                onClick={() => appendValue(phone)}
+                disabled={submitting}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs transition-colors hover:bg-accent disabled:opacity-50"
+              >
+                <Phone className="size-3.5" strokeWidth={1.75} />
+                <span dir="ltr">{phone}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {images.length > 0 ? (
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {images.map((image) => (
@@ -141,6 +210,16 @@ export function PostComposer({
             </div>
           ))}
         </div>
+      ) : null}
+
+      {uploadProgress !== null ? (
+        <Progress
+          value={uploadProgress}
+          label="در حال آپلود تصویر…"
+          showValue
+          size="sm"
+          className="mt-3"
+        />
       ) : null}
 
       {error ? (

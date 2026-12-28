@@ -293,33 +293,36 @@ export function PostCard({
         ) : null}
       </div>
 
-      <div className="px-4 pb-3">
+      {post.images.length > 0 ? (
+        <div
+          className={
+            post.images.length === 1 ? "" : "grid grid-cols-2 gap-0.5"
+          }
+        >
+          {post.images.map((image) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={image}
+              src={image}
+              alt="تصویر پست"
+              width={800}
+              height={600}
+              loading="lazy"
+              decoding="async"
+              className={
+                post.images.length === 1
+                  ? "max-h-[32rem] w-full object-cover"
+                  : "aspect-square w-full object-cover"
+              }
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <div className="px-4 py-3">
         <p className="whitespace-pre-line text-sm leading-7 text-foreground">
           {post.content}
         </p>
-        {post.images.length > 0 ? (
-          <div
-            className={
-              post.images.length === 1
-                ? "mt-3"
-                : "mt-3 grid grid-cols-2 gap-2"
-            }
-          >
-            {post.images.map((image) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={image}
-                src={image}
-                alt="تصویر پست"
-                width={800}
-                height={600}
-                loading="lazy"
-                decoding="async"
-                className="max-h-96 w-full rounded-xl border border-border object-cover"
-              />
-            ))}
-          </div>
-        ) : null}
       </div>
 
       <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1.5 text-xs text-muted-foreground">

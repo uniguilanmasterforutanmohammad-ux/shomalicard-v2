@@ -29,11 +29,13 @@ import {
   apiRequest,
   type BusinessPostCommentModerationData,
   type BusinessPostCommentsResponse,
+  type BusinessDetailData,
   type BusinessPostData,
   type BusinessPostStatus,
   type BusinessPostsManageResponse,
 } from "@/lib/api";
 import { hasBusinessAccess } from "@/lib/business-permissions";
+import { socialLinkList, type SocialLinkItem } from "@/lib/social";
 import { useCurrentUser } from "@/lib/use-session";
 import { fa } from "@/lib/utils";
 
@@ -72,6 +74,8 @@ export default function BusinessPostsPage({
   const [commentsTotal, setCommentsTotal] = useState(0);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
+  const [verifiedLinks, setVerifiedLinks] = useState<SocialLinkItem[]>([]);
+  const [verifiedPhones, setVerifiedPhones] = useState<string[]>([]);
   const canModerate = Boolean(
     data && hasBusinessAccess(data.access, "POSTS_MODERATE"),
   );
@@ -80,10 +84,24 @@ export default function BusinessPostsPage({
     setFetching(true);
     setError("");
     try {
-      const result = await apiRequest<BusinessPostsManageResponse>(
-        `/businesses/mine/${id}/posts?pageSize=50`,
-      );
+      const [result, detail] = await Promise.all([
+        apiRequest<BusinessPostsManageResponse>(
+          `/businesses/mine/${id}/posts?pageSize=50`,
+        ),
+        apiRequest<BusinessDetailData>(`/businesses/mine/${id}`).catch(
+          () => null,
+        ),
+      ]);
       setData(result);
+      if (detail) {
+        setVerifiedLinks(socialLinkList(detail.socialLinks));
+        const phoneSet = new Set<string>();
+        if (detail.phone) phoneSet.add(detail.phone);
+        for (const phone of detail.phones ?? []) {
+          if (phone) phoneSet.add(phone);
+        }
+        setVerifiedPhones(Array.from(phoneSet));
+      }
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -271,6 +289,8 @@ export default function BusinessPostsPage({
                 maxContentLength={data.maxContentLength}
                 allowImages={data.allowImages}
                 autoApprove={data.autoApprove}
+                verifiedLinks={verifiedLinks}
+                verifiedPhones={verifiedPhones}
                 onCreated={() => {
                   setNotice(
                     data.autoApprove

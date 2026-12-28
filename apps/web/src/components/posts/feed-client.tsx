@@ -16,11 +16,13 @@ import { Button } from "@/components/ui/button";
 import {
   apiRequest,
   type BusinessCardData,
+  type BusinessDetailData,
   type BusinessPostData,
   type BusinessPostsManageResponse,
   type FeedPostsResponse,
 } from "@/lib/api";
 import { hasBusinessAccess } from "@/lib/business-permissions";
+import { socialLinkList, type SocialLinkItem } from "@/lib/social";
 import { useSession } from "@/lib/use-session";
 import { fa } from "@/lib/utils";
 
@@ -33,6 +35,8 @@ interface ComposerBusiness {
   maxContentLength: number;
   allowImages: boolean;
   autoApprove: boolean;
+  verifiedLinks: SocialLinkItem[];
+  verifiedPhones: string[];
 }
 
 export function FeedClient({
@@ -118,6 +122,22 @@ export function FeedClient({
               `/businesses/mine/${business.id}/posts?pageSize=1`,
             );
             if (managed.postingEnabled) {
+              let verifiedLinks: SocialLinkItem[] = [];
+              let verifiedPhones: string[] = [];
+              try {
+                const detail = await apiRequest<BusinessDetailData>(
+                  `/businesses/${business.publicCode ?? business.slug}?view=business`,
+                );
+                verifiedLinks = socialLinkList(detail.socialLinks);
+                const phoneSet = new Set<string>();
+                if (detail.phone) phoneSet.add(detail.phone);
+                for (const phone of detail.phones ?? []) {
+                  if (phone) phoneSet.add(phone);
+                }
+                verifiedPhones = Array.from(phoneSet);
+              } catch {
+                // Verified contacts are optional; the composer still works.
+              }
               if (!cancelled) {
                 setComposerBusiness({
                   id: business.id,
@@ -126,6 +146,8 @@ export function FeedClient({
                   maxContentLength: managed.maxContentLength,
                   allowImages: managed.allowImages,
                   autoApprove: managed.autoApprove,
+                  verifiedLinks,
+                  verifiedPhones,
                 });
               }
               return;
@@ -194,6 +216,8 @@ export function FeedClient({
               maxContentLength={composerBusiness.maxContentLength}
               allowImages={composerBusiness.allowImages}
               autoApprove={composerBusiness.autoApprove}
+              verifiedLinks={composerBusiness.verifiedLinks}
+              verifiedPhones={composerBusiness.verifiedPhones}
               onCreated={(created) => {
                 if (created.status === "APPROVED") {
                   setPosts((current) => [created, ...current]);

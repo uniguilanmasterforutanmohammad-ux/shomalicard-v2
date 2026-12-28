@@ -9,9 +9,12 @@ import { Prisma, type BusinessPostStatus } from "../../generated/prisma/client";
 import { BusinessAccessService } from "../business-access/business-access.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import {
+  collectAllowedPostPhones,
+  collectAllowedPostUrls,
   parsePostImages,
   resolvePostStatus,
   validatePostContent,
+  validatePostContentLinks,
   validatePostImages,
   isPostingAllowed,
   normalizePostContent,
@@ -267,6 +270,21 @@ export class PostsService {
     if (contentError) {
       throw new BadRequestException(contentError);
     }
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { phone: true, phones: true, socialLinks: true },
+    });
+    const linkError = validatePostContentLinks({
+      content,
+      allowedUrls: collectAllowedPostUrls(business?.socialLinks),
+      allowedPhones: collectAllowedPostPhones(
+        business?.phone,
+        business?.phones,
+      ),
+    });
+    if (linkError) {
+      throw new BadRequestException(linkError);
+    }
     const images = dto.images ?? [];
     const imageError = validatePostImages({
       images,
@@ -316,6 +334,21 @@ export class PostsService {
     });
     if (contentError) {
       throw new BadRequestException(contentError);
+    }
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { phone: true, phones: true, socialLinks: true },
+    });
+    const linkError = validatePostContentLinks({
+      content,
+      allowedUrls: collectAllowedPostUrls(business?.socialLinks),
+      allowedPhones: collectAllowedPostPhones(
+        business?.phone,
+        business?.phones,
+      ),
+    });
+    if (linkError) {
+      throw new BadRequestException(linkError);
     }
     const images =
       dto.images !== undefined ? dto.images : parsePostImages(post.images);
